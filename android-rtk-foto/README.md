@@ -1,11 +1,16 @@
 # GeoFoto RTK
 
-Android aplikace pro **měření přesných bodů a geotagování fotek** pomocí telefonu
-a **SparkFun GPS-RTK2 (u-blox ZED-F9P)** připojeného přes USB-C. Slouží k
-**georeferenci trajektorie fotek pro RealityScan / RealityCapture**. Určeno i pro
-negeodety – přesnost je vysvětlená barvou a jednoduchým textem.
+Android aplikace pro **fotogrammetrický záznam (ARTrack režim)** s **RTK přesností**:
+spustíte záznam, projdete trajektorii a telefon průběžně ukládá fotky (2–4 za
+sekundu) s přesnou polohou ze **SparkFun GPS-RTK2 (u-blox ZED-F9P)** přes USB-C a
+orientací z **interních senzorů**. Výstup je přímo **georeferencovaná trajektorie
+fotek pro RealityScan / RealityCapture**. Určeno i pro negeodety – přesnost je
+vysvětlená barvou a jednoduchým textem.
 
-> Hotové, podepsané APK: **`GeoFoto-RTK-1.0.apk`** (nainstalujte do telefonu).
+> Hotové, podepsané APK: **`GeoFoto-RTK-1.1.apk`** (nainstalujte do telefonu).
+
+Appka se otevře **rovnou do ARTrack kamery**. Vpravo nahoře jsou ikony **Mapa** a
+**Nastavení ⚙**; klepnutím na složku otevřete **Záznamy** (export).
 
 ---
 
@@ -23,8 +28,13 @@ negeodety – přesnost je vysvětlená barvou a jednoduchým textem.
   - 🟡 **Zhruba** – desítky cm (DGPS)
   - 🔴 **Běžná GPS** – metry (bez korekcí)
   - 🟡 **Záložní GPS (telefon)** – když SparkFun není připojený
-- **Fotí body** (jako referenční apka): každá fotka dostane přesné RTK souřadnice do
-  **EXIF** (GPS lat/lon/výška + přesnost) a zapíše se do **flight-logu pro RealityScan**.
+- **ARTrack záznam:** velké červené tlačítko → průběžně ukládá 1080p snímky v
+  intervalu **0,25 / 0,5 / 1 / 2 s** (nebo vyp). Každý snímek má přesnou RTK polohu
+  v **EXIF** (GPS lat/lon/výška + přesnost + směr) a zapisuje se do **flight-logu
+  pro RealityScan**. Přepínač **Video** navíc nahraje 1080p MP4, **Autofocus** řídí
+  ostření (pro fotogrammetrii vypnuto = pevné ostření). Přijímač běží na **5 Hz**,
+  aby poloha stíhala rychlost focení; orientace (yaw/pitch/roll) z **interních
+  senzorů** se ukládá ke každému snímku.
 - **Mapový podklad zdarma bez API klíče**: OpenStreetMap + letecká Esri World Imagery,
   s posouváním a zoomem, modrou tečkou polohy a kružnicí přesnosti.
 - **Projekty**, seznam bodů a **export** (`body.csv` + `realityscan.csv`).
@@ -55,27 +65,28 @@ Telefon musí umět **USB-OTG (host režim)** – drtivá většina novějších
 
 ---
 
-## Jak se měří
+## Jak natočit trajektorii (ARTrack)
 
-1. Připojte SparkFun ZED-F9P k telefonu **USB-C kabelem**. Appka ho pozná,
-   přihlásí se k RTK a nahoře uvidíte stav **„SparkFun připojen“**.
-2. Sledujte **pilulku přesnosti** dole. Počkejte, až bude **zelená „Přesné“** (centimetry).
-3. Zamiřte telefon a klepněte na **kulaté tlačítko fotoaparátu**. Vyfotíte bod – uloží se
-   foto + přesné souřadnice.
-4. Pokračujte po trajektorii. Body vidíte na mapě i v záložce **Body**.
+1. Připojte SparkFun ZED-F9P k telefonu **USB-C kabelem**. Appka ho pozná a přihlásí
+   se k RTK; vlevo nahoře uvidíte přesnost (zelená = centimetry).
+2. Dole zvolte **interval fotek** (např. 0,5 s = 2 snímky/s) a případně **Video**.
+3. Počkejte na **zelenou přesnost** a zmáčkněte **červené tlačítko**. Projděte/projeďte
+   trajektorii – appka ukládá snímky a hustou dráhu. Počet snímků vidíte dole.
+4. Znovu zmáčkněte tlačítko pro **konec záznamu**. Trajektorii si prohlédnete v **Mapě**.
 
 ## Export pro RealityScan / RealityCapture
 
-V záložce **Body → Exportovat** (nebo Projekty → ⋯ → Exportovat) dostanete:
+Každý záznam je složka (`…/projects/<datum_čas>/`). V **Záznamy → ⋯ → Exportovat**
+nebo přímo ze složky dostanete:
 
-- **`body.csv`** – všechny body (jméno, lat, lon, výška MSL i elipsoidická, přesnost, typ fixu).
 - **`realityscan.csv`** – *flight log* se sloupci
-  `name;latitude;longitude;altitude;horizontal_accuracy;vertical_accuracy`,
+  `name;latitude;longitude;altitude;yaw;pitch;roll;horizontal_accuracy;vertical_accuracy`,
   kde `name` = **název souboru fotky**. V RealityCapture/RealityScan ho naimportujete jako
-  georeferenci snímků (přiřazení podle jména obrázku). Výška je elipsoidická (WGS84).
-
-Fotky samotné mají souřadnice i v **EXIF GPS**, takže je většina fotogrammetrie umí
-georeferencovat i přímo.
+  georeferenci snímků (přiřazení podle jména obrázku). Výška je elipsoidická (WGS84),
+  orientace z IMU.
+- **`trajectory.csv`** – hustý záznam celé dráhy (čas, lat, lon, výška, typ fixu).
+- **`IMG_*.jpg`** – snímky, každý s **EXIF GPS** (poloha, výška, směr), takže je většina
+  fotogrammetrie umí georeferencovat i přímo. (+ `video.mp4`, pokud bylo Video zapnuté.)
 
 ---
 
@@ -123,12 +134,14 @@ Pokud je přístup na Maven Central nespolehlivý, stáhněte chybějící artef
 
 ```
 app/src/main/java/cz/tskgis/rtkfoto/
-  core/     Rtk (jádro), GnssState, FixType, AccuracyFormat, Prefs
-  usb/      CdcAcmSerial (CDC-ACM ovladač), UsbGnss (detekce + čtení/zápis)
-  gnss/     NmeaParser (GGA/GST/RMC), GnssFix, UbxConfig (zapnutí vět na USB)
-  ntrip/    NtripClient (stream korekcí + GGA), NtripSourcetable (mountpointy)
-  map/      TileMapView (vlastní slippy-map, OSM/Esri, bez API klíče)
-  data/     MeasuredPoint, Project, ProjectStore (CSV + RealityScan export)
-  photo/    PhotoTagger (EXIF GPS)
-  ui/       MapFragment, PointsFragment, ProjectsFragment, SettingsFragment, CaptureActivity
+  core/      Rtk (jádro, vysokofrekv. feed poloh), GnssState/PositionSample, FixType, AccuracyFormat, Prefs
+  usb/       CdcAcmSerial (CDC-ACM ovladač), UsbGnss (detekce + čtení/zápis)
+  gnss/      NmeaParser (GGA/GST/RMC), GnssFix, UbxConfig (zapne věty na USB + 5 Hz)
+  ntrip/     NtripClient (stream korekcí + GGA), NtripSourcetable (mountpointy)
+  map/       TileMapView (vlastní slippy-map, OSM/Esri, bez API klíče, trajektorie)
+  capture/   OrientationTracker (IMU), TrajectoryRecorder (trajectory.csv + flight log)
+  photo/     PhotoTagger (EXIF GPS + směr)
+  data/      Project, ProjectStore, MeasuredPoint
+  ui/        ArtrackCaptureActivity (úvodní ARTrack kamera), MapActivity/MapFragment,
+             SettingsActivity/SettingsFragment, RecordingsActivity/ProjectsFragment
 ```

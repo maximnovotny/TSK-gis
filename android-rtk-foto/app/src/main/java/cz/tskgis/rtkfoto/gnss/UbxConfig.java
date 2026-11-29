@@ -19,8 +19,14 @@ public final class UbxConfig {
     private static final long K_GSV = 0x209100C7L;
     private static final long K_GLL = 0x209100CAL;
     private static final long K_VTG = 0x209100B1L;
+    // Measurement / navigation rate
+    private static final long K_RATE_MEAS = 0x30210001L; // U2, ms between measurements
+    private static final long K_RATE_NAV = 0x30210002L;  // U2, measurements per nav solution
 
-    /** Enable GGA+GST+RMC at 1 Hz, silence the rest, on the USB port. */
+    /**
+     * Enable GGA+GST+RMC on USB, silence the rest, and bump the solution rate to
+     * 5 Hz so each photo (up to 4/s) gets a fresh position. RAM layer, best effort.
+     */
     public static byte[] enableNmeaUsb() {
         ByteArrayOutputStream cfg = new ByteArrayOutputStream();
         // header: version=0, layers=RAM(0x01), reserved 0x00 0x00
@@ -32,15 +38,27 @@ public final class UbxConfig {
         keyU1(cfg, K_GSV, 0);
         keyU1(cfg, K_GLL, 0);
         keyU1(cfg, K_VTG, 0);
+        keyU2(cfg, K_RATE_MEAS, 200); // 200 ms = 5 Hz
+        keyU2(cfg, K_RATE_NAV, 1);
         return frame(0x06, 0x8A, cfg.toByteArray());
     }
 
     private static void keyU1(ByteArrayOutputStream o, long key, int val) {
+        writeKey(o, key);
+        o.write(val & 0xFF);
+    }
+
+    private static void keyU2(ByteArrayOutputStream o, long key, int val) {
+        writeKey(o, key);
+        o.write(val & 0xFF);
+        o.write((val >> 8) & 0xFF);
+    }
+
+    private static void writeKey(ByteArrayOutputStream o, long key) {
         o.write((int) (key & 0xFF));
         o.write((int) ((key >> 8) & 0xFF));
         o.write((int) ((key >> 16) & 0xFF));
         o.write((int) ((key >> 24) & 0xFF));
-        o.write(val & 0xFF);
     }
 
     private static byte[] frame(int cls, int id, byte[] payload) {

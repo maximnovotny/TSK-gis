@@ -41,4 +41,15 @@ public class Prefs {
     // Active project
     public String activeProject() { return sp.getString("project", ""); }
     public void setActiveProject(String p) { sp.edit().putString("project", p).apply(); }
+
+    // ARTrack capture settings
+    /** Photo interval in ms; 0 = off (manual / video only). */
+    public int captureIntervalMs() { return sp.getInt("interval", 500); }
+    public void setCaptureIntervalMs(int ms) { sp.edit().putInt("interval", ms).apply(); }
+
+    public boolean recordVideo() { return sp.getBoolean("video", false); }
+    public void setRecordVideo(boolean b) { sp.edit().putBoolean("video", b).apply(); }
+
+    public boolean autofocus() { return sp.getBoolean("autofocus", false); }
+    public void setAutofocus(boolean b) { sp.edit().putBoolean("autofocus", b).apply(); }
 }

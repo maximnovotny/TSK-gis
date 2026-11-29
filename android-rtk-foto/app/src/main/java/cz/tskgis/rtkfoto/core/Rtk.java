@@ -14,6 +14,7 @@ import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 import cz.tskgis.rtkfoto.data.MeasuredPoint;
@@ -56,6 +57,16 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
     private volatile Location lastPhone;        // latest phone GPS
     private final AtomicLong bytesRtcm = new AtomicLong();
     private volatile String note;
+
+    /** High-rate position feed for the trajectory recorder. */
+    public interface PositionListener { void onPosition(PositionSample s); }
+    private final CopyOnWriteArrayList<PositionListener> posListeners = new CopyOnWriteArrayList<>();
+    private volatile PositionSample latest;
+
+    public void addPositionListener(PositionListener l) { if (l != null) posListeners.addIfAbsent(l); }
+    public void removePositionListener(PositionListener l) { posListeners.remove(l); }
+    /** Latest position snapshot (for geotagging a photo at capture time), or null. */
+    public PositionSample snapshot() { return latest; }
 
     private Rtk(Context ctx) {
         this.ctx = ctx;
@@ -105,8 +116,18 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
         if (fix != null && fix.valid) {
             lastFix = fix;
             if (ntrip != null && fix.rawGga != null) ntrip.updateGga(fix.rawGga);
+            PositionSample s = new PositionSample(fix.systemMs, fix.lat, fix.lon,
+                    fix.altMsl, fix.altEllip, fix.hAccM, fix.fix, fix.sats);
+            latest = s;
+            firePosition(s);
         }
         publish();
+    }
+
+    private void firePosition(PositionSample s) {
+        for (PositionListener l : posListeners) {
+            try { l.onPosition(s); } catch (Exception ignore) {}
+        }
     }
 
     @Override public void onSentence(String type) { /* liveness hook */ }
@@ -166,7 +187,21 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
     public void onLocationPermissionGranted() { startPhoneGps(); }
 
     private final LocationListener phoneListener = new LocationListener() {
-        @Override public void onLocationChanged(Location location) { lastPhone = location; publish(); }
+        @Override public void onLocationChanged(Location location) {
+            lastPhone = location;
+            // Only feed phone fixes to the trajectory when RTK isn't currently fresh.
+            GnssFix f = lastFix;
+            boolean rtkFresh = f != null && f.valid && (System.currentTimeMillis() - f.systemMs) < 2500;
+            if (!rtkFresh) {
+                float acc = location.hasAccuracy() ? location.getAccuracy() : Float.NaN;
+                double alt = location.hasAltitude() ? location.getAltitude() : 0;
+                PositionSample s = new PositionSample(System.currentTimeMillis(),
+                        location.getLatitude(), location.getLongitude(), alt, alt, acc, FixType.BACKUP, 0);
+                latest = s;
+                firePosition(s);
+            }
+            publish();
+        }
         @Override public void onProviderEnabled(String provider) {}
         @Override public void onProviderDisabled(String provider) {}
         @Override public void onStatusChanged(String p, int s, Bundle b) {}

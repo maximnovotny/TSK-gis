@@ -57,4 +57,16 @@
 
     <string name="cancel">Zrušit</string>
     <string name="ok">OK</string>
+
+    <!-- ARTrack capture -->
+    <string name="interval_label">INTERVAL FOTEK</string>
+    <string name="video">Video</string>
+    <string name="autofocus">Autofocus</string>
+    <string name="interval_off">vyp</string>
+    <string name="aim_and_record">Spusťte záznam a projděte trajektorii</string>
+    <string name="recording_hint">Nahrávám… %1$d snímků</string>
+    <string name="tab_recordings">Záznamy</string>
+    <string name="open_map">Mapa</string>
+    <string name="open_settings">Nastavení</string>
+    <string name="new_recording">Nový záznam</string>
 </resources>

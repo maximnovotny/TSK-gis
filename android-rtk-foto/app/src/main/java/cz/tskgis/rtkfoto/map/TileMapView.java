@@ -52,6 +52,8 @@ public class TileMapView extends View {
 
     public static class Pin { public double lat, lon; public String label; }
     private final List<Pin> pins = new ArrayList<>();
+    private final List<double[]> track = new ArrayList<>(); // [lat,lon] polyline
+    private final android.graphics.Path trackPath = new android.graphics.Path();
 
     // tiles
     private final LruCache<String, Bitmap> memCache;
@@ -96,6 +98,12 @@ public class TileMapView extends View {
     public void setPins(List<Pin> newPins) {
         pins.clear();
         if (newPins != null) pins.addAll(newPins);
+        invalidate();
+    }
+
+    public void setTrack(List<double[]> latlon) {
+        track.clear();
+        if (latlon != null) track.addAll(latlon);
         invalidate();
     }
 
@@ -152,6 +160,21 @@ public class TileMapView extends View {
     }
 
     private void drawOverlays(Canvas canvas, double worldSize, double originX, double originY, double scale) {
+        // trajectory polyline
+        if (track.size() > 1) {
+            trackPath.reset();
+            for (int i = 0; i < track.size(); i++) {
+                float sx = (float) (originX + lonToWorldX(track.get(i)[1], worldSize) * scale);
+                float sy = (float) (originY + latToWorldY(track.get(i)[0], worldSize) * scale);
+                if (i == 0) trackPath.moveTo(sx, sy); else trackPath.lineTo(sx, sy);
+            }
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setStrokeWidth(dp(4));
+            strokePaint.setColor(Color.parseColor("#007AFF"));
+            strokePaint.setStrokeJoin(Paint.Join.ROUND);
+            strokePaint.setStrokeCap(Paint.Cap.ROUND);
+            canvas.drawPath(trackPath, strokePaint);
+        }
         // pins
         for (Pin p : pins) {
             float sx = (float) (originX + lonToWorldX(p.lon, worldSize) * scale);
