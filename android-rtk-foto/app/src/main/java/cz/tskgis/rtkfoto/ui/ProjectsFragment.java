@@ -88,13 +88,15 @@ public class ProjectsFragment extends Fragment implements ProjectAdapter.Listene
     public void onMore(Project p, View anchor) {
         PopupMenu menu = new PopupMenu(requireContext(), anchor, Gravity.END);
         menu.getMenu().add(0, 1, 0, R.string.set_active);
-        menu.getMenu().add(0, 2, 1, R.string.export);
-        menu.getMenu().add(0, 3, 2, R.string.delete);
+        menu.getMenu().add(0, 4, 1, "Sdílet vše (ZIP)");
+        menu.getMenu().add(0, 2, 2, "Jen CSV");
+        menu.getMenu().add(0, 3, 3, R.string.delete);
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: onSelect(p); return true;
                 case 2: exportProject(p); return true;
                 case 3: confirmDelete(p); return true;
+                case 4: zipShare(p); return true;
             }
             return false;
         });
@@ -115,6 +117,27 @@ public class ProjectsFragment extends Fragment implements ProjectAdapter.Listene
         send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivity(Intent.createChooser(send, "Export " + p.name));
+    }
+
+    private void zipShare(Project p) {
+        Toast.makeText(requireContext(), "Balím záznam…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                File zip = new File(requireContext().getCacheDir(), p.name + ".zip");
+                rtk.store().zipTo(p.name, zip);
+                String authority = requireContext().getPackageName() + ".fileprovider";
+                android.net.Uri uri = FileProvider.getUriForFile(requireContext(), authority, zip);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/zip");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                requireActivity().runOnUiThread(() ->
+                        startActivity(Intent.createChooser(send, "Sdílet " + p.name)));
+            } catch (Exception e) {
+                requireActivity().runOnUiThread(() ->
+                        Toast.makeText(requireContext(), "Zabalení selhalo: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
     }
 
     private void confirmDelete(Project p) {

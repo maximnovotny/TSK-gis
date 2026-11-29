@@ -37,7 +37,8 @@ public class ProjectStore {
         if (dirs != null) {
             for (File d : dirs) {
                 Project p = new Project(d.getName(), d);
-                p.pointCount = loadPoints(p.name).size();
+                File[] jpgs = d.listFiles((f, n) -> n.toLowerCase().endsWith(".jpg"));
+                p.pointCount = jpgs != null ? jpgs.length : 0;
                 out.add(p);
             }
         }
@@ -124,16 +125,39 @@ public class ProjectStore {
         } catch (IOException ignored) {}
     }
 
-    /** Files to share on export. */
+    /** Files to share on export (the georeferencing CSVs for a recording). */
     public List<File> exportFiles(String project) {
         List<File> files = new ArrayList<>();
         File d = new File(root, sanitize(project));
-        File body = new File(d, "body.csv");
         File rs = new File(d, "realityscan.csv");
-        rewriteRealityScan(project);
-        if (body.exists()) files.add(body);
+        File traj = new File(d, "trajectory.csv");
+        File body = new File(d, "body.csv");
         if (rs.exists()) files.add(rs);
+        if (traj.exists()) files.add(traj);
+        if (body.exists()) files.add(body);
         return files;
+    }
+
+    /** Zips the whole recording folder (photos + CSVs + video) into outFile. */
+    public File zipTo(String project, File outFile) throws IOException {
+        File d = new File(root, sanitize(project));
+        File[] files = d.listFiles();
+        try (java.util.zip.ZipOutputStream zos =
+                     new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(outFile)))) {
+            byte[] buf = new byte[16384];
+            if (files != null) {
+                for (File f : files) {
+                    if (!f.isFile()) continue;
+                    zos.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                    try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(f))) {
+                        int n;
+                        while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
+                    }
+                    zos.closeEntry();
+                }
+            }
+        }
+        return outFile;
     }
 
     private static String sanitize(String s) {

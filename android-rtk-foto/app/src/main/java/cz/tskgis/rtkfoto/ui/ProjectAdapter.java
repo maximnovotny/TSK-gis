@@ -45,7 +45,7 @@ public class ProjectAdapter extends RecyclerView.Adapter<ProjectAdapter.VH> {
     public void onBindViewHolder(@NonNull VH h, int position) {
         Project p = items.get(position);
         h.name.setText(p.name);
-        h.count.setText(p.pointCount + " bodů");
+        h.count.setText(p.pointCount + " snímků");
         h.active.setVisibility(p.name.equals(activeName) ? View.VISIBLE : View.INVISIBLE);
         h.itemView.setOnClickListener(v -> listener.onSelect(p));
         h.more.setOnClickListener(v -> listener.onMore(p, v));

@@ -3,13 +3,12 @@ package cz.tskgis.rtkfoto.ui;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Matrix;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.StatFs;
 import android.util.Size;
 import android.view.View;
@@ -20,14 +19,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
+import androidx.camera.core.Camera;
 import androidx.camera.core.CameraControl;
 import androidx.camera.core.CameraSelector;
-import androidx.camera.core.ExperimentalGetImage;
-import androidx.camera.core.ImageAnalysis;
-import androidx.camera.core.ImageProxy;
+import androidx.camera.core.ImageCapture;
+import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.Preview;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.camera.core.resolutionselector.ResolutionStrategy;
@@ -48,10 +46,10 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import cz.tskgis.rtkfoto.R;
 import cz.tskgis.rtkfoto.capture.OrientationTracker;
@@ -70,7 +68,7 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
 
     private Rtk rtk;
     private PreviewView previewView;
-    private TextView infoProject, infoAcc, infoRes, infoFolder, recordStatus, setupHint;
+    private TextView infoProject, infoAcc, infoRes, recordStatus, setupHint;
     private ImageView infoAccIcon;
     private ImageButton btnRecord;
     private SwitchCompat swVideo, swAf;
@@ -79,18 +77,18 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
 
     private ProcessCameraProvider cameraProvider;
     private CameraControl cameraControl;
-    private ImageAnalysis imageAnalysis;
+    private ImageCapture imageCapture;
     private VideoCapture<Recorder> videoCapture;
     private Recording activeRecording;
-    private Size analysisSize = new Size(1920, 1080);
+    private Size captureSize = new Size(1920, 1080);
 
-    private final ExecutorService analysisExec = Executors.newSingleThreadExecutor();
-    private final ExecutorService saveExec = Executors.newSingleThreadExecutor();
+    private final ExecutorService ioExec = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     private OrientationTracker orientation;
     private TrajectoryRecorder recorder;
     private volatile boolean recording = false;
-    private volatile long nextCaptureAt = 0;
+    private final AtomicBoolean capturing = new AtomicBoolean(false);
     private volatile int seq = 0;
     private File recordingDir;
 
@@ -106,7 +104,6 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
         infoAcc = findViewById(R.id.info_acc);
         infoAccIcon = findViewById(R.id.info_acc_icon);
         infoRes = findViewById(R.id.info_res);
-        infoFolder = findViewById(R.id.info_folder);
         recordStatus = findViewById(R.id.record_status);
         setupHint = findViewById(R.id.setup_hint);
         btnRecord = findViewById(R.id.btn_record);
@@ -121,7 +118,7 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
         applyInsets();
         wireUi();
 
-        if (hasPerms()) {
+        if (hasCameraPerm()) {
             startCamera();
         } else {
             requestPermissions(new String[]{
@@ -132,7 +129,6 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
 
         handleUsbIntent(getIntent());
         if (!rtk.isUsbConnected() && rtk.hasReceiverAttached()) rtk.connectUsb();
-
         rtk.state().observe(this, this::renderState);
     }
 
@@ -149,12 +145,9 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
     }
 
     private void wireUi() {
-        findViewById(R.id.btn_map).setOnClickListener(v ->
-                startActivity(new Intent(this, MapActivity.class)));
-        findViewById(R.id.btn_settings).setOnClickListener(v ->
-                startActivity(new Intent(this, SettingsActivity.class)));
-        findViewById(R.id.info_folder).setOnClickListener(v ->
-                startActivity(new Intent(this, RecordingsActivity.class)));
+        findViewById(R.id.btn_map).setOnClickListener(v -> startActivity(new Intent(this, MapActivity.class)));
+        findViewById(R.id.btn_settings).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.info_folder).setOnClickListener(v -> startActivity(new Intent(this, RecordingsActivity.class)));
 
         for (int i = 0; i < segItems.length; i++) {
             final int idx = i;
@@ -166,7 +159,7 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
         swAf.setChecked(rtk.prefs().autofocus());
         swVideo.setOnCheckedChangeListener((b, checked) -> {
             rtk.prefs().setRecordVideo(checked);
-            if (!recording) startCamera(); // rebind to add/remove video use-case
+            if (!recording) startCamera();
         });
         swAf.setOnCheckedChangeListener((b, checked) -> {
             rtk.prefs().setAutofocus(checked);
@@ -179,8 +172,7 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
     private void refreshSegments() {
         int sel = rtk.prefs().captureIntervalMs();
         for (int i = 0; i < segItems.length; i++) {
-            boolean on = segValues[i] == sel;
-            segItems[i].setBackgroundResource(on ? R.drawable.bg_seg_selected : android.R.color.transparent);
+            segItems[i].setBackgroundResource(segValues[i] == sel ? R.drawable.bg_seg_selected : android.R.color.transparent);
         }
     }
 
@@ -208,28 +200,26 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
                 .setResolutionStrategy(new ResolutionStrategy(new Size(1920, 1080),
                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
                 .build();
-        imageAnalysis = new ImageAnalysis.Builder()
+        imageCapture = new ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .setResolutionSelector(rs)
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build();
-        imageAnalysis.setAnalyzer(analysisExec, this::analyze);
 
         boolean wantVideo = rtk.prefs().recordVideo();
-        androidx.camera.core.Camera camera;
+        Camera camera;
         try {
             if (wantVideo) {
                 Recorder rec = new Recorder.Builder()
                         .setQualitySelector(QualitySelector.from(Quality.FHD)).build();
                 videoCapture = VideoCapture.withOutput(rec);
                 camera = cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview, imageAnalysis, videoCapture);
+                        preview, imageCapture, videoCapture);
             } else {
                 videoCapture = null;
                 camera = cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview, imageAnalysis);
+                        preview, imageCapture);
             }
         } catch (Exception e) {
-            // Fall back to photos only (device can't bind video + analysis).
             videoCapture = null;
             if (wantVideo) {
                 swVideo.setChecked(false);
@@ -237,98 +227,74 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
                 Toast.makeText(this, "Video s fotkami tento telefon nezvládá — jen fotky.", Toast.LENGTH_LONG).show();
             }
             cameraProvider.unbindAll();
-            camera = cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview, imageAnalysis);
+            camera = cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture);
         }
         cameraControl = camera.getCameraControl();
-        if (imageAnalysis.getResolutionInfo() != null)
-            analysisSize = imageAnalysis.getResolutionInfo().getResolution();
+        if (imageCapture.getResolutionInfo() != null) captureSize = imageCapture.getResolutionInfo().getResolution();
         applyAutofocus();
         updateInfoChips(null);
     }
 
     private void applyAutofocus() {
-        if (cameraControl == null) return;
-        if (!rtk.prefs().autofocus()) {
-            // Autofocus off → stop continuous AF scanning (holds current focus on most devices).
-            cameraControl.cancelFocusAndMetering();
-        }
-    }
-
-    @OptIn(markerClass = ExperimentalGetImage.class)
-    private void analyze(@NonNull ImageProxy image) {
-        try {
-            if (recording) {
-                long now = System.currentTimeMillis();
-                int interval = rtk.prefs().captureIntervalMs();
-                if (interval > 0 && now >= nextCaptureAt) {
-                    nextCaptureAt = now + interval;
-                    captureFrame(image, now);
-                }
-            }
-        } catch (Throwable ignore) {
-        } finally {
-            image.close();
-        }
-    }
-
-    private void captureFrame(ImageProxy image, long now) {
-        Bitmap bmp;
-        try {
-            bmp = image.toBitmap();
-        } catch (Throwable t) { return; }
-        int rot = image.getImageInfo().getRotationDegrees();
-        final Bitmap rotated = rotate(bmp, rot);
-        final PositionSample pos = rtk.snapshot();
-        final float yaw = orientation.valid ? orientation.yaw : 0;
-        final int n = ++seq;
-        final String name = String.format(Locale.US, "IMG_%05d.jpg", n);
-        saveExec.execute(() -> {
-            try {
-                File out = new File(recordingDir, name);
-                try (FileOutputStream fos = new FileOutputStream(out)) {
-                    rotated.compress(Bitmap.CompressFormat.JPEG, 92, fos);
-                }
-                if (pos != null) {
-                    PhotoTagger.tagFrame(out, pos, yaw, pos.timeMs);
-                    recorder.addFrame(name, pos, orientation);
-                }
-            } catch (Exception ignore) {
-            } finally {
-                if (rotated != null && !rotated.isRecycled()) rotated.recycle();
-            }
-            runOnUiThread(() -> recordStatus.setText(getString(R.string.recording_hint, recorder.frameCount())));
-        });
-    }
-
-    private static Bitmap rotate(Bitmap src, int deg) {
-        if (deg == 0 || src == null) return src;
-        Matrix m = new Matrix();
-        m.postRotate(deg);
-        Bitmap r = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
-        if (r != src) src.recycle();
-        return r;
+        if (cameraControl != null && !rtk.prefs().autofocus()) cameraControl.cancelFocusAndMetering();
     }
 
     // ---------- recording ----------
     private void startRecording() {
-        PositionSample p = rtk.snapshot();
+        if (imageCapture == null) { Toast.makeText(this, "Kamera ještě není připravená.", Toast.LENGTH_SHORT).show(); return; }
         String project = ProjectStore.defaultName();
         rtk.store().create(project);
         rtk.prefs().setActiveProject(project);
         recordingDir = rtk.store().dir(project);
+        if (!recordingDir.exists()) recordingDir.mkdirs();
         seq = 0;
         recorder = new TrajectoryRecorder(recordingDir);
         recorder.start();
         rtk.addPositionListener(recorder);
         orientation.start();
-        nextCaptureAt = System.currentTimeMillis();
         recording = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         btnRecord.setImageResource(R.drawable.ic_rec_stop);
         infoProject.setText(project);
-        if (videoCapture != null) startVideo();
         recordStatus.setText(getString(R.string.recording_hint, 0));
+        if (videoCapture != null) startVideo();
+        int interval = rtk.prefs().captureIntervalMs();
+        if (interval > 0) handler.post(captureTick);
+    }
+
+    private final Runnable captureTick = new Runnable() {
+        @Override public void run() {
+            if (!recording) return;
+            takeOne();
+            int interval = rtk.prefs().captureIntervalMs();
+            if (interval <= 0) interval = 500;
+            handler.postDelayed(this, interval);
+        }
+    };
+
+    private void takeOne() {
+        if (imageCapture == null || !capturing.compareAndSet(false, true)) return;
+        final int n = ++seq;
+        final String name = String.format(Locale.US, "IMG_%05d.jpg", n);
+        final File out = new File(recordingDir, name);
+        ImageCapture.OutputFileOptions opts = new ImageCapture.OutputFileOptions.Builder(out).build();
+        imageCapture.takePicture(opts, ioExec, new ImageCapture.OnImageSavedCallback() {
+            @Override public void onImageSaved(@NonNull ImageCapture.OutputFileResults results) {
+                PositionSample pos = rtk.snapshot();
+                float yaw = orientation.valid ? orientation.yaw : 0;
+                if (pos != null) {
+                    PhotoTagger.tagFrame(out, pos, yaw, pos.timeMs);
+                    if (recorder != null) recorder.addFrame(name, pos, orientation);
+                }
+                capturing.set(false);
+                int count = recorder != null ? recorder.frameCount() : n;
+                handler.post(() -> recordStatus.setText(getString(R.string.recording_hint, count)));
+            }
+            @Override public void onError(@NonNull ImageCaptureException exc) {
+                capturing.set(false);
+                handler.post(() -> recordStatus.setText("Chyba focení: " + exc.getMessage()));
+            }
+        });
     }
 
     private void startVideo() {
@@ -343,22 +309,22 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
                             Toast.makeText(this, "Video se nepodařilo uložit.", Toast.LENGTH_SHORT).show();
                         }
                     });
-        } catch (Exception e) {
-            activeRecording = null;
-        }
+        } catch (Exception e) { activeRecording = null; }
     }
 
     private void stopRecording() {
         recording = false;
+        handler.removeCallbacks(captureTick);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (activeRecording != null) { try { activeRecording.stop(); } catch (Exception ignore) {} activeRecording = null; }
         orientation.stop();
-        rtk.removePositionListener(recorder);
+        if (recorder != null) rtk.removePositionListener(recorder);
         int frames = recorder != null ? recorder.frameCount() : 0;
         if (recorder != null) recorder.stop();
         btnRecord.setImageResource(R.drawable.ic_rec_dot);
         recordStatus.setText(getString(R.string.aim_and_record));
-        Toast.makeText(this, "Záznam uložen: " + frames + " snímků", Toast.LENGTH_LONG).show();
+        String where = recordingDir != null ? recordingDir.getName() : "";
+        Toast.makeText(this, "Záznam uložen: " + frames + " snímků (" + where + ")", Toast.LENGTH_LONG).show();
     }
 
     // ---------- state / chips ----------
@@ -373,11 +339,13 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
     }
 
     private void updateInfoChips(GnssState st) {
-        int longer = Math.max(analysisSize.getWidth(), analysisSize.getHeight());
-        int shorter = Math.min(analysisSize.getWidth(), analysisSize.getHeight());
+        int longer = Math.max(captureSize.getWidth(), captureSize.getHeight());
+        int shorter = Math.min(captureSize.getWidth(), captureSize.getHeight());
         infoRes.setText(longer + "×" + shorter + "  ·  " + freeSpace());
-        String project = rtk.prefs().activeProject();
-        if (!recording) infoProject.setText(project == null || project.isEmpty() ? "záznam" : project);
+        if (!recording) {
+            String project = rtk.prefs().activeProject();
+            infoProject.setText(project == null || project.isEmpty() ? "záznam" : project);
+        }
     }
 
     private String freeSpace() {
@@ -385,10 +353,8 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
             File base = getExternalFilesDir(null);
             if (base == null) base = Environment.getExternalStorageDirectory();
             StatFs s = new StatFs(base.getAbsolutePath());
-            long free = s.getAvailableBytes();
-            double gb = free / (1024.0 * 1024 * 1024);
-            if (gb >= 10) return String.format(Locale.US, "%.0f GB", gb);
-            return String.format(Locale.US, "%.1f GB", gb);
+            double gb = s.getAvailableBytes() / (1024.0 * 1024 * 1024);
+            return gb >= 10 ? String.format(Locale.US, "%.0f GB", gb) : String.format(Locale.US, "%.1f GB", gb);
         } catch (Exception e) { return ""; }
     }
 
@@ -406,7 +372,7 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
         }
     }
 
-    private boolean hasPerms() {
+    private boolean hasCameraPerm() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -430,8 +396,7 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         if (recording) stopRecording();
-        analysisExec.shutdown();
-        saveExec.shutdown();
+        ioExec.shutdown();
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
