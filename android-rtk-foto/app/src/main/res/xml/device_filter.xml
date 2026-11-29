@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- u-blox AG (ZED-F9P native USB on the SparkFun GPS-RTK2 board) -->
+    <usb-device vendor-id="5446" />
+    <!-- Common USB-serial bridges, in case a board routes GNSS through one -->
+    <usb-device vendor-id="6790" />  <!-- CH340  0x1A86 -->
+    <usb-device vendor-id="1027" />  <!-- FTDI   0x0403 -->
+    <usb-device vendor-id="4292" />  <!-- CP210x 0x10C4 -->
+</resources>

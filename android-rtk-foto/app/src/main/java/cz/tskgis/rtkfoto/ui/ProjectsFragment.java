@@ -1,0 +1,132 @@
+package cz.tskgis.rtkfoto.ui;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.PopupMenu;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.FileProvider;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import cz.tskgis.rtkfoto.R;
+import cz.tskgis.rtkfoto.core.Rtk;
+import cz.tskgis.rtkfoto.data.Project;
+import cz.tskgis.rtkfoto.data.ProjectStore;
+
+public class ProjectsFragment extends Fragment implements ProjectAdapter.Listener {
+
+    private RecyclerView list;
+    private ProjectAdapter adapter;
+    private Rtk rtk;
+
+    @Nullable @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle s) {
+        return inflater.inflate(R.layout.fragment_projects, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View v, @Nullable Bundle s) {
+        rtk = Rtk.get(requireContext());
+        adapter = new ProjectAdapter(this);
+        list = v.findViewById(R.id.list);
+        list.setLayoutManager(new LinearLayoutManager(requireContext()));
+        list.setAdapter(adapter);
+        v.findViewById(R.id.btn_new).setOnClickListener(x -> newProjectDialog());
+        refresh();
+    }
+
+    @Override public void onResume() { super.onResume(); refresh(); }
+
+    public void refresh() {
+        if (rtk == null || !isAdded()) return;
+        List<Project> projects = rtk.store().list();
+        adapter.setData(projects, rtk.prefs().activeProject());
+    }
+
+    private void newProjectDialog() {
+        final EditText input = new EditText(requireContext());
+        input.setText(ProjectStore.defaultName());
+        input.setSelectAllOnFocus(true);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        input.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.new_project)
+                .setView(input)
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    Project p = rtk.store().create(name);
+                    rtk.prefs().setActiveProject(p.name);
+                    refresh();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    @Override
+    public void onSelect(Project p) {
+        rtk.prefs().setActiveProject(p.name);
+        refresh();
+        Toast.makeText(requireContext(), "Aktivní projekt: " + p.name, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onMore(Project p, View anchor) {
+        PopupMenu menu = new PopupMenu(requireContext(), anchor, Gravity.END);
+        menu.getMenu().add(0, 1, 0, R.string.set_active);
+        menu.getMenu().add(0, 2, 1, R.string.export);
+        menu.getMenu().add(0, 3, 2, R.string.delete);
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1: onSelect(p); return true;
+                case 2: exportProject(p); return true;
+                case 3: confirmDelete(p); return true;
+            }
+            return false;
+        });
+        menu.show();
+    }
+
+    private void exportProject(Project p) {
+        List<File> files = rtk.store().exportFiles(p.name);
+        if (files.isEmpty()) {
+            Toast.makeText(requireContext(), "Zatím není co exportovat.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ArrayList<Uri> uris = new ArrayList<>();
+        String authority = requireContext().getPackageName() + ".fileprovider";
+        for (File f : files) uris.add(FileProvider.getUriForFile(requireContext(), authority, f));
+        Intent send = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        send.setType("text/csv");
+        send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(send, "Export " + p.name));
+    }
+
+    private void confirmDelete(Project p) {
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.delete)
+                .setMessage("Smazat projekt \"" + p.name + "\" včetně fotek a bodů?")
+                .setPositiveButton(R.string.delete, (d, w) -> {
+                    rtk.store().delete(p.name);
+                    if (p.name.equals(rtk.prefs().activeProject())) rtk.prefs().setActiveProject("");
+                    refresh();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+}

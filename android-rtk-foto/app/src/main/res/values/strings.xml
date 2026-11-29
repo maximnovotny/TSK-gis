@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GeoFoto RTK</string>
+
+    <!-- Bottom nav -->
+    <string name="tab_map">Mapa</string>
+    <string name="tab_points">Body</string>
+    <string name="tab_projects">Projekty</string>
+    <string name="tab_settings">Nastavení</string>
+
+    <!-- Map / status -->
+    <string name="active_project">AKTIVNÍ PROJEKT</string>
+    <string name="no_project">Žádný projekt</string>
+    <string name="sparkfun_connected">SparkFun připojen</string>
+    <string name="sparkfun_disconnected">SparkFun nepřipojen</string>
+    <string name="searching">Hledám signál…</string>
+    <string name="capture_point">Vyfotit bod</string>
+    <string name="setup_needed_title">Nastavte RTK přihlášení</string>
+    <string name="setup_needed_desc">Pro centimetrovou přesnost zadejte jméno a heslo k RTK službě (CZEPOS). Stačí jednou.</string>
+    <string name="setup_open">Otevřít nastavení</string>
+
+    <!-- Accuracy labels (plain language for non-surveyors) -->
+    <string name="acc_fixed">Přesné</string>
+    <string name="acc_float">Zpřesňuji…</string>
+    <string name="acc_dgps">Zhruba</string>
+    <string name="acc_single">Běžná GPS</string>
+    <string name="acc_backup">Záložní GPS (telefon)</string>
+    <string name="acc_none">Hledám signál</string>
+
+    <!-- Settings -->
+    <string name="settings_rtk">RTK PŘIHLÁŠENÍ (CZEPOS)</string>
+    <string name="settings_host">Adresa serveru</string>
+    <string name="settings_port">Port</string>
+    <string name="settings_user">Uživatelské jméno</string>
+    <string name="settings_pass">Heslo</string>
+    <string name="settings_mountpoint">Vysílací bod (mountpoint)</string>
+    <string name="settings_fetch">Načíst seznam ze serveru</string>
+    <string name="settings_save">Uložit</string>
+    <string name="settings_device">ZAŘÍZENÍ</string>
+    <string name="settings_connect_usb">Připojit SparkFun (USB)</string>
+    <string name="settings_antenna">Výška antény nad bodem (m)</string>
+    <string name="settings_map">MAPA</string>
+    <string name="settings_layer_sat">Letecká (satelit)</string>
+    <string name="settings_layer_map">Mapa (OpenStreetMap)</string>
+    <string name="settings_about">O aplikaci a návod</string>
+
+    <string name="choose_mountpoint">Dostupné mountpointy</string>
+    <string name="fetching">Načítám…</string>
+
+    <!-- Projects -->
+    <string name="new_project">Nový projekt</string>
+    <string name="project_name">Název projektu</string>
+    <string name="set_active">Nastavit jako aktivní</string>
+    <string name="export">Exportovat</string>
+    <string name="delete">Smazat</string>
+    <string name="points_count">%d bodů</string>
+
+    <string name="cancel">Zrušit</string>
+    <string name="ok">OK</string>
+</resources>

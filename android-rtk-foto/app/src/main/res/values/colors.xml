@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Apple-like light palette -->
+    <color name="bg">#F2F2F7</color>
+    <color name="card">#FFFFFF</color>
+    <color name="separator">#E5E5EA</color>
+    <color name="text_primary">#1C1C1E</color>
+    <color name="text_secondary">#8E8E93</color>
+    <color name="accent">#007AFF</color>
+    <color name="accent_dark">#0051D5</color>
+
+    <!-- Accuracy semantics -->
+    <color name="acc_fixed">#34C759</color>   <!-- green: RTK fixed (cm) -->
+    <color name="acc_float">#FF9500</color>   <!-- orange: RTK float -->
+    <color name="acc_dgps">#FFCC00</color>    <!-- yellow: DGPS -->
+    <color name="acc_single">#FF3B30</color>  <!-- red: plain GPS -->
+    <color name="acc_backup">#FFB300</color>  <!-- amber: phone backup GPS -->
+    <color name="acc_none">#8E8E93</color>    <!-- gray: searching -->
+
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="scrim">#66000000</color>
+</resources>

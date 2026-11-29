@@ -1,0 +1,9 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+captures/
+.externalNativeBuild/
+.cxx/
