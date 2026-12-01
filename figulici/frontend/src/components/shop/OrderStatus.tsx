@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IconCheck } from "@/components/ui/Icons";
+import { halereToCzk, track } from "@/lib/analytics";
 import { ClientApiError, clientApi } from "@/lib/client-api";
 import { formatCzk, formatDate } from "@/lib/format";
 import type { OrderItem, PublicOrder } from "@/lib/types";
@@ -76,6 +77,10 @@ export function OrderStatus({ order: initial, token, justCreated = false }: { or
         body: action === "accept" ? { accept_terms: true } : {},
       });
       setOrder(res);
+      // Accepting the final offer is the moment the inquiry becomes a binding order.
+      if (action === "accept" && res.inquiry_status === "accepted") {
+        track("purchase", { transaction_id: res.number, value: halereToCzk(res.total ?? res.items_total) });
+      }
     } catch (e) {
       setError(e instanceof ClientApiError ? e.body.detail : "Nepodařilo se odeslat. Zkus to prosím znovu.");
     } finally {
