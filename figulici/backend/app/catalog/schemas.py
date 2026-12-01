@@ -32,6 +32,7 @@ class VariantOut(BaseModel):
     price: int
     regular_price: int
     price_delta: int
+    reference_price: int | None = None
     availability: str
     is_default: bool
     image: MediaOut | None = None

@@ -461,6 +461,8 @@ def seed_demo_orders(db: Session, now: datetime | None = None) -> int:
             accept_terms=mode == "order",
         )
         order = service.create_order(db, data, when, is_demo=True)
+        order.customer_email_status = order.operator_email_status = "skipped"
+        order.sheets_status = "disabled"
         if target == "offer":
             service.send_offer(db, order, kc(89), "Zásilka na výdejní místo (ukázka).", "seed", when)
         elif target:

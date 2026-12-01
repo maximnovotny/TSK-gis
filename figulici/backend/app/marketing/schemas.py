@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from app.catalog.schemas import ProductCardOut
+from app.catalog.schemas import ProductCardOut, VariantOut
 
 
 class BundleEligibleOut(BaseModel):
     product: ProductCardOut
+    variants: list[VariantOut]
     surcharge: int
 
 

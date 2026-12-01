@@ -225,6 +225,35 @@ def list_categories(db: Session) -> list[CategoryOut]:
     ]
 
 
+def variants_out(product: Product, now: datetime) -> list[VariantOut]:
+    ref = prices.reference_price(product, now)
+    default = prices.default_variant(product)
+    return [
+        VariantOut(
+            id=v.id,
+            name=v.name,
+            color_name=v.color_name,
+            color_hex=v.color_hex,
+            size_label=v.size_label,
+            price=prices.unit_price(product, v, now),
+            regular_price=prices.regular_unit_price(product, v),
+            price_delta=v.price_delta_halere,
+            reference_price=(ref + v.price_delta_halere) if ref is not None else None,
+            availability=prices.availability(product, v),
+            is_default=default is not None and default.id == v.id,
+            image=next(
+                (
+                    MediaOut(url=m.url, alt=m.alt or product.name, width=m.width, height=m.height)
+                    for m in product.media
+                    if m.variant_id == v.id and m.media_type == "image"
+                ),
+                None,
+            ),
+        )
+        for v in prices.active_variants(product)
+    ]
+
+
 def _cards_for(db: Session, ids: Iterable[int], now: datetime) -> list[ProductCardOut]:
     ids = list(ids)
     if not ids:
@@ -246,29 +275,7 @@ def product_detail(db: Session, slug: str, now: datetime) -> ProductDetailOut | 
         return None
     base = card(product, now)
 
-    variants = [
-        VariantOut(
-            id=v.id,
-            name=v.name,
-            color_name=v.color_name,
-            color_hex=v.color_hex,
-            size_label=v.size_label,
-            price=prices.unit_price(product, v, now),
-            regular_price=prices.regular_unit_price(product, v),
-            price_delta=v.price_delta_halere,
-            availability=prices.availability(product, v),
-            is_default=bool(base.default_variant_id == v.id),
-            image=next(
-                (
-                    MediaOut(url=m.url, alt=m.alt or product.name, width=m.width, height=m.height)
-                    for m in product.media
-                    if m.variant_id == v.id and m.media_type == "image"
-                ),
-                None,
-            ),
-        )
-        for v in prices.active_variants(product)
-    ]
+    variants = variants_out(product, now)
     media = [
         MediaOut(
             url=m.url,

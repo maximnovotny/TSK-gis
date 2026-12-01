@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.catalog.models import Product
-from app.catalog.service import PRODUCT_LOAD, card
+from app.catalog.service import PRODUCT_LOAD, card, variants_out
 from app.marketing.models import Bundle, GiftRule
 from app.marketing.schemas import BundleEligibleOut, BundleOut, GiftRuleOut
 
@@ -31,7 +31,7 @@ def bundle_out(db: Session, bundle: Bundle, now: datetime) -> BundleOut:
         if p is None:
             continue
         c = card(p, now)
-        eligible.append(BundleEligibleOut(product=c, surcharge=e.surcharge_halere))
+        eligible.append(BundleEligibleOut(product=c, variants=variants_out(p, now), surcharge=e.surcharge_halere))
     orderable = [e for e in eligible if e.product.availability != "unavailable"]
     # Savings for a selection = sum of separate prices − (bundle price + surcharges).
     # Repetition is allowed, so the extremes come from the single best/worst item.
