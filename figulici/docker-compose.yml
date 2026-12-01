@@ -1,0 +1,42 @@
+# Figulíci – local run:   cp .env.example .env && docker compose up --build
+#
+#   Frontend + admin:  http://localhost:3000   (admin: /admin)
+#   Backend API:       http://localhost:8000/api/health
+#   API docs:          http://localhost:8000/docs
+#
+# Production (HTTPS for figulici.cz): see docker-compose.prod.yml and docs/NASAZENI.md
+name: figulici
+
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Requests arrive through the Next.js rewrite (1 proxy hop).
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+    volumes:
+      - figulici-data:/app/var
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_INTERNAL_URL: http://backend:8000
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID:-}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://backend:8000
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  figulici-data:

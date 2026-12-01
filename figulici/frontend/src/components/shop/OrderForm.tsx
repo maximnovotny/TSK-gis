@@ -195,7 +195,8 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
           </div>
         )}
 
-        <fieldset className="card space-y-4 p-5">
+        <div className="card p-5">
+        <fieldset className="space-y-4">
           <legend className="mb-3 text-xl font-bold">1. Kontaktní údaje</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="f-first_name" label="Jméno *" error={errors["customer.first_name"]}>
@@ -222,8 +223,10 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
             <input id="f-website" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} />
           </div>
         </fieldset>
+        </div>
 
-        <fieldset className="card space-y-3 p-5">
+        <div className="card p-5">
+        <fieldset className="space-y-3">
           <legend className="mb-3 text-xl font-bold">2. Způsob předání</legend>
           {(
             [
@@ -244,8 +247,10 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
             </label>
           ))}
         </fieldset>
+        </div>
 
-        <fieldset className="card space-y-3 p-5">
+        <div className="card p-5">
+        <fieldset className="space-y-3">
           <legend className="mb-3 text-xl font-bold">3. Platba</legend>
           {(
             [
@@ -276,6 +281,7 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
             );
           })}
         </fieldset>
+        </div>
 
         <div className="card p-5">
           <Field id="f-note" label="Poznámka (nepovinné)">

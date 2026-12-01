@@ -21,6 +21,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="cs">
+      <head>
+        {/* Czech text needs both the latin and latin-ext subsets right away. */}
+        {["fredoka-latin", "fredoka-latin-ext", "nunito-latin", "nunito-latin-ext"].map((f) => (
+          <link key={f} rel="preload" href={`/fonts/${f}-wght-normal.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ))}
+      </head>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

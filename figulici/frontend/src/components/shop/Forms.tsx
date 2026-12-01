@@ -33,7 +33,7 @@ export function ContactForm() {
 
   if (status === "done")
     return (
-      <p role="status" className="rounded-2xl bg-success-bg p-5 text-lg font-bold text-success">
+      <p role="status" className="rounded-2xl bg-success-bg p-5 text-lg font-bold text-success-ink">
         {msg}
       </p>
     );

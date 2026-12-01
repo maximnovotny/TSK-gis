@@ -2,7 +2,7 @@ import { AVAILABILITY, formatDays } from "@/lib/format";
 import type { Availability } from "@/lib/types";
 
 const TONES = {
-  success: "bg-success-bg text-success",
+  success: "bg-success-bg text-success-ink",
   info: "bg-lilac text-primary",
   danger: "bg-danger-bg text-danger",
 } as const;

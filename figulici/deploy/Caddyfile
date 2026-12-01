@@ -1,0 +1,48 @@
+{
+	email {$ACME_EMAIL}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Limit request bodies (uploads are additionally checked by the API).
+	request_body {
+		max_size 60MB
+	}
+
+	@backend path /api/* /media/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	# API documentation is not public in production.
+	@docs path /docs* /redoc* /openapi.json
+	handle @docs {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap console
+			fields {
+				# Order links are capability URLs – keep tokens out of logs.
+				request>uri regexp "(/poptavka/|/objednavka/stav/|/orders/public/|[?&]t=)[A-Za-z0-9_\-]+" "${1}REDACTED"
+				request>headers>Cookie delete
+			}
+		}
+	}
+}

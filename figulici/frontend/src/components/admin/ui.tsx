@@ -95,8 +95,8 @@ export const STATUS_TONE: Record<string, string> = {
   confirmed: "bg-lilac text-primary",
   in_production: "bg-teal/20 text-[#0b5e5c]",
   ready: "bg-teal/30 text-[#0b5e5c]",
-  handed_over: "bg-success-bg text-success",
-  shipped: "bg-success-bg text-success",
+  handed_over: "bg-success-bg text-success-ink",
+  shipped: "bg-success-bg text-success-ink",
   completed: "bg-success text-white",
   cancelled: "bg-danger-bg text-danger",
 };

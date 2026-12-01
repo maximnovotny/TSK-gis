@@ -166,7 +166,7 @@ export function OrderStatus({ order: initial, token, justCreated = false }: { or
       )}
 
       {isInquiry && order.inquiry_status === "accepted" && (
-        <p className="rounded-2xl bg-success-bg p-4 font-bold text-success" role="status">
+        <p className="rounded-2xl bg-success-bg p-4 font-bold text-success-ink" role="status">
           Nabídku jsi přijal(a) {formatDate(order.offer_accepted_at, true)} – objednávka je závazná. Děkujeme!
         </p>
       )}

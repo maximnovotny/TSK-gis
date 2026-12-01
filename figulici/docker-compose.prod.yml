@@ -1,0 +1,57 @@
+# Production overlay for figulici.cz:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Caddy terminates HTTPS (automatic Let's Encrypt certificates) and routes
+# /api/* and /media/* straight to the backend, everything else to Next.js.
+# Only Caddy publishes ports; backend and frontend stay on the internal network.
+services:
+  backend:
+    ports: !reset []
+    environment:
+      ENVIRONMENT: production
+      COOKIE_SECURE: "true"
+      TRUSTED_PROXY_HOPS: "1"
+      SITE_URL: https://${DOMAIN:-figulici.cz}
+
+  frontend:
+    ports: !reset []
+    build:
+      args:
+        SITE_URL: https://${DOMAIN:-figulici.cz}
+    environment:
+      SITE_URL: https://${DOMAIN:-figulici.cz}
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on: [backend, frontend]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-figulici.cz}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set for Let's Encrypt}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # Daily consistent database + media backup into the data volume.
+  # Copy /app/var/backups off the server as well (see docs/NASAZENI.md).
+  backup:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      COOKIE_SECURE: "true"
+    volumes:
+      - figulici-data:/app/var
+    depends_on: [backend]
+    entrypoint: ["sh", "-c", "while true; do python -m app.cli backup; sleep 86400; done"]
+    healthcheck:
+      disable: true
+
+volumes:
+  caddy-data:
+  caddy-config:

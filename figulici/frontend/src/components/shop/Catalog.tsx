@@ -42,6 +42,7 @@ export async function Catalog({ searchParams, category }: { searchParams: Search
             <DesktopSort />
           </Suspense>
         </div>
+        <h2 className="sr-only">Nabídka produktů</h2>
         {data.items.length ? (
           <ProductGrid products={data.items} priorityCount={4} />
         ) : (
