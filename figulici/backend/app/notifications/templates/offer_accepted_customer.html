@@ -1,0 +1,12 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="font-size:22px;margin:0 0 12px;color:#5421A6;">Objednávka {{ order.number }} je závazně potvrzená</h1>
+<p>Děkujeme, {{ order.first_name }}! Přijal(a) jsi konečnou nabídku dne {{ order.offer_accepted_at|date }}. Tím vznikla objednávka zavazující k platbě.</p>
+{% include "_items.html" %}
+<p><strong>Zboží:</strong> {{ order.items_total_halere|czk }}<br>
+<strong>Zaslání:</strong> {{ order.shipping_halere|czk }}<br>
+<strong style="font-size:18px;">Celkem k úhradě: {{ order.total_halere|czk }}</strong></p>
+<p><strong>Platba převodem:</strong> číslo účtu {{ op.bank_account or "[DOPLNIT: číslo účtu]" }}, variabilní symbol <strong>{{ vs }}</strong>.</p>
+<p>Stav objednávky: <a href="{{ status_url }}" style="color:#5421A6;">{{ status_url }}</a><br>
+Obchodní podmínky (verze {{ order.terms_version }}): <a href="{{ terms_url }}" style="color:#5421A6;">{{ terms_url }}</a></p>
+{% endblock %}

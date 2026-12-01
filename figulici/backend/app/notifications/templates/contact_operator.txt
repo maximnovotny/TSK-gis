@@ -1,0 +1,6 @@
+Nová zpráva z kontaktního formuláře
+
+Od: {{ message.name }} ({{ message.email }})
+Předmět: {{ message.subject or "—" }}
+
+{{ message.message }}

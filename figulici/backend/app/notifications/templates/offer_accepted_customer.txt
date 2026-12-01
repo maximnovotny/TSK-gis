@@ -1,0 +1,14 @@
+Objednávka {{ order.number }} je závazně potvrzená
+
+Děkujeme, {{ order.first_name }}! Přijal(a) jsi konečnou nabídku dne {{ order.offer_accepted_at|date }}. Tím vznikla objednávka zavazující k platbě.
+
+{% include "_items.txt" %}
+
+Zboží: {{ order.items_total_halere|czk }}
+Zaslání: {{ order.shipping_halere|czk }}
+Celkem k úhradě: {{ order.total_halere|czk }}
+
+Platba převodem: číslo účtu {{ op.bank_account or "[DOPLNIT: číslo účtu]" }}, variabilní symbol {{ vs }}.
+
+Stav objednávky: {{ status_url }}
+Obchodní podmínky (verze {{ order.terms_version }}): {{ terms_url }}

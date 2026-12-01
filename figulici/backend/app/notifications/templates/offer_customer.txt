@@ -1,0 +1,16 @@
+Konečná nabídka k poptávce {{ order.number }}
+
+Ahoj {{ order.first_name }}, spočítali jsme cenu zaslání.
+
+{% include "_items.txt" %}
+
+Zboží celkem: {{ order.items_total_halere|czk }}
+Zaslání: {{ order.offer_shipping_halere|czk }}
+Konečná cena: {{ order.offer_total_halere|czk }}
+{% if order.offer_note %}Poznámka: {{ order.offer_note }}
+{% endif %}
+
+Nabídka platí do {{ order.offer_valid_until|date }}. Objednávka vznikne až po tvém výslovném potvrzení zde:
+{{ status_url }}
+
+Pokud nabídku nechceš, nemusíš dělat nic – nebo ji na stejném odkazu odmítni.

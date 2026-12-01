@@ -1,0 +1,15 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="font-size:22px;margin:0 0 12px;color:#5421A6;">Konečná nabídka k poptávce {{ order.number }}</h1>
+<p>Ahoj {{ order.first_name }}, spočítali jsme cenu zaslání. Tady je konečná cena:</p>
+{% include "_items.html" %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;">
+  <tr><td>Zboží celkem</td><td align="right">{{ order.items_total_halere|czk }}</td></tr>
+  <tr><td>Zaslání</td><td align="right">{{ order.offer_shipping_halere|czk }}</td></tr>
+  <tr><td style="font-size:18px;font-weight:800;padding-top:6px;">Konečná cena</td><td align="right" style="font-size:18px;font-weight:800;padding-top:6px;">{{ order.offer_total_halere|czk }}</td></tr>
+</table>
+{% if order.offer_note %}<p><strong>Poznámka:</strong> {{ order.offer_note }}</p>{% endif %}
+<p>Nabídka platí do <strong>{{ order.offer_valid_until|date }}</strong>. Objednávka vznikne až ve chvíli, kdy ji na odkazu níže výslovně potvrdíš.</p>
+<p><a href="{{ status_url }}" style="display:inline-block;background:#FFD426;color:#241B35;font-weight:800;padding:12px 20px;border-radius:12px;text-decoration:none;">Zobrazit a potvrdit nabídku</a></p>
+<p style="font-size:13px;color:#5B4F70;">Pokud nabídku nechceš, nemusíš dělat nic – nebo ji na stejném odkazu odmítni.</p>
+{% endblock %}

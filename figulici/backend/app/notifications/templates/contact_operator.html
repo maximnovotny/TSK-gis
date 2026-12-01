@@ -1,0 +1,7 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="font-size:20px;margin:0 0 12px;color:#5421A6;">Nová zpráva z kontaktního formuláře</h1>
+<p><strong>Od:</strong> {{ message.name }} ({{ message.email }})<br>
+<strong>Předmět:</strong> {{ message.subject or "—" }}</p>
+<p style="white-space:pre-wrap;">{{ message.message }}</p>
+{% endblock %}

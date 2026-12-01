@@ -1,0 +1,47 @@
+Děkujeme, {{ order.first_name }}!
+
+{% if order.kind == "order" %}
+Přijali jsme tvou objednávku zavazující k platbě č. {{ order.number }} ze dne {{ order.created_at|date }}.
+{% else %}
+Přijali jsme tvou nezávaznou poptávku č. {{ order.number }} ze dne {{ order.created_at|date }}. Zatím nejde o objednávku – nic neplatíš.
+{% endif %}
+
+Položky:
+{% include "_items.txt" %}
+
+Zboží celkem: {{ order.items_total_halere|czk }}
+{% if order.savings_halere %}Ušetříš: {{ order.savings_halere|czk }}
+{% endif %}
+Doprava / předání: {% if order.shipping_halere is none %}bude upřesněno{% elif order.shipping_halere == 0 %}zdarma (osobní předání){% else %}{{ order.shipping_halere|czk }}{% endif %}
+
+Celkem: {% if order.total_halere is none %}bude upřesněno{% else %}{{ order.total_halere|czk }}{% endif %}
+
+
+Způsob předání: {{ delivery_label }}
+Platba: {{ payment_label }}
+
+Co bude dál?
+{% if order.kind == "order" %}
+1. Objednávku zkontrolujeme a potvrdíme ti ji e-mailem.
+2. Figulíky pro tebe vyrobíme{% if production %} (obvykle {{ production }}){% endif %}.
+3. Domluvíme se s tebou na místě a čase osobního předání.
+{% if order.payment_method == "bank_transfer" %}Platební údaje pro převod pošleme s potvrzením. Variabilní symbol: {{ vs }}.
+{% endif %}
+{% else %}
+1. Spočítáme cenu zaslání a pošleme ti konečnou nabídku.
+2. Objednávka vznikne, až nabídku výslovně potvrdíš tlačítkem „Objednávka zavazující k platbě“.
+{% endif %}
+
+Stav: {{ status_url }}
+{% if order.kind == "order" %}Obchodní podmínky (verze {{ order.terms_version }}): {{ terms_url }}
+{% endif %}
+{% if order.is_demo %}TOTO JE UKÁZKOVÁ (DEMO) OBJEDNÁVKA.
+{% endif %}
+
+Máš dotaz? Stačí odpovědět na tento e-mail.
+
+--
+Provozovatel: {{ op.operator_name or "[DOPLNIT: provozovatel]" }}, IČO {{ op.operator_ico or "[DOPLNIT]" }}
+{{ op.operator_address or "[DOPLNIT: adresa]" }}
+Kontakt: {{ op.contact_email or "[DOPLNIT: e-mail]" }}
+{{ site_url }}

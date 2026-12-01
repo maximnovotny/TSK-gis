@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#FAF8FF;font-family:Nunito,Arial,Helvetica,sans-serif;color:#241B35;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF8FF;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #E7E0F5;">
+    <tr><td style="background:#5421A6;padding:22px 28px;">
+      <span style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:1px;">FIGULÍCI</span><br>
+      <span style="font-size:13px;color:#FFD426;">Malí kamarádi, velká dobrodružství!</span>
+    </td></tr>
+    <tr><td style="padding:28px;font-size:15px;line-height:1.6;">
+      {% block content %}{% endblock %}
+    </td></tr>
+    <tr><td style="background:#251044;color:#E7E0F5;padding:18px 28px;font-size:12px;line-height:1.5;">
+      {% include "_operator.html" %}
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% if order.kind == "order" %}Nová objednávka{% else %}Nová nezávazná poptávka{% endif %} {{ order.number }}
+{% if order.is_demo %}DEMO objednávka – nezapočítává se do tržeb.
+{% endif %}
+
+Zákazník: {{ order.first_name }} {{ order.last_name }}
+E-mail: {{ order.email }}
+Telefon: {{ order.phone or "neuveden" }}
+Předání: {{ delivery_label }}
+Platba: {{ payment_label }}
+
+Položky:
+{% include "_items.txt" %}
+
+Zboží celkem: {{ order.items_total_halere|czk }}
+Celkem: {% if order.total_halere is none %}doprava bude upřesněna nabídkou{% else %}{{ order.total_halere|czk }}{% endif %}
+
+
+Poznámka zákazníka:
+{{ order.customer_note or "—" }}
+
+Administrace: {{ admin_url }}

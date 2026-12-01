@@ -1,0 +1,6 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="font-size:20px;margin:0 0 12px;color:#5421A6;">Zákazník přijal nabídku {{ order.number }}</h1>
+<p>{{ order.first_name }} {{ order.last_name }} ({{ order.email }}) potvrdil(a) konečnou cenu {{ order.total_halere|czk }} dne {{ order.offer_accepted_at|date }}.</p>
+<p><a href="{{ admin_url }}" style="color:#5421A6;font-weight:700;">Otevřít v administraci</a></p>
+{% endblock %}

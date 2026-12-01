@@ -1,0 +1,5 @@
+Zákazník přijal nabídku {{ order.number }}
+
+{{ order.first_name }} {{ order.last_name }} ({{ order.email }}) potvrdil(a) konečnou cenu {{ order.total_halere|czk }} dne {{ order.offer_accepted_at|date }}.
+
+Administrace: {{ admin_url }}

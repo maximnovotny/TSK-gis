@@ -1,0 +1,9 @@
+# runtime data (database, uploads, outbox, backups)
+backend/var/
+# frontend build output
+frontend/.next/
+frontend/out/
+frontend/test-results/
+frontend/playwright-report/
+frontend/next-env.d.ts
+.e2e/

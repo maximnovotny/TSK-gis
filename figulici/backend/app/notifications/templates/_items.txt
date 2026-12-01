@@ -1,0 +1,8 @@
+{% for it in items %}
+- {{ it.quantity }}× {{ it.name }}{% if it.variant_name %} – {{ it.variant_name }}{% endif %}: {% if it.kind == "gift" %}dárek zdarma{% else %}{{ it.line_total|czk }}{% endif %}
+
+{% for c in it.components %}
+    • {{ c.name }}{% if c.variant_name %} – {{ c.variant_name }}{% endif %}{% if c.surcharge %} (příplatek {{ c.surcharge|czk }}){% endif %}
+
+{% endfor %}
+{% endfor %}

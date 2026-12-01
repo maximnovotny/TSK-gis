@@ -1,0 +1,15 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="font-size:20px;margin:0 0 12px;color:#5421A6;">{% if order.kind == "order" %}Nová objednávka{% else %}Nová nezávazná poptávka{% endif %} {{ order.number }}</h1>
+{% if order.is_demo %}<p style="color:#C62828;"><strong>DEMO objednávka – nezapočítává se do tržeb.</strong></p>{% endif %}
+<p><strong>Zákazník:</strong> {{ order.first_name }} {{ order.last_name }}<br>
+<strong>E-mail:</strong> {{ order.email }}<br>
+<strong>Telefon:</strong> {{ order.phone or "neuveden" }}<br>
+<strong>Předání:</strong> {{ delivery_label }}<br>
+<strong>Platba:</strong> {{ payment_label }}</p>
+{% include "_items.html" %}
+<p><strong>Zboží celkem:</strong> {{ order.items_total_halere|czk }}<br>
+<strong>Celkem:</strong> {% if order.total_halere is none %}doprava bude upřesněna nabídkou{% else %}{{ order.total_halere|czk }}{% endif %}</p>
+<p><strong>Poznámka zákazníka:</strong><br>{{ order.customer_note or "—" }}</p>
+<p><a href="{{ admin_url }}" style="display:inline-block;background:#FFD426;color:#241B35;font-weight:800;padding:10px 18px;border-radius:12px;text-decoration:none;">Otevřít v administraci</a></p>
+{% endblock %}

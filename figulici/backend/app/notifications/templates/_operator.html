@@ -1,0 +1,6 @@
+<strong style="color:#ffffff;">Provozovatel:</strong>
+{{ op.operator_name or "[DOPLNIT: název / jméno provozovatele]" }}
+{% if op.operator_ico %}, IČO {{ op.operator_ico }}{% else %}, IČO [DOPLNIT]{% endif %}<br>
+{{ op.operator_address or "[DOPLNIT: sídlo / adresa provozovatele]" }}<br>
+Kontakt: {{ op.contact_email or "[DOPLNIT: kontaktní e-mail]" }}{% if op.contact_phone %}, {{ op.contact_phone }}{% endif %}<br>
+<a href="{{ site_url }}" style="color:#FFD426;">{{ site_host }}</a>
