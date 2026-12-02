@@ -57,18 +57,25 @@ public class NtripClient {
 
     public boolean isRunning() { return running; }
 
+    // VRS casters (CZEPOS/Trimble) drop a client that doesn't send its position
+    // often enough, so keep GGA flowing at ~1 Hz and reconnect fast on any drop.
+    private static final long GGA_INTERVAL_MS = 1000;
+    private static final long RTCM_WATCHDOG_MS = 20000;
+
     private void run() {
-        int backoff = 2000;
+        int backoff = 1500;
         while (running) {
             try {
                 connectOnce();
-                backoff = 2000; // reset on clean session
+                backoff = 1500; // reset on clean session
             } catch (Exception e) {
-                if (listener != null) listener.onDisconnected(e.getMessage());
+                String m = e.getMessage();
+                if (m == null || m.equals(host) || m.isEmpty()) m = "spojení přerušeno, obnovuji…";
+                if (listener != null) listener.onDisconnected(m);
             }
             if (!running) break;
             sleep(backoff);
-            backoff = Math.min(backoff * 2, 20000);
+            backoff = Math.min(backoff + 1000, 5000); // gentle, capped — RTK needs continuity
         }
     }
 
@@ -109,22 +116,29 @@ public class NtripClient {
 
         if (listener != null) listener.onConnected();
 
-        // push initial GGA (for VRS); then stream RTCM, resending GGA periodically
+        // push initial GGA (for VRS); then stream RTCM, resending GGA at ~1 Hz
         if (latestGga != null) writeLine(out, latestGga);
         long lastGga = System.currentTimeMillis();
+        long lastRtcm = System.currentTimeMillis(); // watchdog grace from connect
         byte[] buf = new byte[4096];
         while (running) {
             try {
                 int n = in.read(buf);
                 if (n < 0) throw new Exception("Spojení ukončeno serverem");
-                if (n > 0 && listener != null) listener.onRtcm(buf, n);
+                if (n > 0) {
+                    lastRtcm = System.currentTimeMillis();
+                    if (listener != null) listener.onRtcm(buf, n);
+                }
             } catch (SocketTimeoutException te) {
-                // no data this second — fine, fall through to GGA keepalive
+                // no data this second — fall through to keepalive / watchdog
             }
             long now = System.currentTimeMillis();
-            if (now - lastGga > 10000 && latestGga != null) {
-                try { writeLine(out, latestGga); } catch (Exception ignore) {}
+            if (now - lastGga >= GGA_INTERVAL_MS && latestGga != null) {
+                writeLine(out, latestGga); // failure throws -> reconnect
                 lastGga = now;
+            }
+            if (now - lastRtcm > RTCM_WATCHDOG_MS) {
+                throw new Exception("žádné korekce " + (RTCM_WATCHDOG_MS / 1000) + " s, obnovuji spojení");
             }
         }
     }

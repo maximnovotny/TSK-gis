@@ -52,6 +52,11 @@ public class DiagnosticsActivity extends AppCompatActivity {
             Toast.makeText(this, "Nejdřív vyplňte RTK přihlášení v Nastavení.", Toast.LENGTH_LONG).show();
             return;
         }
+        cz.tskgis.rtkfoto.core.GnssState st = rtk.state().getValue();
+        if (st != null && st.ntripConnected) {
+            Toast.makeText(this, "RTK už běží a korekce tečou — test teď nespouštějte, otevřel by druhé spojení a CZEPOS povoluje jen jedno.", Toast.LENGTH_LONG).show();
+            return;
+        }
         PositionSample s = rtk.snapshot();
         double lat = s != null ? s.lat : 50.0804; // Praha jako záloha
         double lon = s != null ? s.lon : 14.4301;
