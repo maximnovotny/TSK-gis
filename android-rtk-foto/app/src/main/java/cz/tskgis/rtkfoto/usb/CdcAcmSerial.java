@@ -48,17 +48,23 @@ public class CdcAcmSerial {
         }
         if (best == null || epIn == null || epOut == null) {
             Log.w(TAG, "No bulk data interface found");
+            cz.tskgis.rtkfoto.core.Diag.error("USB: rozhraní s bulk IN/OUT nenalezeno (jiný typ převodníku?)");
             return false;
         }
         dataIface = best;
         controlIface = control;
 
         conn = manager.openDevice(device);
-        if (conn == null) { Log.w(TAG, "openDevice returned null"); return false; }
+        if (conn == null) {
+            Log.w(TAG, "openDevice returned null");
+            cz.tskgis.rtkfoto.core.Diag.error("USB: openDevice vrátil null (zařízení zabrané jinou aplikací?)");
+            return false;
+        }
 
         if (controlIface != null) conn.claimInterface(controlIface, true);
         if (!conn.claimInterface(dataIface, true)) {
             Log.w(TAG, "claimInterface(data) failed");
+            cz.tskgis.rtkfoto.core.Diag.error("USB: claimInterface selhal");
             close();
             return false;
         }

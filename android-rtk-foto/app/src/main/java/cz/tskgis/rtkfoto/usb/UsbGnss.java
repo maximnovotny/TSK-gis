@@ -51,11 +51,31 @@ public class UsbGnss {
         if (manager == null) return null;
         Map<String, UsbDevice> list = manager.getDeviceList();
         UsbDevice fallback = null;
+        if (list.isEmpty()) cz.tskgis.rtkfoto.core.Diag.log("USB: na sběrnici není žádné zařízení");
         for (UsbDevice d : list.values()) {
-            if (d.getVendorId() == VID_UBLOX) return d;
+            String info = String.format("VID=0x%04X PID=0x%04X %s",
+                    d.getVendorId(), d.getProductId(),
+                    d.getProductName() != null ? d.getProductName() : "");
+            cz.tskgis.rtkfoto.core.Diag.log("USB: nalezeno " + info + " (tříd rozhraní: " + interfaceClasses(d) + ")");
+            if (d.getVendorId() == VID_UBLOX) { cz.tskgis.rtkfoto.core.Diag.usbInfo = info; return d; }
             if (hasBulkInterface(d) && fallback == null) fallback = d;
         }
+        if (fallback != null) {
+            cz.tskgis.rtkfoto.core.Diag.usbInfo = String.format("VID=0x%04X PID=0x%04X %s",
+                    fallback.getVendorId(), fallback.getProductId(),
+                    fallback.getProductName() != null ? fallback.getProductName() : "");
+            cz.tskgis.rtkfoto.core.Diag.log("USB: u-blox nenalezen, zkusím " + cz.tskgis.rtkfoto.core.Diag.usbInfo);
+        }
         return fallback;
+    }
+
+    private static String interfaceClasses(UsbDevice d) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d.getInterfaceCount(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(d.getInterface(i).getInterfaceClass());
+        }
+        return sb.toString();
     }
 
     private static boolean hasBulkInterface(UsbDevice d) {
@@ -77,11 +97,13 @@ public class UsbGnss {
     }
 
     public void connect(UsbDevice d) {
-        if (d == null) return;
-        if (isOpen()) return;
+        if (d == null) { cz.tskgis.rtkfoto.core.Diag.log("USB: žádné zařízení k připojení"); return; }
+        if (isOpen()) { cz.tskgis.rtkfoto.core.Diag.log("USB: už je otevřeno"); return; }
         if (manager.hasPermission(d)) {
+            cz.tskgis.rtkfoto.core.Diag.log("USB: oprávnění OK, otevírám…");
             openDevice(d);
         } else {
+            cz.tskgis.rtkfoto.core.Diag.log("USB: žádám o oprávnění (povolte dialog)…");
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 0, new Intent(ACTION_PERMISSION).setPackage(ctx.getPackageName()), flags);
@@ -91,8 +113,14 @@ public class UsbGnss {
 
     private void openDevice(UsbDevice d) {
         CdcAcmSerial s = new CdcAcmSerial(d);
-        if (!s.open(manager)) { Log.w(TAG, "open failed"); return; }
+        if (!s.open(manager)) {
+            Log.w(TAG, "open failed");
+            cz.tskgis.rtkfoto.core.Diag.error("USB se nepodařilo otevřít (CDC rozhraní nenalezeno nebo zabráno)");
+            return;
+        }
         serial = s;
+        cz.tskgis.rtkfoto.core.Diag.usbOpen = true;
+        cz.tskgis.rtkfoto.core.Diag.log("USB: otevřeno, čtu data z přijímače");
         startReader();
         String name = d.getProductName() != null ? d.getProductName()
                 : (d.getVendorId() == VID_UBLOX ? "u-blox ZED-F9P" : "GNSS");
@@ -123,6 +151,8 @@ public class UsbGnss {
         CdcAcmSerial s = serial;
         serial = null;
         if (s != null) s.close();
+        cz.tskgis.rtkfoto.core.Diag.usbOpen = false;
+        cz.tskgis.rtkfoto.core.Diag.log("USB: odpojeno");
         if (listener != null) listener.onDisconnected();
     }
 
@@ -150,7 +180,8 @@ public class UsbGnss {
             if (!ACTION_PERMISSION.equals(intent.getAction())) return;
             UsbDevice d = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
             boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
-            if (granted && d != null) openDevice(d);
+            if (granted && d != null) { cz.tskgis.rtkfoto.core.Diag.log("USB: oprávnění uděleno"); openDevice(d); }
+            else cz.tskgis.rtkfoto.core.Diag.error("USB: oprávnění zamítnuto uživatelem");
         }
     };
 

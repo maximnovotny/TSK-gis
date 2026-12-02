@@ -73,6 +73,8 @@ public class SettingsFragment extends Fragment {
         passToggle.setOnClickListener(x -> togglePass());
         v.findViewById(R.id.row_mountpoint).setOnClickListener(x -> fetchMountpoints());
         v.findViewById(R.id.btn_fetch).setOnClickListener(x -> fetchMountpoints());
+        v.findViewById(R.id.btn_diag).setOnClickListener(x ->
+                startActivity(new android.content.Intent(requireContext(), DiagnosticsActivity.class)));
         v.findViewById(R.id.btn_connect_usb).setOnClickListener(x -> {
             rtk.connectUsb();
             Toast.makeText(requireContext(), "Hledám SparkFun na USB…", Toast.LENGTH_SHORT).show();

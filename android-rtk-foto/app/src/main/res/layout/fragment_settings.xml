@@ -108,6 +108,11 @@
             style="@style/SecondaryButton"
             android:text="@string/settings_fetch" />
 
+        <TextView
+            android:id="@+id/btn_diag"
+            style="@style/SecondaryButton"
+            android:text="🩺 Diagnostika (test RTK/USB)" />
+
         <!-- Device -->
         <TextView style="@style/SectionHeader" android:text="@string/settings_device" />
         <LinearLayout style="@style/Card" android:orientation="vertical">

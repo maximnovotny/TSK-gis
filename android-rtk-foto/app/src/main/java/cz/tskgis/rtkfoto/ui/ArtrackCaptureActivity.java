@@ -148,6 +148,8 @@ public class ArtrackCaptureActivity extends AppCompatActivity {
         findViewById(R.id.btn_map).setOnClickListener(v -> startActivity(new Intent(this, MapActivity.class)));
         findViewById(R.id.btn_settings).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.info_folder).setOnClickListener(v -> startActivity(new Intent(this, RecordingsActivity.class)));
+        findViewById(R.id.info_chip).setOnClickListener(v -> startActivity(new Intent(this, DiagnosticsActivity.class)));
+        setupHint.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
 
         for (int i = 0; i < segItems.length; i++) {
             final int idx = i;

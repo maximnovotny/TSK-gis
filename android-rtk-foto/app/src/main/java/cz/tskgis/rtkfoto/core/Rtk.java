@@ -94,9 +94,11 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
     @Override public void onConnected(String name) {
         usbConnected = true;
         note = null;
+        Diag.log("SparkFun připojen: " + name);
         // Ask the receiver to emit GGA + GST + RMC on USB (best effort).
-        try { usb.write(UbxConfig.enableNmeaUsb()); } catch (Exception ignore) {}
+        try { usb.write(UbxConfig.enableNmeaUsb()); Diag.log("Odeslána konfigurace přijímače (GGA/GST/RMC, 5 Hz)"); } catch (Exception ignore) {}
         if (prefs.isConfigured()) startNtrip();
+        else Diag.log("NTRIP se nespustí: chybí RTK přihlášení (jméno/heslo/mountpoint)");
         publish();
     }
 
@@ -113,6 +115,7 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
 
     // ---- NMEA ----
     @Override public void onFix(GnssFix fix) {
+        if (fix != null) { Diag.quality = fix.quality; Diag.sats = fix.sats; }
         if (fix != null && fix.valid) {
             lastFix = fix;
             if (ntrip != null && fix.rawGga != null) ntrip.updateGga(fix.rawGga);
@@ -130,12 +133,18 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
         }
     }
 
-    @Override public void onSentence(String type) { /* liveness hook */ }
+    @Override public void onSentence(String type) {
+        Diag.nmeaCount++;
+        if ("GGA".equals(type)) Diag.ggaCount++;
+    }
 
     // ---- NTRIP ----
     public void startNtrip() {
         if (!prefs.isConfigured()) return;
         stopNtrip();
+        Diag.log("NTRIP: připojuji k " + prefs.host() + ":" + prefs.port()
+                + " /" + prefs.mountpoint() + " jako " + prefs.user());
+        Diag.ntripState = "připojuji…";
         ntrip = new NtripClient(prefs.host(), prefs.port(), prefs.user(), prefs.pass(),
                 prefs.mountpoint(), this);
         if (lastFix != null && lastFix.rawGga != null) ntrip.updateGga(lastFix.rawGga);
@@ -154,18 +163,27 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
         publish();
     }
 
-    @Override public void onConnected() { ntripConnected = true; note = null; publish(); }
+    @Override public void onConnected() {
+        ntripConnected = true; note = null;
+        Diag.ntripState = "připojeno";
+        Diag.log("NTRIP: připojeno, čekám na korekce");
+        publish();
+    }
 
     @Override public void onRtcm(byte[] data, int len) {
         byte[] copy = new byte[len];
         System.arraycopy(data, 0, copy, 0, len);
-        usb.write(copy);
-        bytesRtcm.addAndGet(len);
+        boolean ok = usb.write(copy);
+        long total = bytesRtcm.addAndGet(len);
+        Diag.rtcmBytes = total;
+        if (!ok) Diag.error("Korekce dorazily, ale zápis do přijímače (USB) selhal");
     }
 
     @Override public void onDisconnected(String n) {
         ntripConnected = false;
         note = n;
+        Diag.ntripState = "odpojeno" + (n != null ? ": " + n : "");
+        if (n != null) Diag.error("NTRIP: " + n);
         publish();
     }
 
