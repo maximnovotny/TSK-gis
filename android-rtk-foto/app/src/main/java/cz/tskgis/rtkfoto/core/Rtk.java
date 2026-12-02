@@ -114,8 +114,16 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
     }
 
     // ---- NMEA ----
+    private int lastLoggedQuality = -2;
+
     @Override public void onFix(GnssFix fix) {
-        if (fix != null) { Diag.quality = fix.quality; Diag.sats = fix.sats; }
+        if (fix != null) {
+            Diag.quality = fix.quality; Diag.sats = fix.sats;
+            if (fix.quality != lastLoggedQuality) {
+                lastLoggedQuality = fix.quality;
+                Diag.log("Fix → " + qualityName(fix.quality) + " (družic " + fix.sats + ")");
+            }
+        }
         if (fix != null && fix.valid) {
             lastFix = fix;
             if (ntrip != null && fix.rawGga != null) ntrip.updateGga(fix.rawGga);
@@ -125,6 +133,17 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
             firePosition(s);
         }
         publish();
+    }
+
+    private static String qualityName(int q) {
+        switch (q) {
+            case 0: return "žádný";
+            case 1: return "GPS";
+            case 2: return "DGPS";
+            case 4: return "RTK FIXED (přesné)";
+            case 5: return "RTK float";
+            default: return "q" + q;
+        }
     }
 
     private void firePosition(PositionSample s) {
@@ -176,6 +195,7 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
         boolean ok = usb.write(copy);
         long total = bytesRtcm.addAndGet(len);
         Diag.rtcmBytes = total;
+        Diag.lastRtcmMs = System.currentTimeMillis();
         if (!ok) Diag.error("Korekce dorazily, ale zápis do přijímače (USB) selhal");
     }
 

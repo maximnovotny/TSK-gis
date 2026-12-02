@@ -63,19 +63,22 @@ public class NtripClient {
     private static final long RTCM_WATCHDOG_MS = 20000;
 
     private void run() {
-        int backoff = 1500;
+        int backoff = 500;
+        boolean first = true;
         while (running) {
             try {
                 connectOnce();
-                backoff = 1500; // reset on clean session
+                backoff = 500; // reset on clean session
             } catch (Exception e) {
                 String m = e.getMessage();
                 if (m == null || m.equals(host) || m.isEmpty()) m = "spojení přerušeno, obnovuji…";
                 if (listener != null) listener.onDisconnected(m);
             }
             if (!running) break;
+            if (!first) cz.tskgis.rtkfoto.core.Diag.reconnects++;
+            first = false;
             sleep(backoff);
-            backoff = Math.min(backoff + 1000, 5000); // gentle, capped — RTK needs continuity
+            backoff = Math.min(backoff + 750, 5000); // fast first retry, gentle cap — RTK needs continuity
         }
     }
 

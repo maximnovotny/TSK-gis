@@ -24,6 +24,8 @@ public final class Diag {
     public static volatile int sats = 0;
     public static volatile String ntripState = "vypnuto";
     public static volatile long rtcmBytes = 0;
+    public static volatile long lastRtcmMs = 0;   // when the last correction chunk arrived
+    public static volatile int reconnects = 0;    // NTRIP reconnect attempts
     public static volatile String lastError = "";
 
     public static synchronized void log(String msg) {
@@ -44,6 +46,6 @@ public final class Diag {
 
     public static synchronized void reset() {
         LINES.clear();
-        nmeaCount = 0; ggaCount = 0; rtcmBytes = 0; lastError = "";
+        nmeaCount = 0; ggaCount = 0; rtcmBytes = 0; reconnects = 0; lastError = "";
     }
 }

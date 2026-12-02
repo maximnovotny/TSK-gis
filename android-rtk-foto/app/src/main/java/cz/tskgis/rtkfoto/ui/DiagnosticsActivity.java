@@ -89,8 +89,15 @@ public class DiagnosticsActivity extends AppCompatActivity {
         sb.append("RTK přihlášení: ").append(p.isConfigured() ? "vyplněno" : "CHYBÍ").append('\n');
         sb.append("  server: ").append(p.host()).append(':').append(p.port()).append('\n');
         sb.append("  mountpoint: ").append(p.mountpoint().isEmpty() ? "—" : p.mountpoint()).append('\n');
-        sb.append("NTRIP stav: ").append(Diag.ntripState).append('\n');
-        sb.append("Korekce (RTCM) přijato: ").append(Diag.rtcmBytes).append(" B\n");
+        sb.append("NTRIP stav: ").append(Diag.ntripState);
+        if (Diag.reconnects > 0) sb.append("   (reconnectů: ").append(Diag.reconnects).append(')');
+        sb.append('\n');
+        sb.append("Korekce (RTCM) přijato: ").append(Diag.rtcmBytes).append(" B");
+        if (Diag.lastRtcmMs > 0) {
+            long age = (System.currentTimeMillis() - Diag.lastRtcmMs) / 1000;
+            sb.append("   (poslední před ").append(age).append(" s)");
+        }
+        sb.append('\n');
         if (Diag.lastError != null && !Diag.lastError.isEmpty())
             sb.append("Poslední chyba: ").append(Diag.lastError);
         return sb.toString();
