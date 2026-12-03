@@ -1,12 +1,16 @@
 package cz.tskgis.rtkfoto.data;
 
 import android.content.Context;
+import android.os.Build;
+import android.os.Environment;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.Writer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -16,24 +20,91 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Projects live under getExternalFilesDir("projects")/<name>/ and hold:
- *   body.csv          — all measured points (app's own format)
- *   realityscan.csv   — flight log for RealityScan / RealityCapture (image georeferencing)
- *   IMG_*.jpg         — geotagged photos
+ * Each recording is a folder holding its photos (IMG_*.jpg), realityscan.csv,
+ * trajectory.csv and optional video.mp4.
+ *
+ * When the app has all-files access the recordings live in a visible top-level
+ * folder (Internal storage/GeoFotoRTK) so any file manager and a PC can see
+ * them; otherwise they fall back to the app-private external files dir.
  */
 public class ProjectStore {
-    private final File root;
+    private final Context ctx;
 
     public ProjectStore(Context ctx) {
-        root = new File(ctx.getExternalFilesDir(null), "projects");
-        if (!root.exists()) root.mkdirs();
+        this.ctx = ctx.getApplicationContext();
+        root();
     }
 
-    public File root() { return root; }
+    /** True when recordings are stored in the public, browsable GeoFotoRTK folder. */
+    public boolean isPublic() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try { return Environment.isExternalStorageManager(); } catch (Throwable t) { return false; }
+        }
+        return ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    public File publicRoot() {
+        return new File(Environment.getExternalStorageDirectory(), "GeoFotoRTK");
+    }
+
+    private File appRoot() {
+        return new File(ctx.getExternalFilesDir(null), "projects");
+    }
+
+    /** Current storage root — public GeoFotoRTK when allowed, else app-private. */
+    public File root() {
+        File r = isPublic() ? publicRoot() : appRoot();
+        if (!r.exists()) r.mkdirs();
+        return r;
+    }
+
+    /** Where the user can find recordings, for display. */
+    public String locationLabel() {
+        return isPublic() ? "Interní úložiště/GeoFotoRTK"
+                : "Android/data/" + ctx.getPackageName() + "/files/projects (skryté)";
+    }
+
+    /** Moves recordings from the old app-private folder into the public one (once access is granted). */
+    public int migrateToPublicIfPossible() {
+        if (!isPublic()) return 0;
+        File app = appRoot();
+        if (!app.isDirectory()) return 0;
+        File pub = publicRoot();
+        if (!pub.exists()) pub.mkdirs();
+        File[] dirs = app.listFiles(File::isDirectory);
+        int moved = 0;
+        if (dirs != null) {
+            for (File d : dirs) {
+                File dest = new File(pub, d.getName());
+                if (dest.exists()) continue;
+                boolean ok = d.renameTo(dest);           // instant when on the same volume
+                if (!ok) { ok = copyDir(d, dest); if (ok) deleteRecursive(d); }
+                if (ok) moved++;
+            }
+        }
+        return moved;
+    }
+
+    private static boolean copyDir(File src, File dst) {
+        if (!dst.exists() && !dst.mkdirs()) return false;
+        File[] files = src.listFiles();
+        if (files == null) return true;
+        byte[] buf = new byte[65536];
+        for (File f : files) {
+            File out = new File(dst, f.getName());
+            if (f.isDirectory()) { if (!copyDir(f, out)) return false; continue; }
+            try (InputStream in = new java.io.FileInputStream(f);
+                 OutputStream os = new java.io.FileOutputStream(out)) {
+                int n; while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            } catch (IOException e) { return false; }
+        }
+        return true;
+    }
 
     public List<Project> list() {
         List<Project> out = new ArrayList<>();
-        File[] dirs = root.listFiles(File::isDirectory);
+        File[] dirs = root().listFiles(File::isDirectory);
         if (dirs != null) {
             for (File d : dirs) {
                 Project p = new Project(d.getName(), d);
@@ -49,21 +120,21 @@ public class ProjectStore {
     public Project create(String name) {
         if (name == null || name.trim().isEmpty()) name = defaultName();
         name = sanitize(name);
-        File d = new File(root, name);
+        File d = new File(root(), name);
         d.mkdirs();
         return new Project(name, d);
     }
 
     public void delete(String name) {
-        File d = new File(root, sanitize(name));
+        File d = new File(root(), sanitize(name));
         deleteRecursive(d);
     }
 
     public boolean exists(String name) {
-        return new File(root, sanitize(name)).isDirectory();
+        return new File(root(), sanitize(name)).isDirectory();
     }
 
-    public File dir(String name) { return new File(root, sanitize(name)); }
+    public File dir(String name) { return new File(root(), sanitize(name)); }
 
     public static String defaultName() {
         return new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date());
@@ -71,7 +142,7 @@ public class ProjectStore {
 
     /** Appends a point to body.csv (creates header if new). Photo file is already saved. */
     public synchronized void addPoint(String project, MeasuredPoint p) {
-        File d = new File(root, sanitize(project));
+        File d = new File(root(), sanitize(project));
         if (!d.exists()) d.mkdirs();
         File csv = new File(d, "body.csv");
         boolean isNew = !csv.exists();
@@ -87,7 +158,7 @@ public class ProjectStore {
 
     public List<MeasuredPoint> loadPoints(String project) {
         List<MeasuredPoint> out = new ArrayList<>();
-        File csv = new File(new File(root, sanitize(project)), "body.csv");
+        File csv = new File(new File(root(), sanitize(project)), "body.csv");
         if (!csv.exists()) return out;
         try (BufferedReader r = new BufferedReader(new FileReader(csv))) {
             String line; boolean header = true;
@@ -107,7 +178,7 @@ public class ProjectStore {
 
     /** Rewrites the RealityScan flight log (one row per photographed point). */
     public void rewriteRealityScan(String project) {
-        File d = new File(root, sanitize(project));
+        File d = new File(root(), sanitize(project));
         File out = new File(d, "realityscan.csv");
         List<MeasuredPoint> pts = loadPoints(project);
         try (Writer w = new FileWriter(out, false)) {
@@ -128,7 +199,7 @@ public class ProjectStore {
     /** Files to share on export (the georeferencing CSVs for a recording). */
     public List<File> exportFiles(String project) {
         List<File> files = new ArrayList<>();
-        File d = new File(root, sanitize(project));
+        File d = new File(root(), sanitize(project));
         File rs = new File(d, "realityscan.csv");
         File traj = new File(d, "trajectory.csv");
         File body = new File(d, "body.csv");
@@ -140,7 +211,7 @@ public class ProjectStore {
 
     /** Zips the whole recording folder (photos + CSVs + video) into outFile. */
     public File zipTo(String project, File outFile) throws IOException {
-        File d = new File(root, sanitize(project));
+        File d = new File(root(), sanitize(project));
         File[] files = d.listFiles();
         try (java.util.zip.ZipOutputStream zos =
                      new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(outFile)))) {

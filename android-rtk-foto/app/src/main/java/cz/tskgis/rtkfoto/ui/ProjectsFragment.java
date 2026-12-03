@@ -1,8 +1,11 @@
 package cz.tskgis.rtkfoto.ui;
 
+import android.Manifest;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -32,6 +35,7 @@ public class ProjectsFragment extends Fragment implements ProjectAdapter.Listene
 
     private RecyclerView list;
     private ProjectAdapter adapter;
+    private android.widget.TextView storageInfo;
     private Rtk rtk;
 
     @Nullable @Override
@@ -44,18 +48,67 @@ public class ProjectsFragment extends Fragment implements ProjectAdapter.Listene
         rtk = Rtk.get(requireContext());
         adapter = new ProjectAdapter(this);
         list = v.findViewById(R.id.list);
+        storageInfo = v.findViewById(R.id.storage_info);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(adapter);
         v.findViewById(R.id.btn_new).setOnClickListener(x -> newProjectDialog());
         refresh();
     }
 
-    @Override public void onResume() { super.onResume(); refresh(); }
+    @Override public void onResume() {
+        super.onResume();
+        // Once all-files access is granted, move recordings into the visible folder.
+        if (rtk != null && rtk.store().isPublic()) {
+            new Thread(() -> {
+                final int moved = rtk.store().migrateToPublicIfPossible();
+                if (getActivity() != null) getActivity().runOnUiThread(() -> {
+                    if (moved > 0) Toast.makeText(requireContext(),
+                            "Přesunuto " + moved + " záznamů do /GeoFotoRTK", Toast.LENGTH_LONG).show();
+                    refresh();
+                });
+            }).start();
+        }
+        refresh();
+    }
 
     public void refresh() {
         if (rtk == null || !isAdded()) return;
         List<Project> projects = rtk.store().list();
         adapter.setData(projects, rtk.prefs().activeProject());
+        updateStorageInfo();
+    }
+
+    private void updateStorageInfo() {
+        if (storageInfo == null) return;
+        storageInfo.setVisibility(View.VISIBLE);
+        if (rtk.store().isPublic()) {
+            storageInfo.setText("📁 Fotky najdete ve složce:  Interní úložiště / GeoFotoRTK");
+            storageInfo.setOnClickListener(null);
+        } else {
+            storageInfo.setText("⚠ Fotky jsou teď ve skryté složce Android/data. "
+                    + "Klepnutím povolte „Přístup ke všem souborům“ — příští i stávající záznamy se přesunou do viditelné složky GeoFotoRTK.");
+            storageInfo.setOnClickListener(v -> requestAllFiles());
+        }
+    }
+
+    private void requestAllFiles() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:" + requireContext().getPackageName())));
+            } catch (Exception e) {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+                catch (Exception ignore) {}
+            }
+        } else {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 301);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 301) refresh();
     }
 
     private void newProjectDialog() {

@@ -2,5 +2,6 @@
 <paths>
     <external-files-path name="projects" path="projects/" />
     <external-files-path name="exports" path="exports/" />
+    <external-path name="geofoto" path="GeoFotoRTK/" />
     <cache-path name="cache" path="." />
 </paths>

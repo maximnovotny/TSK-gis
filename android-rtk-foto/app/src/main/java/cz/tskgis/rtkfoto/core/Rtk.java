@@ -82,6 +82,8 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
         startPhoneGps();
         // periodic refresh so staleness / age is reflected even without new data
         main.post(ticker);
+        // If all-files access is granted, move any recordings into the visible folder.
+        new Thread(() -> { try { store.migrateToPublicIfPossible(); } catch (Throwable ignore) {} }, "migrate").start();
     }
 
     public LiveData<GnssState> state() { return state; }
