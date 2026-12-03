@@ -1,0 +1,67 @@
+# Overlay for a server that ALREADY runs Traefik on ports 80/443 (e.g. the ELYS stack).
+# Figulíci then gets its own containers, data volume and routes – no second proxy.
+#
+#   TRAEFIK_NETWORK=<network Traefik is attached to> \
+#   docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d --build
+#
+# deploy/deploy.sh detects all of this automatically.
+services:
+  backend:
+    ports: !reset []
+    environment:
+      ENVIRONMENT: production
+      COOKIE_SECURE: "true"
+      TRUSTED_PROXY_HOPS: "1"
+      SITE_URL: https://${DOMAIN:-figulici.cz}
+    networks: [default, traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK}
+      # /api and /media go straight to the backend (longer rule = higher priority).
+      - traefik.http.routers.figulici-api.rule=(Host(`${DOMAIN:-figulici.cz}`) || Host(`www.${DOMAIN:-figulici.cz}`)) && (PathPrefix(`/api`) || PathPrefix(`/media`))
+      - traefik.http.routers.figulici-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.figulici-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:-le}
+      - traefik.http.routers.figulici-api.middlewares=figulici-www@docker,figulici-hsts@docker
+      - traefik.http.services.figulici-api.loadbalancer.server.port=8000
+
+  frontend:
+    ports: !reset []
+    build:
+      args:
+        SITE_URL: https://${DOMAIN:-figulici.cz}
+    environment:
+      SITE_URL: https://${DOMAIN:-figulici.cz}
+    networks: [default, traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK}
+      - traefik.http.routers.figulici-web.rule=Host(`${DOMAIN:-figulici.cz}`) || Host(`www.${DOMAIN:-figulici.cz}`)
+      - traefik.http.routers.figulici-web.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.figulici-web.tls.certresolver=${TRAEFIK_CERTRESOLVER:-le}
+      - traefik.http.routers.figulici-web.middlewares=figulici-www@docker,figulici-hsts@docker
+      - traefik.http.services.figulici-web.loadbalancer.server.port=3000
+      # www.figulici.cz → figulici.cz
+      - traefik.http.middlewares.figulici-www.redirectregex.regex=^https://www\.(.+)
+      - traefik.http.middlewares.figulici-www.redirectregex.replacement=https://$${1}
+      - traefik.http.middlewares.figulici-www.redirectregex.permanent=true
+      - traefik.http.middlewares.figulici-hsts.headers.stsSeconds=31536000
+
+  # Daily database + media backup into the data volume.
+  backup:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      COOKIE_SECURE: "true"
+    volumes:
+      - figulici-data:/app/var
+    depends_on: [backend]
+    entrypoint: ["sh", "-c", "while true; do python -m app.cli backup; sleep 86400; done"]
+    healthcheck:
+      disable: true
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:?set TRAEFIK_NETWORK to the network your Traefik container uses}

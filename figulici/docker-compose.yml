@@ -32,6 +32,9 @@ services:
       API_INTERNAL_URL: http://backend:8000
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
+      # Pre-launch: the public sees "Figulíci už brzy"; /nahled?t=<PREVIEW_TOKEN> opens the shop.
+      COMING_SOON: ${COMING_SOON:-false}
+      PREVIEW_TOKEN: ${PREVIEW_TOKEN:-}
     depends_on:
       backend:
         condition: service_healthy

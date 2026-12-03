@@ -40,9 +40,7 @@ export function Footer({ settings }: { settings: PublicSettings | null }) {
     <footer className="mt-16 bg-primary-dark text-lilac-200">
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.3fr_repeat(3,1fr)]">
         <div>
-          <div className="inline-block rounded-2xl bg-white px-3 py-2">
-            <Logo />
-          </div>
+          <Logo className="!h-16" />
           <p className="mt-4 font-display text-lg text-accent">Malí kamarádi, velká dobrodružství!</p>
           <p className="mt-2 text-sm">Pohyblivé 3D tištěné figurky vyráběné v Česku.</p>
         </div>

@@ -8,9 +8,9 @@ pevný poměr stran 1 : 1.
 | Adresář | Obsah | Jak použít |
 | --- | --- | --- |
 | `products/` | fotografie výrobků | Administrace → Produkt → „připojit soubor z /public/images/products/“, např. `/images/products/bubu-1.webp` |
-| `banners/` | úvodní obrázek, OG obrázek | Administrace → Nastavení → „Obrázek na úvodní stránce“ (např. `/images/banners/hero-bubu.webp`). `og-default.png` (1200×630) se používá pro sdílení na sociálních sítích. |
+| `banners/` | úvodní obrázek, OG obrázek, grafika „Již brzy“ (`coming-soon-wide.webp` pro počítač, `coming-soon-tall.webp` pro mobil) | Administrace → Nastavení → „Obrázek na úvodní stránce“ (např. `/images/banners/hero-bubu.webp`). `og-default.png` (1200×630) se používá pro sdílení na sociálních sítích. |
 | `characters/` | ilustrace postaviček | Administrace → Příběhy → „Obrázek“ |
-| `icons/` | logo a ikony | `logo.svg` se používá ve strukturovaných datech Organization |
+| `icons/` | logo a ikony | `logo-figulici-480.webp` / `-1200.webp` – logo na webu (hlavička, patička, administrace, „už brzy“); `logo-figulici.png` – strukturovaná data Organization; `logo.svg` – původní ikona |
 
 ## Doporučení
 

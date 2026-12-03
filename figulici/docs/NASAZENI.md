@@ -3,6 +3,40 @@
 > Veřejné nasazení a přijímání skutečných objednávek proveď až po projití
 > [PRED-SPUSTENIM.md](PRED-SPUSTENIM.md).
 
+## 0. Nejrychlejší cesta – jeden skript
+
+Na serveru (Ubuntu, jako root) ve složce `figulici/`:
+
+```bash
+sudo DOMAIN=figulici.cz bash deploy/deploy.sh
+# na serveru bez Traefiku navíc:  ACME_EMAIL=ty@example.com
+```
+
+Skript nainstaluje Docker (pokud chybí), při prvním spuštění vytvoří `.env` s nově
+vygenerovanými tajnými klíči (nikdy ho nepřepíše), sám pozná, jestli na serveru už běží
+**Traefik** (např. ELYS) a připojí se k němu (`docker-compose.traefik.yml`), jinak spustí
+vlastní Caddy (`docker-compose.prod.yml`). Volbu uloží do `.env` (`COMPOSE_FILE`), takže
+další příkazy stačí psát jako `docker compose …`. Při každém dalším spuštění nejdřív udělá
+zálohu a pak aplikaci aktualizuje.
+
+Pozor: Traefik **v3.2** (verze z ELYS) se nedomluví s Docker Engine 29+ („client version
+1.24 is too old“) a nevidí pak žádné kontejnery. Na takovém serveru je potřeba Traefik
+aktualizovat (ověřeno s v3.8).
+
+### Režim „Figulíci už brzy“
+
+Při prvním nasazení je zapnutý `COMING_SOON=true`: veřejnost vidí stránku „Figulíci už brzy“,
+administrace funguje normálně. Ty a známí otevřete celý e-shop odkazem
+`https://figulici.cz/nahled?t=<PREVIEW_TOKEN>` (hodnota v `.env`, platí 30 dní v daném
+prohlížeči; `/nahled?konec=1` náhled ukončí). Ostrý start = v `.env` nastavit
+`COMING_SOON=false` (a případně `ALLOW_INDEXING=true`) a spustit `docker compose up -d`.
+
+První administrátor (heslo se zadává skrytě):
+
+```bash
+docker compose exec backend python -m app.cli create-admin --username admin
+```
+
 ## 1. Server
 
 * Linuxový VPS (1 vCPU, 1–2 GB RAM stačí), Docker Engine + Docker Compose v2.24+.

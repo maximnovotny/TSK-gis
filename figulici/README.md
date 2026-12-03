@@ -30,7 +30,8 @@ Při prvním startu se spustí migrace, vytvoří se administrátor z `ADMIN_USE
 a (při `SEED_DEMO_DATA=true`) ukázkový katalog a 4 DEMO objednávky. E-maily se v režimu
 `EMAIL_BACKEND=console` ukládají jako `.eml` soubory do datového svazku (`/app/var/outbox`).
 
-Produkční nasazení na figulici.cz s HTTPS: [docs/NASAZENI.md](docs/NASAZENI.md).
+Produkční nasazení na figulici.cz s HTTPS jedním skriptem (`deploy/deploy.sh`, včetně režimu
+„Figulíci už brzy“ a sdílení serveru s Traefikem): [docs/NASAZENI.md](docs/NASAZENI.md).
 
 ## Lokální vývoj bez Dockeru
 

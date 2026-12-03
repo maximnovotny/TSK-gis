@@ -16,13 +16,20 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+/** Brand logo (raster, transparent background). `size="lg"` for hero use. */
+export function Logo({ className, size = "sm" }: { className?: string; size?: "sm" | "lg" }) {
+  const cls = size === "lg" ? "h-auto w-64 sm:w-96" : "h-11 w-auto sm:h-12";
   return (
-    <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
-      <LogoMark className="h-9 w-9 shrink-0" />
-      <span className="font-display text-[1.45rem] font-bold leading-none tracking-wide text-primary">
-        FIGUL<span className="text-pink">Í</span>CI
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, no optimiser needed
+    <img
+      src="/images/icons/logo-figulici-480.webp"
+      srcSet="/images/icons/logo-figulici-480.webp 480w, /images/icons/logo-figulici-1200.webp 1200w"
+      sizes={size === "lg" ? "(min-width: 640px) 24rem, 16rem" : "120px"}
+      width={480}
+      height={198}
+      alt="Figulíci"
+      fetchPriority={size === "lg" ? "high" : undefined}
+      className={`${cls} ${className ?? ""}`}
+    />
   );
 }
