@@ -47,6 +47,8 @@
             android:screenOrientation="portrait" />
         <activity android:name=".ui.DiagnosticsActivity" android:exported="false"
             android:screenOrientation="portrait" />
+        <activity android:name=".ui.SkyActivity" android:exported="false"
+            android:screenOrientation="portrait" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

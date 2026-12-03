@@ -24,6 +24,15 @@ public class NmeaParser {
     private double lastLatStd = Double.NaN, lastLonStd = Double.NaN;
     private int dd = -1, mm = -1, yy = -1; // date from RMC
 
+    // --- satellites in view (GSV) + used (GSA) ---
+    private final SkyState sky = new SkyState();
+    private final java.util.LinkedHashMap<String, java.util.List<SatInfo>> gsvBuilding = new java.util.LinkedHashMap<>();
+    private final java.util.LinkedHashMap<String, java.util.List<SatInfo>> gsvDone = new java.util.LinkedHashMap<>();
+    private final java.util.HashSet<Integer> usedPrns = new java.util.HashSet<>();
+    private long gsaCycleStart = 0;
+
+    public SkyState sky() { return sky; }
+
     public NmeaParser(Listener l) { this.listener = l; }
 
     public void feed(byte[] data, int len) {
@@ -53,11 +62,14 @@ public class NmeaParser {
         String body = (star > 0) ? s.substring(1, star) : s.substring(1);
         String[] f = body.split(",", -1);
         if (f[0].length() < 5) return;
+        String talker = f[0].substring(0, 2);
         String type = f[0].substring(2); // drop talker (GP/GN/GL...)
         switch (type) {
             case "GGA": parseGga(f, s); break;
             case "GST": parseGst(f); break;
             case "RMC": parseRmc(f); break;
+            case "GSV": parseGsv(f, talker); break;
+            case "GSA": parseGsa(f); break;
             default: break;
         }
         if (listener != null) listener.onSentence(type);
@@ -122,6 +134,63 @@ public class NmeaParser {
                 yy = 2000 + Integer.parseInt(d.substring(4, 6));
             } catch (Exception ignore) {}
         }
+    }
+
+    private void parseGsv(String[] f, String talker) {
+        // $xxGSV,totalMsgs,msgNum,totalInView,[prn,elev,azim,snr]x4[,signalId]*cs
+        if (f.length < 4) return;
+        int totalMsgs = parseInt(f[1], 0);
+        int msgNum = parseInt(f[2], 0);
+        if (totalMsgs <= 0 || msgNum <= 0) return;
+        String con = SatInfo.constellationFromTalker(talker);
+        java.util.List<SatInfo> list;
+        if (msgNum == 1 || !gsvBuilding.containsKey(con)) {
+            list = new java.util.ArrayList<>();
+            gsvBuilding.put(con, list);
+        } else {
+            list = gsvBuilding.get(con);
+        }
+        int satCount = (f.length - 4) / 4; // trailing signalId (if any) is dropped by integer div
+        for (int i = 0; i < satCount; i++) {
+            int b = 4 + i * 4;
+            int prn = parseInt(f[b], 0);
+            if (prn == 0) continue;
+            int elev = parseInt(f[b + 1], 0);
+            int azim = parseInt(f[b + 2], 0);
+            int snr = parseInt(f[b + 3], 0); // empty field -> 0 (not tracked)
+            list.add(new SatInfo(con, prn, elev, azim, snr));
+        }
+        if (msgNum >= totalMsgs) {
+            gsvDone.put(con, list);
+            gsvBuilding.remove(con);
+            rebuildSky();
+        }
+    }
+
+    private void rebuildSky() {
+        java.util.List<SatInfo> all = new java.util.ArrayList<>();
+        for (java.util.List<SatInfo> l : gsvDone.values()) all.addAll(l);
+        for (SatInfo s : all) s.used = usedPrns.contains(s.prn);
+        sky.sats = all;
+        sky.gsvMs = System.currentTimeMillis();
+    }
+
+    private void parseGsa(String[] f) {
+        // $xxGSA,mode,fixType,sat1..sat12,pdop,hdop,vdop[,systemId]*cs
+        if (f.length < 17) return;
+        long now = System.currentTimeMillis();
+        if (now - gsaCycleStart > 800) { usedPrns.clear(); sky.gsaFix = 0; } // new epoch
+        gsaCycleStart = now;
+        int fixType = parseInt(f[2], 0);
+        if (fixType > sky.gsaFix) sky.gsaFix = fixType;
+        for (int i = 3; i <= 14 && i < f.length; i++) {
+            int prn = parseInt(f[i], 0);
+            if (prn > 0) usedPrns.add(prn);
+        }
+        sky.usedCount = usedPrns.size();
+        sky.pdop = parseDouble(f[15], sky.pdop);
+        sky.hdop = parseDouble(f[16], sky.hdop);
+        if (f.length > 17) sky.vdop = parseDouble(f[17], sky.vdop);
     }
 
     private long buildUtc(String hhmmss) {

@@ -34,13 +34,18 @@ public final class UbxConfig {
         keyU1(cfg, K_GGA, 1);
         keyU1(cfg, K_GST, 1);
         keyU1(cfg, K_RMC, 1);
-        keyU1(cfg, K_GSA, 0);
-        keyU1(cfg, K_GSV, 0);
+        keyU1(cfg, K_GSA, 5); // ~1 Hz (every 5th solution at 5 Hz) — for satellite diagnostics
+        keyU1(cfg, K_GSV, 5); // ~1 Hz — satellites in view + SNR
         keyU1(cfg, K_GLL, 0);
         keyU1(cfg, K_VTG, 0);
         keyU2(cfg, K_RATE_MEAS, 200); // 200 ms = 5 Hz
         keyU2(cfg, K_RATE_NAV, 1);
         return frame(0x06, 0x8A, cfg.toByteArray());
+    }
+
+    /** Poll request for UBX-MON-RF (antenna status / jamming / AGC). */
+    public static byte[] pollMonRf() {
+        return frame(0x0A, 0x38, new byte[0]);
     }
 
     private static void keyU1(ByteArrayOutputStream o, long key, int val) {

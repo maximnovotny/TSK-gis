@@ -26,6 +26,7 @@ public final class Diag {
     public static volatile long rtcmBytes = 0;
     public static volatile long lastRtcmMs = 0;   // when the last correction chunk arrived
     public static volatile int reconnects = 0;    // NTRIP reconnect attempts
+    public static volatile String antInfo = "—";  // antenna/RF summary from UBX-MON-RF
     public static volatile String lastError = "";
 
     public static synchronized void log(String msg) {

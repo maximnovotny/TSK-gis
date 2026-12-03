@@ -41,6 +41,8 @@ public class DiagnosticsActivity extends AppCompatActivity {
             Toast.makeText(this, "Hledám SparkFun na USB…", Toast.LENGTH_SHORT).show();
         });
         findViewById(R.id.btn_ntrip).setOnClickListener(v -> testNtrip());
+        findViewById(R.id.btn_sky).setOnClickListener(v ->
+                startActivity(new Intent(this, SkyActivity.class)));
         findViewById(R.id.btn_clear).setOnClickListener(v -> { Diag.reset(); refresh(); });
         findViewById(R.id.btn_share).setOnClickListener(v -> shareLog());
     }
@@ -86,6 +88,7 @@ public class DiagnosticsActivity extends AppCompatActivity {
         sb.append("  zařízení: ").append(Diag.usbInfo).append('\n');
         sb.append("NMEA vět z přijímače: ").append(Diag.nmeaCount).append("   GGA: ").append(Diag.ggaCount).append('\n');
         sb.append("Družice: ").append(Diag.sats).append("   Kvalita fixu: ").append(qualityLabel(Diag.quality)).append('\n');
+        sb.append("Anténa/RF: ").append(Diag.antInfo).append('\n');
         sb.append("RTK přihlášení: ").append(p.isConfigured() ? "vyplněno" : "CHYBÍ").append('\n');
         sb.append("  server: ").append(p.host()).append(':').append(p.port()).append('\n');
         sb.append("  mountpoint: ").append(p.mountpoint().isEmpty() ? "—" : p.mountpoint()).append('\n');

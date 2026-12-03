@@ -21,7 +21,9 @@ import cz.tskgis.rtkfoto.data.MeasuredPoint;
 import cz.tskgis.rtkfoto.data.ProjectStore;
 import cz.tskgis.rtkfoto.gnss.GnssFix;
 import cz.tskgis.rtkfoto.gnss.NmeaParser;
+import cz.tskgis.rtkfoto.gnss.SkyState;
 import cz.tskgis.rtkfoto.gnss.UbxConfig;
+import cz.tskgis.rtkfoto.gnss.UbxParser;
 import cz.tskgis.rtkfoto.ntrip.NtripClient;
 import cz.tskgis.rtkfoto.usb.UsbGnss;
 
@@ -30,7 +32,7 @@ import cz.tskgis.rtkfoto.usb.UsbGnss;
  * (NTRIP) and the phone's own GPS as a backup, and publishes a single
  * {@link GnssState} the whole UI observes.
  */
-public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.Listener {
+public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.Listener, UbxParser.Listener {
 
     private static final String TAG = "Rtk";
     private static Rtk INSTANCE;
@@ -45,6 +47,7 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
     private final ProjectStore store;
     private final UsbGnss usb;
     private final NmeaParser nmea;
+    private final UbxParser ubx;
     private final LocationManager locationManager;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -73,6 +76,7 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
         this.prefs = new Prefs(ctx);
         this.store = new ProjectStore(ctx);
         this.nmea = new NmeaParser(this);
+        this.ubx = new UbxParser(this);
         this.usb = new UsbGnss(ctx, this);
         this.locationManager = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
         startPhoneGps();
@@ -111,6 +115,18 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
 
     @Override public void onBytes(byte[] data, int len) {
         nmea.feed(data, len);
+        ubx.feed(data, len);
+    }
+
+    /** Satellites in view + antenna/RF health (for the sky-check screen). */
+    public SkyState sky() { return nmea.sky(); }
+
+    @Override public void onMonRf(int antStatus, int antPower, int jamState, int jamInd, int agc, int noise) {
+        SkyState s = nmea.sky();
+        s.antStatus = antStatus; s.antPower = antPower; s.jamState = jamState;
+        s.jamInd = jamInd; s.agc = agc; s.noise = noise; s.monRfMs = System.currentTimeMillis();
+        Diag.antInfo = s.antStatusText() + ", napájení " + s.antPowerText()
+                + ", " + s.jamText() + " (AGC " + agc + ")";
     }
 
     // ---- NMEA ----
@@ -246,8 +262,16 @@ public class Rtk implements UsbGnss.Listener, NmeaParser.Listener, NtripClient.L
     };
 
     // ---- state composition ----
+    private int tickCount = 0;
     private final Runnable ticker = new Runnable() {
-        @Override public void run() { publish(); main.postDelayed(this, 1000); }
+        @Override public void run() {
+            publish();
+            // Poll antenna/RF status (UBX-MON-RF) every ~2 s while connected.
+            if (usbConnected && (++tickCount % 2 == 0)) {
+                try { usb.write(UbxConfig.pollMonRf()); } catch (Exception ignore) {}
+            }
+            main.postDelayed(this, 1000);
+        }
     };
 
     private void publish() {
