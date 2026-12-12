@@ -58,6 +58,7 @@ CHARACTERS = [
         "color_hex": "#7B3FD1",
         "placeholder_kind": "monkey",
         "qr_code": "BUBU001",
+        "image_url": "/images/characters/bubu-pribeh.webp",
     },
     {
         "slug": "zelu",

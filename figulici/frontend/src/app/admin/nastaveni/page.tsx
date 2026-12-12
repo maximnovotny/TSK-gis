@@ -27,7 +27,6 @@ const LONG: [string, string][] = [
   ["shipping_info", "Informace o zaslání"],
   ["payment_info", "Informace o platbě"],
   ["announcement", "Oznámení v hlavičce webu (prázdné = skryté)"],
-  ["hero_image_url", "Obrázek na úvodní stránce (/images/banners/…)"],
   ["terms_version", "Verze obchodních podmínek"],
 ];
 

@@ -82,7 +82,7 @@ export function Header({ announcement }: { announcement?: string }) {
         <Link href="/" aria-label="Figulíci – úvodní stránka" className="shrink-0">
           <Logo />
         </Link>
-        <nav aria-label="Hlavní navigace" className="ml-6 hidden lg:block">
+        <nav aria-label="Hlavní navigace" className="ml-3 hidden lg:block xl:ml-6">
           <ul className="flex items-center gap-1">
             {NAV.map((n) => {
               const active = pathname === n.href || pathname.startsWith(`${n.href}/`);
@@ -91,7 +91,7 @@ export function Header({ announcement }: { announcement?: string }) {
                   <Link
                     href={n.href}
                     aria-current={active ? "page" : undefined}
-                    className={`rounded-full border-2 px-4 py-1.5 font-extrabold transition ${active ? "border-ink bg-accent text-ink" : "border-transparent text-ink hover:border-ink hover:bg-sun-100"}`}
+                    className={`whitespace-nowrap rounded-full border-2 px-3 py-1.5 font-extrabold transition xl:px-4 ${active ? "border-ink bg-accent text-ink" : "border-transparent text-ink hover:border-ink hover:bg-sun-100"}`}
                   >
                     {n.label}
                   </Link>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IconCheck } from "@/components/ui/Icons";
+import { Guide } from "@/components/world/Guide";
 import { halereToCzk, track } from "@/lib/analytics";
 import { ClientApiError, clientApi } from "@/lib/client-api";
 import { formatCzk, formatDate } from "@/lib/format";
@@ -91,7 +92,8 @@ export function OrderStatus({ order: initial, token, justCreated = false }: { or
   return (
     <div className="space-y-6" data-testid="order-status">
       <div className="card overflow-hidden">
-        <div className="bg-primary px-6 py-6 text-white">
+        <div className="relative bg-primary px-6 py-6 text-white">
+          {justCreated && <Guide pose="balonky" eager className="float-right -my-2 ml-3 h-32 w-auto sm:h-40" />}
           {justCreated && (
             <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-bold">
               <IconCheck className="h-4 w-4" /> {isInquiry ? "Poptávka odeslána" : "Objednávka odeslána"}

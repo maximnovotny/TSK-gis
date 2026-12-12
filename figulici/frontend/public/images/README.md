@@ -8,8 +8,9 @@ pevný poměr stran 1 : 1.
 | Adresář | Obsah | Jak použít |
 | --- | --- | --- |
 | `products/` | fotografie výrobků | Administrace → Produkt → „připojit soubor z /public/images/products/“, např. `/images/products/bubu-1.webp` |
-| `banners/` | úvodní obrázek, OG obrázek, grafika „Již brzy“ (`coming-soon-wide.webp` pro počítač, `coming-soon-tall.webp` pro mobil) | Administrace → Nastavení → „Obrázek na úvodní stránce“ (např. `/images/banners/hero-bubu.webp`). `og-default.png` (1200×630) se používá pro sdílení na sociálních sítích. |
-| `characters/` | ilustrace postaviček | Administrace → Příběhy → „Obrázek“ |
+| `banners/` | OG obrázek, grafika „Již brzy“ (`coming-soon-wide.webp` pro počítač, `coming-soon-tall.webp` pro mobil) | `og-default.png` (1200×630) se používá pro sdílení na sociálních sítích. |
+| `world/` | kouzelný svět na úvodní stránce: nebe, mraky, ostrovy, póza průvodce | Vyrábí je `tools/world_art.py` z očíslovaných originálů podle `docs/OBRAZKY-ZADANI.md`; nové verze stačí znovu prohnat skriptem. |
+| `characters/` | ilustrace postaviček (`<jméno>-pribeh.webp`) | Administrace → Příběhy → „Obrázek“, např. `/images/characters/bubu-pribeh.webp` |
 | `icons/` | logo a ikony | `logo-figulici-480.webp` / `-1200.webp` – logo na webu (hlavička, patička, administrace, „už brzy“); `logo-figulici.png` – strukturovaná data Organization; `logo.svg` – původní ikona |
 
 ## Doporučení

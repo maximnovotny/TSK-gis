@@ -94,13 +94,15 @@ test("nedostupný produkt nelze objednat", async ({ page, request }) => {
   const rexi = await (await request.get("/api/products/rexi-dinosaurus")).json();
   const orange = rexi.variants.find((v: { color_name: string }) => v.color_name === "Oranžová");
   expect(orange.availability).toBe("unavailable");
-  await page.evaluate(
+  // Written before the page's own scripts run, so a late hydration of the
+  // previous page cannot overwrite it.
+  await page.addInitScript(
     ([pid, vid]) =>
       window.localStorage.setItem(
         "figulici.cart.v1",
         JSON.stringify({ v: 1, lines: [{ type: "product", id: `p:${pid}:${vid}`, product_id: pid, variant_id: vid, quantity: 1 }] }),
       ),
-    [rexi.id, orange.id],
+    [rexi.id, orange.id] as const,
   );
   await page.goto("/kosik");
   await expect(page.getByText("Zvolená varianta je momentálně nedostupná.")).toBeVisible();

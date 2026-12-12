@@ -156,7 +156,6 @@ export interface PublicSettings {
   offer_validity_days: number;
   newsletter_enabled: boolean;
   legal_pages_reviewed: boolean;
-  hero_image_url: string;
   announcement: string;
   terms_version: string;
   terms_effective_date: string;

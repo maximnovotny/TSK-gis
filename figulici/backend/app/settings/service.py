@@ -51,7 +51,6 @@ DEFAULTS: dict[str, Any] = {
     # Content flags
     "newsletter_enabled": False,
     "legal_pages_reviewed": False,
-    "hero_image_url": "",
     "announcement": "",
 }
 
@@ -92,7 +91,6 @@ PUBLIC_KEYS = (
     "offer_validity_days",
     "newsletter_enabled",
     "legal_pages_reviewed",
-    "hero_image_url",
     "announcement",
     "terms_version",
     "terms_effective_date",

@@ -4,50 +4,6 @@ import { IconHandshake, IconMove, IconPin, IconStar } from "@/components/ui/Icon
 import { formatCzk } from "@/lib/format";
 import type { Bundle } from "@/lib/types";
 
-export function Hero({ heroImage }: { heroImage?: string }) {
-  return (
-    <section className="dots relative overflow-hidden border-b-[2.5px] border-ink bg-accent text-ink">
-      <div aria-hidden="true" className="absolute -right-16 -top-16 h-56 w-56 rounded-full border-[2.5px] border-ink bg-pink sm:h-80 sm:w-80" />
-      <div aria-hidden="true" className="absolute -bottom-20 -left-16 h-48 w-48 rounded-full border-[2.5px] border-ink bg-teal sm:h-72 sm:w-72" />
-      <div aria-hidden="true" className="absolute right-[12%] bottom-8 hidden h-10 w-10 rotate-12 rounded-lg border-[2.5px] border-ink bg-primary md:block" />
-      <div className="container-page relative grid items-center gap-6 py-6 md:grid-cols-[1.1fr_1fr] md:py-16 lg:py-20">
-        <div className="order-2 md:order-1">
-          <p className="sticker mb-3 -rotate-2 bg-white px-3 py-1 text-sm">
-            Pohyblivé 3D figurky z Česka
-          </p>
-          <h1 className="text-[2.3rem] leading-[1.05] sm:text-5xl lg:text-6xl">
-            Malí kamarádi, <span className="text-primary">velká dobrodružství!</span>
-          </h1>
-          <p className="mt-3 max-w-xl text-base font-semibold text-ink/85 sm:mt-4 sm:text-xl">
-            Objev svět pohyblivých Figulíků. Vyber si svého kamaráda, vytvoř vlastní sbírku a poznej jeho příběh.
-          </p>
-          <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:flex-row">
-            <Link href="/figulici" className="btn btn-primary text-lg">
-              Vybrat Figulíka
-            </Link>
-            <Link href="/jak-to-funguje" className="btn btn-ghost">
-              Jak to funguje
-            </Link>
-          </div>
-        </div>
-        <div className="relative order-1 mx-auto w-40 sm:w-72 md:order-2 md:w-full md:max-w-md">
-          <div className="aspect-square rotate-2 overflow-hidden rounded-[2rem] border-[3px] border-ink bg-white shadow-[6px_6px_0_var(--color-ink)] md:rounded-[2.5rem]">
-            {heroImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={heroImage} alt="Opička Bubu" className="h-full w-full object-cover" fetchPriority="high" />
-            ) : (
-              <CharacterArt kind="monkey" color="#7B3FD1" label="Ilustrace opičky Bubu – fotografie bude doplněna" className="h-full w-full" animate />
-            )}
-          </div>
-          <span className="sticker absolute -bottom-3 left-1/2 -translate-x-1/2 -rotate-3 whitespace-nowrap bg-pink px-3 py-1 font-display text-sm text-ink md:px-4 md:py-1.5 md:text-base">
-            Ahoj, já jsem Bubu!
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 const BENEFITS = [
   { icon: IconPin, title: "Vyrobeno v Česku", text: "Každého Figulíka tiskneme a dokončujeme u nás." },
   { icon: IconMove, title: "Pohyblivé figurky", text: "Klouby se hýbou hned po vytištění." },

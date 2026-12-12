@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { CharacterArt } from "@/components/art/CharacterArt";
+import { Guide, type GuidePose } from "@/components/world/Guide";
 
 export function EmptyState({
   title,
   text,
   action,
-  kind = "monkey",
+  pose = "spi",
 }: {
   title: string;
   text?: string;
   action?: { href: string; label: string };
-  kind?: "monkey" | "dragon" | "dino" | "axolotl" | "mini" | "generic";
+  /** the mascot's pose: asleep when there is nothing, searching when nothing was found */
+  pose?: GuidePose;
 }) {
   return (
     <div className="card mx-auto flex max-w-md flex-col items-center px-6 py-10 text-center">
-      <CharacterArt kind={kind} color="#5421A6" label="" background={false} className="h-32 w-32" />
+      <Guide pose={pose} className="h-36 w-auto" />
       <h2 className="mt-2 text-xl font-bold">{title}</h2>
       {text && <p className="mt-2 text-muted">{text}</p>}
       {action && (

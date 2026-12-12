@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NewsletterForm } from "@/components/shop/Forms";
-import { BundleOffers, Benefits, Hero, HowItWorks, SectionHeading } from "@/components/shop/HomeSections";
+import { BundleOffers, Benefits, HowItWorks, SectionHeading } from "@/components/shop/HomeSections";
 import { ProductGrid } from "@/components/shop/ProductCard";
 import { StoryCard } from "@/components/shop/StoryCard";
+import { World } from "@/components/world/World";
 import { api, apiSafe } from "@/lib/server-api";
 import { pageMeta } from "@/lib/seo";
-import type { Bundle, Character, ProductList, PublicSettings } from "@/lib/types";
+import type { Bundle, Category, Character, ProductList, PublicSettings } from "@/lib/types";
 
 export const metadata: Metadata = pageMeta({
   title: "Malí kamarádi, velká dobrodružství!",
@@ -16,11 +17,12 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default async function HomePage() {
-  const [featured, all, bundles, characters, settings] = await Promise.all([
+  const [featured, all, bundles, characters, categories, settings] = await Promise.all([
     api<ProductList>("/api/products?featured=true&limit=10"),
     api<ProductList>("/api/products?sort=price_asc"),
     api<Bundle[]>("/api/bundles"),
     api<Character[]>("/api/characters"),
+    apiSafe<Category[]>("/api/categories", []),
     apiSafe<PublicSettings | null>("/api/settings/public", null),
   ]);
   const bundleProductIds = new Set(bundles.flatMap((b) => b.eligible.map((e) => e.product.id)));
@@ -31,7 +33,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero heroImage={settings?.hero_image_url || undefined} />
+      <World categories={categories} />
       <Benefits />
 
       <section className="container-page py-10" aria-labelledby="oblibeni">

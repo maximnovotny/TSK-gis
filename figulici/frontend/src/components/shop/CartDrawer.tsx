@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { IconClose } from "@/components/ui/Icons";
 import { LoadingSkeleton } from "@/components/ui/States";
+import { Guide } from "@/components/world/Guide";
 import { useCart } from "@/lib/cart";
 import { CartLineItem } from "./CartLineItem";
 import { CartSummary } from "./CartSummary";
@@ -77,7 +78,10 @@ export function CartDrawer() {
         </div>
         <div className="flex-1 overflow-y-auto px-5">
           {empty ? (
-            <p className="py-10 text-center text-muted">Košík je zatím prázdný.</p>
+            <div className="flex flex-col items-center py-10 text-center">
+              <Guide pose="spi" className="h-28 w-auto" />
+              <p className="mt-3 font-bold text-muted">Košík je zatím prázdný.</p>
+            </div>
           ) : !quote && loading ? (
             <LoadingSkeleton rows={3} className="py-5" />
           ) : quote ? (

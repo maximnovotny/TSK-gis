@@ -7,7 +7,7 @@ export default function NotFound() {
         title="Tady žádný Figulík není"
         text="Stránka neexistuje nebo byla přesunuta. Zkus to v katalogu."
         action={{ href: "/figulici", label: "Do katalogu" }}
-        kind="dragon"
+        pose="hleda"
       />
     </div>
   );

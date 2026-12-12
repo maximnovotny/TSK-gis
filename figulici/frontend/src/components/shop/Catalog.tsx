@@ -46,7 +46,7 @@ export async function Catalog({ searchParams, category }: { searchParams: Search
         {data.items.length ? (
           <ProductGrid products={data.items} priorityCount={4} />
         ) : (
-          <EmptyState title="Nic jsme nenašli" text="Zkus upravit filtry nebo hledaný výraz." action={{ href: category ? `/kategorie/${category}` : "/figulici", label: "Zrušit filtry" }} />
+          <EmptyState pose="hleda" title="Nic jsme nenašli" text="Zkus upravit filtry nebo hledaný výraz." action={{ href: category ? `/kategorie/${category}` : "/figulici", label: "Zrušit filtry" }} />
         )}
       </div>
     </div>
