@@ -342,6 +342,51 @@ def test_settings_and_public_settings(admin_client, client, catalog):
     assert admin_client.put("/api/admin/settings", json={"neznamy": 1}).status_code == 422
 
 
+LEGAL_TEXTS = {
+    "terms_effective_date": "1. 1. 2027",
+    "vat_payer": "no",
+    "contract_formation": "on_confirmation",
+    "payment_due": "7 dní od potvrzení objednávky",
+    "product_safety_statement": "Výsledek posouzení.",
+    "retention_orders": "10 let",
+    "retention_messages": "1 rok",
+    "processor_hosting": "Hosting s.r.o.",
+    "processor_email": "Mail s.r.o.",
+    "third_country_transfers": "Údaje nepředáváme mimo EU.",
+}
+
+
+def test_legal_texts_are_editable_and_public(admin_client, client, catalog):
+    data = {**LEGAL_TEXTS, "terms_extra": "Další ustanovení.", "returns_address": "Ulice 1, Praha",
+            "complaints_extra": "Postup.", "about_story": "Odstavec 1.\n\nOdstavec 2."}
+    r = admin_client.put("/api/admin/settings", json=data)
+    assert r.status_code == 200
+    public = client.get("/api/settings/public").json()
+    for key, value in data.items():
+        assert public[key] == value
+
+
+def test_choice_settings_reject_unknown_values(admin_client, catalog):
+    assert admin_client.put("/api/admin/settings", json={"vat_payer": "mozna"}).status_code == 422
+    assert admin_client.put("/api/admin/settings", json={"contract_formation": "hned"}).status_code == 422
+    assert admin_client.put("/api/admin/settings", json={"vat_payer": "yes"}).status_code == 200
+    assert admin_client.put("/api/admin/settings", json={"vat_payer": ""}).status_code == 200
+
+
+def test_dashboard_warns_about_missing_legal_texts(admin_client, catalog):
+    def legal_warnings():
+        warnings = admin_client.get("/api/admin/dashboard").json()["warnings"]
+        return [w for w in warnings if w.startswith("Právní texty") or "O nás" in w]
+
+    before = legal_warnings()
+    assert len(before) == 2 and "datum účinnosti" in before[0]
+    admin_client.put("/api/admin/settings", json={**LEGAL_TEXTS, "payment_due": "   "})
+    after = legal_warnings()
+    assert after[0] == "Právní texty mají nevyplněná pole: splatnost."
+    admin_client.put("/api/admin/settings", json={"payment_due": "7 dní", "about_story": "Příběh."})
+    assert legal_warnings() == []
+
+
 def test_customer_anonymization(admin_client, catalog):
     order = _order(admin_client, catalog)
     customers = admin_client.get("/api/admin/customers").json()

@@ -61,8 +61,13 @@ def dashboard(ctx: Admin, db: DbSession, now: Now) -> dict[str, Any]:
     ]
     if missing:
         warnings.append("Chybí identifikační údaje provozovatele: " + ", ".join(missing) + ".")
+    missing_legal = settings_service.missing_legal(settings)
+    if missing_legal:
+        warnings.append("Právní texty mají nevyplněná pole: " + ", ".join(missing_legal) + ".")
     if not settings.get("legal_pages_reviewed"):
         warnings.append("Právní stránky jsou pracovní šablony – nech je zkontrolovat a pak to potvrď v Nastavení.")
+    if not str(settings.get("about_story") or "").strip():
+        warnings.append("Chybí text stránky O nás (příběh značky).")
     demo_products = db.scalar(
         select(func.count(Product.id)).where(Product.is_demo.is_(True), Product.status == "active")
     ) or 0
@@ -123,6 +128,9 @@ def put_site_settings(data: dict[str, Any], ctx: Admin, db: DbSession) -> dict[s
     for key, value in data.items():
         if isinstance(value, str) and len(value) > 5000:
             raise HTTPException(422, f"Hodnota {key} je příliš dlouhá.")
+        allowed = settings_service.CHOICES.get(key)
+        if allowed is not None and (value or "") not in allowed:
+            raise HTTPException(422, f"Neplatná hodnota {key}: povoleno {', '.join(repr(a) for a in allowed)}.")
     values = settings_service.update(db, data)
     db.commit()
     return values
