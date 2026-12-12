@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { InfoPage } from "@/components/shop/InfoPage";
-import { Fill } from "@/components/ui/LegalTemplateNotice";
+import { Fill, FillBlock } from "@/components/ui/LegalTemplateNotice";
 import { apiSafe } from "@/lib/server-api";
 import { pageMeta } from "@/lib/seo";
 import type { PublicSettings } from "@/lib/types";
@@ -47,15 +47,18 @@ export default async function PrivacyPage() {
       <h2>3. Jak dlouho údaje uchováváme</h2>
       <p>
         Údaje k objednávkám po dobu nutnou k vyřízení a uplatnění práv ze smlouvy a dále po dobu stanovenou účetními a daňovými
-        předpisy: <Fill label="doba uchování" />. Zprávy z kontaktního formuláře: <Fill label="doba uchování" />.
+        předpisy: <Fill value={s?.retention_orders} label="doba uchování" />. Zprávy z kontaktního formuláře:{" "}
+        <Fill value={s?.retention_messages} label="doba uchování" />.
       </p>
 
       <h2>4. Komu údaje předáváme</h2>
       <p>
-        Údaje zpracovávají jen zpracovatelé nezbytní pro provoz: poskytovatel hostingu <Fill label="hosting" />, poskytovatel
-        e-mailových služeb <Fill label="e-mail" />, případně dopravce při zaslání a Google (Google Sheets pro evidenci
-        objednávek, Google Analytics se souhlasem) <Fill label="ověřit použití a předávání mimo EU" />.
+        Údaje zpracovávají jen zpracovatelé nezbytní pro provoz: poskytovatel hostingu{" "}
+        <Fill value={s?.processor_hosting} label="hosting" />, poskytovatel e-mailových služeb{" "}
+        <Fill value={s?.processor_email} label="e-mail" />, případně dopravce při zaslání a Google (Google Sheets pro evidenci
+        objednávek, Google Analytics se souhlasem).
       </p>
+      <FillBlock value={s?.third_country_transfers} label="ověřit použití a předávání mimo EU" />
 
       <h2>5. Tvoje práva</h2>
       <p>

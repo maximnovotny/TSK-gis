@@ -159,6 +159,20 @@ export interface PublicSettings {
   hero_image_url: string;
   announcement: string;
   terms_version: string;
+  terms_effective_date: string;
+  vat_payer: "" | "yes" | "no";
+  contract_formation: "" | "on_receipt" | "on_confirmation";
+  payment_due: string;
+  product_safety_statement: string;
+  terms_extra: string;
+  returns_address: string;
+  complaints_extra: string;
+  retention_orders: string;
+  retention_messages: string;
+  processor_hosting: string;
+  processor_email: string;
+  third_country_transfers: string;
+  about_story: string;
 }
 
 // --- cart -----------------------------------------------------------------

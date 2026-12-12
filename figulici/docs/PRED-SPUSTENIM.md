@@ -16,9 +16,12 @@ administrace na ně upozorňuje.
 
 ## Právní texty (pracovní šablony – nechat zkontrolovat)
 
-- [ ] Obchodní podmínky (`/obchodni-podminky`) – okamžik uzavření smlouvy, splatnost, DPH, datum účinnosti, verze
+Údaje do šablon se vyplňují v **Administrace → Nastavení → Právní texty**; nevyplněná pole
+ukazuje dashboard i formulář.
+
+- [ ] Obchodní podmínky (`/obchodni-podminky`) – okamžik uzavření smlouvy, splatnost, DPH, datum účinnosti, bezpečnost výrobků, verze
 - [ ] Zásady ochrany osobních údajů (`/ochrana-osobnich-udaju`) – doby uchování, zpracovatelé (hosting, e-mail, Google), předávání mimo EU
-- [ ] Reklamace a odstoupení (`/reklamace-a-vraceni`) – adresa, postup, vzorový formulář
+- [ ] Reklamace a odstoupení (`/reklamace-a-vraceni`) – adresa pro vrácení a reklamace, případně další postup
 - [ ] Doprava a platba (`/doprava-a-platba`) – skutečné možnosti a ceny zaslání
 - [ ] Po kontrole zapnout v Nastavení „Právní stránky zkontrolovány“ (zmizí upozornění „pracovní šablona“)
 - [ ] Rozhodnout, zda budou obchodní podmínky přikládány k potvrzovacímu e-mailu jako PDF (doporučeno – trvalý nosič dat)
@@ -39,7 +42,7 @@ administrace na ně upozorňuje.
 - [ ] Skutečné fotografie produktů s alternativním textem (`frontend/public/images/README.md`)
 - [ ] Ověřit ceny, rozměry, výrobní doby, barvy a velikosti
 - [ ] Zkontrolovat balíčky (ceny, příplatky), upsell (49 Kč) a hranici dárku (399 Kč)
-- [ ] Doplnit text „O nás“ (příběh značky) a obrázek na úvodní stránku (Nastavení)
+- [ ] Doplnit text „O nás“ (Nastavení → Stránka O nás) a obrázek na úvodní stránku (Nastavení)
 - [ ] Ověřit tvrzení „Vyrobeno v Česku“ (výhody na úvodní stránce)
 
 ## Provoz a technika

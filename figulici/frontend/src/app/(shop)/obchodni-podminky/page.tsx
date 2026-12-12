@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage } from "@/components/shop/InfoPage";
-import { Fill } from "@/components/ui/LegalTemplateNotice";
+import { Fill, FillBlock } from "@/components/ui/LegalTemplateNotice";
+import { CONTRACT_FORMATION_OPTIONS, VAT_PAYER_OPTIONS, choiceText } from "@/lib/legal";
 import { apiSafe } from "@/lib/server-api";
 import { pageMeta } from "@/lib/seo";
 import type { PublicSettings } from "@/lib/types";
@@ -14,9 +15,10 @@ export const metadata: Metadata = pageMeta({
 
 export default async function TermsPage() {
   const s = await apiSafe<PublicSettings | null>("/api/settings/public", null);
+  const reviewed = s?.legal_pages_reviewed ?? false;
   return (
-    <InfoPage title="Obchodní podmínky" path="/obchodni-podminky" legal reviewed={s?.legal_pages_reviewed ?? false}>
-      <p>Verze: {s?.terms_version ?? "pracovni-sablona-1"} · Účinné od: <Fill label="datum účinnosti" /></p>
+    <InfoPage title="Obchodní podmínky" path="/obchodni-podminky" legal reviewed={reviewed}>
+      <p>Verze: {s?.terms_version ?? "pracovni-sablona-1"} · Účinné od: <Fill value={s?.terms_effective_date} label="datum účinnosti" /></p>
 
       <h2>1. Prodávající</h2>
       <p>
@@ -37,7 +39,7 @@ export default async function TermsPage() {
       <ul>
         <li>Zboží jsou pohyblivé figurky vyráběné 3D tiskem a související doplňky. Fotografie a ilustrace mají informativní charakter.</li>
         <li>
-          Ceny jsou uvedeny v Kč a jsou konečné. Prodávající <Fill label="je / není plátcem DPH" />.
+          Ceny jsou uvedeny v Kč a jsou konečné. Prodávající <Fill value={choiceText(VAT_PAYER_OPTIONS, s?.vat_payer)} label="je / není plátcem DPH" />.
         </li>
         <li>Při slevě je jako původní cena uvedena nejnižší cena, za kterou bylo zboží nabízeno v posledních 30 dnech před slevou.</li>
         <li>Zboží se vyrábí na objednávku; předpokládaná doba výroby je uvedena u produktu a v souhrnu objednávky.</li>
@@ -46,7 +48,11 @@ export default async function TermsPage() {
       <h2>3. Objednávka a uzavření smlouvy</h2>
       <p>
         <strong>Osobní předání:</strong> kupující odesílá objednávku tlačítkem „Objednávka zavazující k platbě“. Před odesláním
-        může údaje zkontrolovat a opravit. Kupní smlouva vzniká <Fill label="okamžikem doručení objednávky / potvrzením prodávajícím" />.
+        může údaje zkontrolovat a opravit. Kupní smlouva vzniká{" "}
+        <Fill
+          value={choiceText(CONTRACT_FORMATION_OPTIONS, s?.contract_formation)}
+          label="okamžikem doručení objednávky / potvrzením prodávajícím"
+        />.
         Přijetí objednávky prodávající potvrdí e-mailem.
       </p>
       <p>
@@ -59,7 +65,7 @@ export default async function TermsPage() {
       <h2>4. Platební podmínky</h2>
       <ul>
         <li>Platba při osobním předání (hotově nebo převodem na místě).</li>
-        <li>Bankovním převodem po potvrzení objednávky – platební údaje a variabilní symbol obdrží kupující e-mailem. Splatnost: <Fill label="počet dnů" />.</li>
+        <li>Bankovním převodem po potvrzení objednávky – platební údaje a variabilní symbol obdrží kupující e-mailem. Splatnost: <Fill value={s?.payment_due} label="počet dnů" />.</li>
         <li>Prodávající nepožaduje žádné poplatky za zvolený způsob platby.</li>
       </ul>
 
@@ -87,8 +93,12 @@ export default async function TermsPage() {
       <h2>8. Bezpečnost výrobků</h2>
       <p>
         Figurky obsahují malé pohyblivé díly. Informace o vhodnosti pro děti a bezpečnostní upozornění jsou uvedeny u každého
-        produktu. <Fill label="výsledek posouzení bezpečnosti výrobku / klasifikace jako hračka" />
+        produktu.
       </p>
+      <FillBlock
+        value={s?.product_safety_statement}
+        label="výsledek posouzení bezpečnosti výrobku / klasifikace jako hračka"
+      />
 
       <h2>9. Ochrana osobních údajů</h2>
       <p>
@@ -105,8 +115,9 @@ export default async function TermsPage() {
       <h2>11. Závěrečná ustanovení</h2>
       <p>
         Znění obchodních podmínek může prodávající měnit; práva a povinnosti se řídí podmínkami účinnými v době odeslání
-        objednávky (resp. přijetí nabídky). <Fill label="další ustanovení dle právní kontroly" />
+        objednávky (resp. přijetí nabídky).
       </p>
+      <FillBlock value={s?.terms_extra} label="další ustanovení dle právní kontroly" optional reviewed={reviewed} />
     </InfoPage>
   );
 }

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage } from "@/components/shop/InfoPage";
+import { FillBlock } from "@/components/ui/LegalTemplateNotice";
+import { apiSafe } from "@/lib/server-api";
 import { pageMeta } from "@/lib/seo";
+import type { PublicSettings } from "@/lib/types";
 
 export const metadata: Metadata = pageMeta({
   title: "O značce Figulíci",
@@ -9,7 +12,8 @@ export const metadata: Metadata = pageMeta({
   path: "/o-nas",
 });
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const s = await apiSafe<PublicSettings | null>("/api/settings/public", null);
   return (
     <InfoPage title="O značce" path="/o-nas" lead="Malí kamarádi, velká dobrodružství!">
       <p>
@@ -26,7 +30,7 @@ export default function AboutPage() {
         <li>Vlastní příběhy postaviček – hraní, vyprávění a sbírání v jednom.</li>
         <li>Férový přístup – jasné ceny, žádné skryté poplatky ani zaškrtnuté doplňky navíc.</li>
       </ul>
-      <p className="placeholder-fill">[DOPLNIT: příběh vzniku značky, kdo za Figulíky stojí, případně fotografie dílny]</p>
+      <FillBlock value={s?.about_story} label="příběh vzniku značky, kdo za Figulíky stojí, případně fotografie dílny" />
       <p>
         Chceš se na něco zeptat? <Link href="/kontakt">Napiš nám</Link>.
       </p>

@@ -17,3 +17,39 @@ export function Fill({ value, label }: { value?: string | null; label: string })
   if (value && value.trim()) return <>{value}</>;
   return <span className="placeholder-fill">[DOPLNIT: {label}]</span>;
 }
+
+/**
+ * Longer operator text from the settings: a blank line starts a new paragraph.
+ * While empty it shows the placeholder; an `optional` block disappears once the
+ * legal pages are marked as reviewed.
+ */
+export function FillBlock({
+  value,
+  label,
+  optional = false,
+  reviewed = false,
+}: {
+  value?: string | null;
+  label: string;
+  optional?: boolean;
+  reviewed?: boolean;
+}) {
+  const text = value?.trim();
+  if (!text) {
+    if (optional && reviewed) return null;
+    return (
+      <p>
+        <Fill label={label} />
+      </p>
+    );
+  }
+  return (
+    <>
+      {text.split(/\n\s*\n/).map((paragraph, i) => (
+        <p key={i} className="whitespace-pre-line">
+          {paragraph}
+        </p>
+      ))}
+    </>
+  );
+}

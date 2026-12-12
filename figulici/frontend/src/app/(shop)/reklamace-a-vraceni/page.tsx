@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { InfoPage } from "@/components/shop/InfoPage";
-import { Fill } from "@/components/ui/LegalTemplateNotice";
+import { Fill, FillBlock } from "@/components/ui/LegalTemplateNotice";
 import { apiSafe } from "@/lib/server-api";
 import { pageMeta } from "@/lib/seo";
 import type { PublicSettings } from "@/lib/types";
@@ -13,8 +13,10 @@ export const metadata: Metadata = pageMeta({
 
 export default async function ReturnsPage() {
   const s = await apiSafe<PublicSettings | null>("/api/settings/public", null);
+  const reviewed = s?.legal_pages_reviewed ?? false;
+  const returnsAddress = s?.returns_address || s?.operator_address;
   return (
-    <InfoPage title="Reklamace a odstoupení" path="/reklamace-a-vraceni" legal reviewed={s?.legal_pages_reviewed ?? false}>
+    <InfoPage title="Reklamace a odstoupení" path="/reklamace-a-vraceni" legal reviewed={reviewed}>
       <h2>Odstoupení od smlouvy do 14 dnů</h2>
       <p>
         Jako spotřebitel můžeš od kupní smlouvy uzavřené na dálku odstoupit bez udání důvodu do 14 dnů ode dne převzetí zboží.
@@ -22,7 +24,7 @@ export default async function ReturnsPage() {
         nebo využít vzorový formulář níže.
       </p>
       <ul>
-        <li>Zboží nám vrať nejpozději do 14 dnů od odstoupení (osobně po domluvě nebo zasláním na <Fill value={s?.operator_address} label="adresa pro vrácení" />).</li>
+        <li>Zboží nám vrať nejpozději do 14 dnů od odstoupení (osobně po domluvě nebo zasláním na <Fill value={returnsAddress} label="adresa pro vrácení" />).</li>
         <li>Přímé náklady na vrácení zboží neseš ty.</li>
         <li>Peníze vrátíme do 14 dnů od odstoupení stejným způsobem, jakým jsi platil(a), nebo jinak po dohodě. Platbu můžeme zadržet do doby, než nám zboží vrátíš.</li>
         <li>Odpovídáš za snížení hodnoty zboží v důsledku nakládání s ním jinak, než je nutné k seznámení se s ním.</li>
@@ -48,8 +50,10 @@ export default async function ReturnsPage() {
         výsledku tě budeme informovat. Drobné stopy po 3D tisku (jemné vrstvy) nejsou vadou.
       </p>
       <p>
-        <Fill label="doplnit adresu pro zaslání reklamovaného zboží a další postup po právní kontrole" />
+        Reklamované zboží můžeš předat osobně po domluvě nebo ho zaslat na{" "}
+        <Fill value={returnsAddress} label="adresa pro zaslání reklamovaného zboží" />.
       </p>
+      <FillBlock value={s?.complaints_extra} label="další postup po právní kontrole" optional reviewed={reviewed} />
     </InfoPage>
   );
 }

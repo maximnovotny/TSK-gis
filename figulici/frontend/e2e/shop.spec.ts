@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addFromDetail, resetCart } from "./helpers";
+import { addFromDetail, adminLogin, resetCart } from "./helpers";
 
 test.beforeEach(async ({ page }) => resetCart(page));
 
@@ -145,4 +145,25 @@ test("všechny stránky jsou dostupné", async ({ page }) => {
   await expect(page.getByText("PRACOVNÍ ŠABLONA")).toBeVisible();
   const missing = await page.goto("/figulici/neexistuje");
   expect(missing?.status()).toBe(404);
+});
+
+test("právní texty a O nás se vyplňují v administraci", async ({ page }) => {
+  await page.goto("/obchodni-podminky");
+  await expect(page.getByText("[DOPLNIT: datum účinnosti]")).toBeVisible();
+
+  await adminLogin(page);
+  await page.goto("/admin/nastaveni");
+  await page.getByLabel("Účinné od").fill("1. 1. 2027");
+  await page.getByLabel("Prodávající").selectOption("no");
+  await page.getByLabel("Příběh značky").fill("Figulíky tiskneme doma v Praze.\n\nDruhý odstavec.");
+  await page.getByRole("button", { name: "Uložit" }).last().click();
+  await expect(page.getByText("Nastavení uloženo")).toBeVisible();
+
+  await page.goto("/obchodni-podminky");
+  await expect(page.getByText("Účinné od: 1. 1. 2027")).toBeVisible();
+  await expect(page.getByText("Prodávající není plátcem DPH.")).toBeVisible();
+  await expect(page.getByText("[DOPLNIT: datum účinnosti]")).toHaveCount(0);
+  await page.goto("/o-nas");
+  await expect(page.getByText("Figulíky tiskneme doma v Praze.")).toBeVisible();
+  await expect(page.getByText("Druhý odstavec.")).toBeVisible();
 });
