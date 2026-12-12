@@ -26,7 +26,7 @@ export function UpsellCard({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-6 w-6 shrink-0 accent-[#5421A6]"
+        className="h-6 w-6 shrink-0 accent-[#6b2fe0]"
       />
       <div className="w-16 shrink-0 overflow-hidden rounded-xl">
         <ProductImage media={offer.product.image} name={offer.product.name} kind={offer.product.placeholder_kind} color={offer.product.placeholder_color} showLabel={false} />

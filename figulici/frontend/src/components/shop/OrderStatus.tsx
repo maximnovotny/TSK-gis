@@ -148,7 +148,7 @@ export function OrderStatus({ order: initial, token, justCreated = false }: { or
           {order.can_accept_offer ? (
             <div className="mt-4 space-y-3">
               <label className="flex cursor-pointer gap-3">
-                <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#5421A6]" />
+                <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#6b2fe0]" />
                 <span className="text-sm">
                   Souhlasím s <Link href="/obchodni-podminky" target="_blank" className="font-bold text-primary underline">obchodními podmínkami</Link> a beru na vědomí{" "}
                   <Link href="/reklamace-a-vraceni" target="_blank" className="font-bold text-primary underline">poučení o odstoupení</Link>.

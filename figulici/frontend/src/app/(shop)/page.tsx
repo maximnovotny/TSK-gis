@@ -41,7 +41,7 @@ export default async function HomePage() {
         <ProductGrid products={products} priorityCount={2} />
       </section>
 
-      <section className="bg-lilac py-12" aria-labelledby="balicky-title">
+      <section className="dots border-y-[2.5px] border-ink bg-teal-100 py-12" aria-labelledby="balicky-title">
         <div className="container-page">
           <div id="balicky-title">
             <SectionHeading title="Výhodné balíčky" text="Čím víc kamarádů, tím větší dobrodružství – a nižší cena za kus." />
@@ -57,7 +57,7 @@ export default async function HomePage() {
         <HowItWorks />
       </section>
 
-      <section className="bg-white py-12" aria-labelledby="svet-title">
+      <section className="dots border-y-[2.5px] border-ink bg-pink-100 py-12" aria-labelledby="svet-title">
         <div className="container-page">
           <div id="svet-title">
             <SectionHeading title="Sběratelský svět Figulíků" text="Každý Figulík má své jméno, povahu a příběh." link={{ href: "/pribehy", label: "Všechny příběhy" }} />
@@ -71,9 +71,9 @@ export default async function HomePage() {
       </section>
 
       <section className="container-page py-12" aria-labelledby="newsletter-title">
-        <div className="grid items-center gap-6 rounded-[2rem] bg-primary-dark p-6 text-white sm:p-10 md:grid-cols-2">
+        <div className="grid items-center gap-6 rounded-[2rem] border-[2.5px] border-ink bg-primary p-6 text-white shadow-[6px_6px_0_var(--color-ink)] sm:p-10 md:grid-cols-2">
           <div>
-            <h2 id="newsletter-title" className="text-3xl font-bold">
+            <h2 id="newsletter-title" className="text-3xl">
               Novinky ze světa Figulíků
             </h2>
             <p className="mt-2 text-white/85">Nové postavičky, příběhy a sběratelské kartičky jako první.</p>

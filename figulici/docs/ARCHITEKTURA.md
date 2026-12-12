@@ -94,7 +94,7 @@ hlídá, že migrace odpovídají modelům.
 
 ## Frontend
 
-* Design tokeny v `src/app/globals.css` (`@theme`: barvy dle zadání, Fredoka pro nadpisy,
+* Design tokeny v `src/app/globals.css` (`@theme`: barvy dle zadání, Paytone One pro nadpisy,
   Nunito pro texty – self-hosted přes Fontsource, s českou diakritikou).
 * Komponenty: `components/shop` (Header, Footer, BottomNav, ProductCard, ProductGallery,
   VariantSelector, AddToCartButton, CartDrawer, CartSummary, BundleSelector, GiftProgress,

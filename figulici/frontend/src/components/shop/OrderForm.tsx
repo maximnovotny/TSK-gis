@@ -197,7 +197,7 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
 
         <div className="card p-5">
         <fieldset className="space-y-4">
-          <legend className="mb-3 text-xl font-bold">1. Kontaktní údaje</legend>
+          <legend className="mb-3 font-display text-xl">1. Kontaktní údaje</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="f-first_name" label="Jméno *" error={errors["customer.first_name"]}>
               {input("first_name", "text", "given-name", true)}
@@ -227,7 +227,7 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
 
         <div className="card p-5">
         <fieldset className="space-y-3">
-          <legend className="mb-3 text-xl font-bold">2. Způsob předání</legend>
+          <legend className="mb-3 font-display text-xl">2. Způsob předání</legend>
           {(
             [
               ["personal", "Osobní předání po domluvě", "Zdarma. Místo a čas domluvíme e-mailem nebo telefonem.", settings.handover_info],
@@ -236,9 +236,9 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
           ).map(([value, title, sub, info]) => (
             <label
               key={value}
-              className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 ${delivery === value ? "border-primary bg-lilac" : "border-lilac-200 bg-white"}`}
+              className={`flex cursor-pointer gap-3 rounded-2xl border-[2.5px] p-4 transition ${delivery === value ? "border-ink bg-sun-100 shadow-[3px_3px_0_var(--color-ink)]" : "border-ink/25 bg-white hover:border-ink"}`}
             >
-              <input type="radio" name="delivery" value={value} checked={delivery === value} onChange={() => setDelivery(value)} className="mt-1 h-5 w-5 accent-[#5421A6]" />
+              <input type="radio" name="delivery" value={value} checked={delivery === value} onChange={() => setDelivery(value)} className="mt-1 h-5 w-5 accent-[#6b2fe0]" />
               <span>
                 <span className="block font-bold">{title}</span>
                 <span className="block text-sm text-muted">{sub}</span>
@@ -251,7 +251,7 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
 
         <div className="card p-5">
         <fieldset className="space-y-3">
-          <legend className="mb-3 text-xl font-bold">3. Platba</legend>
+          <legend className="mb-3 font-display text-xl">3. Platba</legend>
           {(
             [
               ["cash_on_handover", "Platba při osobním předání", "Hotově nebo převodem na místě."],
@@ -271,7 +271,7 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
                   checked={payment === value}
                   disabled={disabled}
                   onChange={() => setPayment(value)}
-                  className="mt-1 h-5 w-5 accent-[#5421A6]"
+                  className="mt-1 h-5 w-5 accent-[#6b2fe0]"
                 />
                 <span>
                   <span className="block font-bold">{title}</span>
@@ -315,7 +315,7 @@ export function OrderForm({ settings }: { settings: PublicSettings }) {
                 type="checkbox"
                 checked={acceptTerms}
                 onChange={(e) => setAcceptTerms(e.target.checked)}
-                className="mt-0.5 h-6 w-6 shrink-0 accent-[#5421A6]"
+                className="mt-0.5 h-6 w-6 shrink-0 accent-[#6b2fe0]"
                 aria-invalid={!!errors.accept_terms}
                 aria-describedby={errors.accept_terms ? "f-accept_terms-error" : undefined}
               />

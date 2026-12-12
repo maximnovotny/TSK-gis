@@ -59,7 +59,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {product.collector_number && (
-              <span className="rounded-full bg-primary px-3 py-1 text-xs font-extrabold text-white">Sběratelské č. {product.collector_number}</span>
+              <span className="sticker -rotate-2 bg-accent px-3 py-1 text-xs text-ink">Sběratelské č. {product.collector_number}</span>
             )}
             {product.is_demo && (
               <span className="rounded-full bg-warning-bg px-3 py-1 text-xs font-extrabold text-[#7a5b00]">
@@ -127,7 +127,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
       </div>
 
       {/* Mobile sticky CTA – sits above the bottom navigation */}
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-lilac-200 bg-white/95 px-4 py-3 backdrop-blur sm:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t-[2.5px] border-ink bg-white px-4 py-3 sm:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-bold">{product.name}</p>

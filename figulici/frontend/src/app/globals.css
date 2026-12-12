@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Self-hosted variable fonts (SIL OFL, see public/fonts) – stable URLs so they can be preloaded. */
+/* Self-hosted fonts (SIL OFL, see public/fonts) – stable URLs so they can be preloaded. */
 @font-face {
   font-family: "Nunito Variable";
   font-style: normal;
@@ -17,20 +17,22 @@
   src: url("/fonts/nunito-latin-ext-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
+/* Paytone One has a single (heavy) weight. Declaring it for 400–900 makes every
+   heading weight use the real glyphs instead of a synthesized faux-bold. */
 @font-face {
-  font-family: "Fredoka Variable";
+  font-family: "Paytone One";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
-  src: url("/fonts/fredoka-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 400 900;
+  src: url("/fonts/paytone-one-latin-400-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
-  font-family: "Fredoka Variable";
+  font-family: "Paytone One";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
-  src: url("/fonts/fredoka-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-weight: 400 900;
+  src: url("/fonts/paytone-one-latin-ext-400-normal.woff2") format("woff2");
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
@@ -38,19 +40,27 @@
 /* Design tokens – FIGULÍCI                                            */
 /* ------------------------------------------------------------------ */
 @theme {
-  --color-primary: #5421a6;
-  --color-primary-600: #4a1c93;
-  --color-primary-dark: #251044;
+  /* Vinyl-toy palette: ink outlines + bright flat colours (one per character family). */
+  --color-primary: #6b2fe0;
+  --color-primary-600: #5a22c4;
+  --color-primary-dark: #1b1230;
   --color-accent: #ffd426;
   --color-accent-600: #e9bd00;
-  --color-teal: #21c6c3;
-  --color-pink: #f45ab5;
-  --color-bg: #faf8ff;
+  --color-teal: #12c2c0;
+  --color-pink: #ff4fa3;
+  --color-orange: #ff8a1f;
+  --color-green: #35c75a;
+  --color-sky: #39a0ff;
+  --color-sun-100: #fff3bf;
+  --color-pink-100: #ffe1ef;
+  --color-teal-100: #d3f5f4;
+  --color-sky-100: #dcefff;
+  --color-bg: #fffdf8;
   --color-surface: #ffffff;
-  --color-lilac: #f3eefc;
-  --color-lilac-200: #e7e0f5;
-  --color-ink: #241b35;
-  --color-muted: #5b4f70;
+  --color-lilac: #f1ebff;
+  --color-lilac-200: #e3d9fb;
+  --color-ink: #1b1230;
+  --color-muted: #574c6b;
   --color-danger: #c62828;
   --color-danger-bg: #fdecec;
   --color-success: #23834b;
@@ -60,15 +70,16 @@
   --color-warning-bg: #fff6d1;
 
   --font-sans: "Nunito Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Fredoka Variable", "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Paytone One", "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-card: 1.5rem;
+  --radius-card: 1.25rem;
   --radius-pill: 999px;
 
-  --shadow-card: 0 1px 0 rgb(37 16 68 / 0.04), 0 10px 30px -12px rgb(84 33 166 / 0.25);
-  --shadow-lift: 0 2px 0 rgb(37 16 68 / 0.05), 0 18px 40px -14px rgb(84 33 166 / 0.35);
-  --shadow-press-accent: 0 4px 0 #c9a200;
-  --shadow-press-primary: 0 4px 0 #251044;
+  /* Hard offset shadows instead of soft blur – the "sticker on a toy box" look. */
+  --shadow-card: 4px 4px 0 var(--color-ink);
+  --shadow-lift: 7px 7px 0 var(--color-ink);
+  --shadow-press-accent: 0 4px 0 var(--color-ink);
+  --shadow-press-primary: 0 4px 0 var(--color-ink);
 
   --animate-bob: bob 4s ease-in-out infinite;
   --animate-wiggle: wiggle 0.6s ease-in-out;
@@ -102,7 +113,8 @@
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    font-weight: 400;
+    letter-spacing: 0.005em;
   }
   :focus-visible {
     outline: 3px solid var(--color-primary);
@@ -135,7 +147,8 @@
     min-height: 3rem;
     padding: 0.75rem 1.25rem;
     border-radius: 1rem;
-    font-weight: 800;
+    border: 2.5px solid var(--color-ink);
+    font-weight: 900;
     font-size: 1rem;
     line-height: 1.2;
     transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
@@ -151,41 +164,45 @@
     color: var(--color-ink);
     box-shadow: var(--shadow-press-accent);
   }
-  .btn-accent:hover:not(:disabled) { background: #ffdc4d; }
-  .btn-accent:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #c9a200; }
+  .btn-accent:hover:not(:disabled) { background: #ffdc4d; transform: translateY(-1px); box-shadow: 0 5px 0 var(--color-ink); }
+  .btn-accent:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--color-ink); }
   .btn-primary {
     background: var(--color-primary);
     color: #fff;
     box-shadow: var(--shadow-press-primary);
   }
-  .btn-primary:hover:not(:disabled) { background: var(--color-primary-600); }
-  .btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #251044; }
+  .btn-primary:hover:not(:disabled) { background: var(--color-primary-600); transform: translateY(-1px); box-shadow: 0 5px 0 var(--color-ink); }
+  .btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--color-ink); }
   .btn-ghost {
     background: #fff;
-    color: var(--color-primary);
-    border: 2px solid var(--color-lilac-200);
+    color: var(--color-ink);
+    box-shadow: 0 3px 0 var(--color-ink);
   }
-  .btn-ghost:hover:not(:disabled) { border-color: var(--color-primary); }
+  .btn-ghost:hover:not(:disabled) { background: var(--color-sun-100); }
+  .btn-ghost:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-ink); }
   .btn-sm { min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: 0.85rem; font-size: 0.95rem; }
 
   .card {
     background: var(--color-surface);
+    border: 2.5px solid var(--color-ink);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
   }
 
-  .field-label { display: block; font-weight: 700; margin-bottom: 0.35rem; }
+  .field-label { display: block; font-weight: 800; margin-bottom: 0.35rem; }
   .field {
     width: 100%;
     min-height: 3rem;
     padding: 0.7rem 0.9rem;
-    border: 2px solid var(--color-lilac-200);
+    border: 2.5px solid var(--color-ink);
     border-radius: 0.9rem;
     background: #fff;
     font-size: 1rem;
     color: var(--color-ink);
+    transition: box-shadow 0.12s ease, transform 0.12s ease;
   }
-  .field:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px rgb(84 33 166 / 0.18); }
+  .field::placeholder { color: #8a809c; }
+  .field:focus { outline: none; box-shadow: 4px 4px 0 var(--color-pink); transform: translate(-1px, -1px); }
   .field[aria-invalid="true"] { border-color: var(--color-danger); }
   .field-error { color: var(--color-danger); font-size: 0.9rem; margin-top: 0.3rem; font-weight: 600; }
   .field-hint { color: var(--color-muted); font-size: 0.9rem; margin-top: 0.3rem; }
@@ -197,6 +214,25 @@
   .prose-figulici ol { list-style: decimal; padding-left: 1.3rem; margin-bottom: 0.9rem; }
   .prose-figulici li { margin-bottom: 0.35rem; line-height: 1.6; }
   .prose-figulici a { color: var(--color-primary); font-weight: 700; text-decoration: underline; }
+
+  /* Six-colour stripe used under the header and above the footer. */
+  .stripe-rainbow {
+    height: 6px;
+    background: linear-gradient(90deg,
+      var(--color-accent) 0 16.66%, var(--color-pink) 0 33.33%, var(--color-teal) 0 50%,
+      var(--color-primary) 0 66.66%, var(--color-orange) 0 83.33%, var(--color-green) 0);
+  }
+  /* Comic halftone dots for colour bands. */
+  .dots { background-image: radial-gradient(rgb(27 18 48 / 0.09) 1.5px, transparent 1.6px); background-size: 16px 16px; }
+  /* Small tilted badge with an ink outline. */
+  .sticker {
+    display: inline-flex;
+    align-items: center;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    box-shadow: 2px 2px 0 var(--color-ink);
+    font-weight: 900;
+  }
 
   .placeholder-fill { color: var(--color-danger); font-weight: 700; background: var(--color-danger-bg); padding: 0 0.25rem; border-radius: 0.25rem; }
 

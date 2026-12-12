@@ -38,6 +38,7 @@ const COLUMNS = [
 export function Footer({ settings }: { settings: PublicSettings | null }) {
   return (
     <footer className="mt-16 bg-primary-dark text-lilac-200">
+      <div aria-hidden="true" className="stripe-rainbow" />
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.3fr_repeat(3,1fr)]">
         <div>
           <Logo className="!h-16" />

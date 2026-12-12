@@ -83,7 +83,7 @@ export function fromLocalInput(v: string): string | null {
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 font-bold">
-      <input type="checkbox" className="h-5 w-5 accent-[#5421A6]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="h-5 w-5 accent-[#6b2fe0]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );

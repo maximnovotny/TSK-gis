@@ -11,6 +11,7 @@ export function ComingSoon({ settings }: { settings: PublicSettings | null }) {
     .join(", ");
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-white text-ink">
+      <div aria-hidden="true" className="stripe-rainbow relative z-10" />
       {/* soft warm glow in the corner, away from the picture */}
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -right-40 h-[30rem] w-[30rem] rounded-full bg-[#fff3c2] blur-2xl" />
 
@@ -34,7 +35,7 @@ export function ComingSoon({ settings }: { settings: PublicSettings | null }) {
           />
         </picture>
 
-        <p className="mt-2 font-display text-3xl font-bold leading-tight text-primary sm:text-5xl">
+        <p className="mt-2 font-display text-3xl leading-tight text-primary sm:text-5xl">
           Malí kamarádi, <span className="text-pink">velká dobrodružství!</span>
         </p>
         <p className="mt-4 max-w-2xl text-lg text-muted sm:text-xl">
@@ -42,9 +43,9 @@ export function ComingSoon({ settings }: { settings: PublicSettings | null }) {
           příběhy.
         </p>
 
-        <ul className="mt-7 flex flex-wrap justify-center gap-2 text-sm font-bold text-primary">
-          {["Vyrobeno v Česku", "Pohyblivé figurky", "Sběratelské postavičky"].map((t) => (
-            <li key={t} className="rounded-full border-2 border-lilac-200 bg-white px-4 py-2">
+        <ul className="mt-7 flex flex-wrap justify-center gap-3 text-sm text-ink">
+          {["Vyrobeno v Česku", "Pohyblivé figurky", "Sběratelské postavičky"].map((t, i) => (
+            <li key={t} className={`sticker px-4 py-2 ${["-rotate-2 bg-accent", "rotate-1 bg-pink", "-rotate-1 bg-teal"][i]}`}>
               {t}
             </li>
           ))}

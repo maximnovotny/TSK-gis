@@ -9,7 +9,7 @@ export function ProductCard({ product, priority = false }: { product: Card; prio
   const unavailable = product.availability === "unavailable";
   return (
     <article className="card group relative flex flex-col overflow-hidden transition hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]" data-testid="product-card">
-      <div className="block">
+      <div className="block border-b-[2.5px] border-ink">
         <ProductImage
           media={product.image}
           name={product.name}
@@ -20,14 +20,14 @@ export function ProductCard({ product, priority = false }: { product: Card; prio
         />
       </div>
       <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1">
-        {product.sale_active && <span className="rounded-full bg-danger px-2 py-0.5 text-[0.7rem] font-extrabold text-white">Akce</span>}
+        {product.sale_active && <span className="sticker bg-danger px-2 py-0.5 text-[0.7rem] text-white">Akce</span>}
         {product.is_demo && <DemoBadge />}
         {product.collector_number && (
-          <span className="rounded-full bg-white/90 px-2 py-0.5 text-[0.7rem] font-extrabold text-primary">#{product.collector_number}</span>
+          <span className="sticker -rotate-3 bg-accent px-2 py-0.5 text-[0.7rem] text-ink">#{product.collector_number}</span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
-        <h3 className="text-base font-bold leading-snug sm:text-lg">
+        <h3 className="text-base leading-snug sm:text-lg">
           <Link href={`/figulici/${product.slug}`} className="hover:text-primary after:absolute after:inset-0 after:content-['']">
             {product.name}
           </Link>
@@ -35,7 +35,7 @@ export function ProductCard({ product, priority = false }: { product: Card; prio
         {product.colors.length > 0 && (
           <div className="flex items-center gap-1" aria-label={`Barvy: ${product.colors.map((c) => c.name).join(", ")}`}>
             {product.colors.slice(0, 5).map((c) => (
-              <span key={c.name} title={c.name} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: c.hex, boxShadow: "0 0 0 1px #d8cdee" }} />
+              <span key={c.name} title={c.name} className="h-4 w-4 rounded-full border-2 border-ink" style={{ background: c.hex }} />
             ))}
           </div>
         )}

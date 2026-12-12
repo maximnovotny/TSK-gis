@@ -6,31 +6,32 @@ import type { Bundle } from "@/lib/types";
 
 export function Hero({ heroImage }: { heroImage?: string }) {
   return (
-    <section className="relative overflow-hidden bg-primary text-white">
-      <div aria-hidden="true" className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-pink/30 blur-2xl" />
-      <div aria-hidden="true" className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-teal/25 blur-2xl" />
+    <section className="dots relative overflow-hidden border-b-[2.5px] border-ink bg-accent text-ink">
+      <div aria-hidden="true" className="absolute -right-16 -top-16 h-56 w-56 rounded-full border-[2.5px] border-ink bg-pink sm:h-80 sm:w-80" />
+      <div aria-hidden="true" className="absolute -bottom-20 -left-16 h-48 w-48 rounded-full border-[2.5px] border-ink bg-teal sm:h-72 sm:w-72" />
+      <div aria-hidden="true" className="absolute right-[12%] bottom-8 hidden h-10 w-10 rotate-12 rounded-lg border-[2.5px] border-ink bg-primary md:block" />
       <div className="container-page relative grid items-center gap-6 py-6 md:grid-cols-[1.1fr_1fr] md:py-16 lg:py-20">
         <div className="order-2 md:order-1">
-          <p className="mb-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-sm font-bold text-accent">
+          <p className="sticker mb-3 -rotate-2 bg-white px-3 py-1 text-sm">
             Pohyblivé 3D figurky z Česka
           </p>
-          <h1 className="text-[2.1rem] font-bold leading-[1.05] sm:text-5xl lg:text-6xl">
-            Malí kamarádi, <span className="text-accent">velká dobrodružství!</span>
+          <h1 className="text-[2.3rem] leading-[1.05] sm:text-5xl lg:text-6xl">
+            Malí kamarádi, <span className="text-primary">velká dobrodružství!</span>
           </h1>
-          <p className="mt-3 max-w-xl text-base text-white/90 sm:mt-4 sm:text-xl">
+          <p className="mt-3 max-w-xl text-base font-semibold text-ink/85 sm:mt-4 sm:text-xl">
             Objev svět pohyblivých Figulíků. Vyber si svého kamaráda, vytvoř vlastní sbírku a poznej jeho příběh.
           </p>
           <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:flex-row">
-            <Link href="/figulici" className="btn btn-accent text-lg">
+            <Link href="/figulici" className="btn btn-primary text-lg">
               Vybrat Figulíka
             </Link>
-            <Link href="/jak-to-funguje" className="btn border-2 border-white/40 text-white hover:bg-white/10">
+            <Link href="/jak-to-funguje" className="btn btn-ghost">
               Jak to funguje
             </Link>
           </div>
         </div>
         <div className="relative order-1 mx-auto w-40 sm:w-72 md:order-2 md:w-full md:max-w-md">
-          <div className="aspect-square overflow-hidden rounded-[2rem] bg-white/10 ring-4 ring-white/20 md:rounded-[2.5rem]">
+          <div className="aspect-square rotate-2 overflow-hidden rounded-[2rem] border-[3px] border-ink bg-white shadow-[6px_6px_0_var(--color-ink)] md:rounded-[2.5rem]">
             {heroImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={heroImage} alt="Opička Bubu" className="h-full w-full object-cover" fetchPriority="high" />
@@ -38,7 +39,7 @@ export function Hero({ heroImage }: { heroImage?: string }) {
               <CharacterArt kind="monkey" color="#7B3FD1" label="Ilustrace opičky Bubu – fotografie bude doplněna" className="h-full w-full" animate />
             )}
           </div>
-          <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-accent px-3 py-1 text-sm font-display font-bold md:px-4 md:py-1.5 md:text-base text-ink shadow-[var(--shadow-press-accent)]">
+          <span className="sticker absolute -bottom-3 left-1/2 -translate-x-1/2 -rotate-3 whitespace-nowrap bg-pink px-3 py-1 font-display text-sm text-ink md:px-4 md:py-1.5 md:text-base">
             Ahoj, já jsem Bubu!
           </span>
         </div>
@@ -54,17 +55,20 @@ const BENEFITS = [
   { icon: IconHandshake, title: "Předání po domluvě", text: "Osobně, nebo zaslání podle individuální domluvy." },
 ];
 
+/** Rotating flat colours for icon tiles, step numbers and similar accents. */
+export const TILE_COLORS = ["bg-accent", "bg-pink", "bg-teal", "bg-sky", "bg-orange", "bg-green"];
+
 export function Benefits() {
   return (
     <section aria-label="Proč Figulíci" className="container-page -mt-2 py-8">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {BENEFITS.map(({ icon: Icon, title, text }) => (
+        {BENEFITS.map(({ icon: Icon, title, text }, i) => (
           <li key={title} className="card flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-lilac text-primary">
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border-[2.5px] border-ink text-ink ${TILE_COLORS[i % TILE_COLORS.length]}`}>
               <Icon className="h-6 w-6" />
             </span>
             <span>
-              <span className="block font-bold leading-tight">{title}</span>
+              <span className="block font-extrabold leading-tight">{title}</span>
               <span className="mt-1 block text-sm text-muted">{text}</span>
             </span>
           </li>
@@ -78,11 +82,11 @@ export function SectionHeading({ title, text, link }: { title: string; text?: st
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="text-3xl font-bold text-primary-dark sm:text-4xl">{title}</h2>
+        <h2 className="text-3xl text-ink sm:text-4xl">{title}</h2>
         {text && <p className="mt-1 text-lg text-muted">{text}</p>}
       </div>
       {link && (
-        <Link href={link.href} className="font-bold text-primary hover:underline">
+        <Link href={link.href} className="sticker bg-white px-3 py-1 text-sm transition hover:-translate-y-0.5 hover:bg-sun-100">
           {link.label} →
         </Link>
       )}
@@ -112,9 +116,9 @@ export function BundleOffers({ bundles, singleFrom }: { bundles: Bundle[]; singl
   return (
     <ul className="grid gap-4 md:grid-cols-3">
       {cards.map((c, i) => (
-        <li key={c.key} className={`card relative flex flex-col items-center p-6 text-center ${i === cards.length - 1 && cards.length > 1 ? "ring-4 ring-accent" : ""}`}>
+        <li key={c.key} className={`card relative flex flex-col items-center p-6 text-center ${i === cards.length - 1 && cards.length > 1 ? "bg-sun-100" : ""}`}>
           {i === cards.length - 1 && cards.length > 1 && (
-            <span className="absolute -top-3 rounded-full bg-accent px-3 py-1 text-xs font-extrabold text-ink">Nejvýhodnější</span>
+            <span className="sticker absolute -top-4 rotate-2 bg-pink px-3 py-1 text-xs text-ink">Nejvýhodnější</span>
           )}
           <div className="flex -space-x-6">
             {Array.from({ length: c.count }).map((_, k) => (
@@ -128,9 +132,9 @@ export function BundleOffers({ bundles, singleFrom }: { bundles: Bundle[]; singl
               />
             ))}
           </div>
-          <h3 className="mt-2 text-2xl font-bold">{c.title}</h3>
+          <h3 className="mt-2 text-2xl">{c.title}</h3>
           <p className="text-sm text-muted">{c.note}</p>
-          <p className="mt-3 font-display text-3xl font-bold text-primary">
+          <p className="mt-3 font-display text-3xl text-primary">
             {c.from && <span className="mr-1 text-base text-muted">od</span>}
             {formatCzk(c.price)}
           </p>
@@ -159,10 +163,10 @@ export function HowItWorks() {
     <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {HOW_STEPS.map((s, i) => (
         <li key={s.title} className="card relative p-5 pt-8">
-          <span className="absolute -top-4 left-5 grid h-10 w-10 place-items-center rounded-2xl bg-accent font-display text-xl font-bold text-ink shadow-[var(--shadow-press-accent)]">
+          <span className={`absolute -top-4 left-5 grid h-10 w-10 -rotate-3 place-items-center rounded-2xl border-[2.5px] border-ink font-display text-xl text-ink shadow-[2px_2px_0_var(--color-ink)] ${TILE_COLORS[i % TILE_COLORS.length]}`}>
             {i + 1}
           </span>
-          <h3 className="text-lg font-bold">{s.title}</h3>
+          <h3 className="text-lg">{s.title}</h3>
           <p className="mt-1 text-muted">{s.text}</p>
         </li>
       ))}

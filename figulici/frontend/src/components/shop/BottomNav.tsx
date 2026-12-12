@@ -18,7 +18,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Spodní navigace"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-lilac-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t-[2.5px] border-ink bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
       data-testid="bottom-nav"
     >
       <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
@@ -27,14 +27,14 @@ export function BottomNav() {
             <Link
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-xs font-bold ${active ? "text-primary" : "text-muted"}`}
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-xs font-extrabold ${active ? "text-ink" : "text-muted"}`}
             >
-              <span className={`grid h-8 w-12 place-items-center rounded-full transition ${active ? "bg-lilac" : ""}`}>
+              <span className={`grid h-8 w-12 place-items-center rounded-full border-2 transition ${active ? "border-ink bg-accent" : "border-transparent"}`}>
                 <Icon className="h-6 w-6" />
               </span>
               {label}
               {href === "/kosik" && hydrated && count > 0 && (
-                <span className="absolute right-[22%] top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[0.7rem] font-extrabold text-ink">
+                <span className="absolute right-[22%] top-1 grid h-5 min-w-5 place-items-center rounded-full border-2 border-ink bg-pink px-1 text-[0.7rem] font-extrabold text-ink">
                   {count}
                 </span>
               )}

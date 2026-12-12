@@ -114,7 +114,7 @@ export function NewsletterForm({ enabled }: { enabled: boolean }) {
         </button>
       </div>
       <label className={`flex gap-2 text-sm ${enabled ? "cursor-pointer" : "opacity-60"}`}>
-        <input type="checkbox" checked={consent} disabled={!enabled} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#5421A6]" />
+        <input type="checkbox" checked={consent} disabled={!enabled} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#6b2fe0]" />
         <span>Souhlasím se zasíláním novinek o Figulících. Souhlas mohu kdykoli odvolat.</span>
       </label>
       <p id="nl-note" className="text-sm opacity-80">

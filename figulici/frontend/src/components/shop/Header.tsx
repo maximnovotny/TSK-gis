@@ -56,13 +56,13 @@ export function CartButton() {
     <button
       type="button"
       onClick={openDrawer}
-      className="relative grid h-11 w-11 place-items-center rounded-full bg-lilac text-primary hover:bg-lilac-200"
+      className="relative grid h-11 w-11 place-items-center rounded-full border-[2.5px] border-ink bg-accent text-ink shadow-[0_3px_0_var(--color-ink)] transition hover:-translate-y-px active:translate-y-0.5 active:shadow-none"
       aria-label={`Košík${hydrated ? `, ${count} položek` : ""}`}
       data-testid="header-cart"
     >
       <IconCart className="h-6 w-6" />
       {hydrated && count > 0 && (
-        <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1 text-xs font-extrabold text-ink shadow">
+        <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-ink bg-pink px-1 text-xs font-extrabold text-ink">
           {count}
         </span>
       )}
@@ -74,7 +74,7 @@ export function Header({ announcement }: { announcement?: string }) {
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b border-lilac-200 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/80">
+    <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-white">
       {announcement && (
         <div className="bg-primary-dark px-4 py-1.5 text-center text-sm font-semibold text-white">{announcement}</div>
       )}
@@ -91,7 +91,7 @@ export function Header({ announcement }: { announcement?: string }) {
                   <Link
                     href={n.href}
                     aria-current={active ? "page" : undefined}
-                    className={`rounded-full px-4 py-2 font-bold transition ${active ? "bg-lilac text-primary" : "text-ink hover:bg-lilac hover:text-primary"}`}
+                    className={`rounded-full border-2 px-4 py-1.5 font-extrabold transition ${active ? "border-ink bg-accent text-ink" : "border-transparent text-ink hover:border-ink hover:bg-sun-100"}`}
                   >
                     {n.label}
                   </Link>
@@ -105,7 +105,7 @@ export function Header({ announcement }: { announcement?: string }) {
         </div>
         <button
           type="button"
-          className="ml-auto grid h-11 w-11 place-items-center rounded-full text-primary hover:bg-lilac md:hidden"
+          className="ml-auto grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-sun-100 md:hidden"
           aria-label={searchOpen ? "Zavřít vyhledávání" : "Hledat"}
           aria-expanded={searchOpen}
           onClick={() => setSearchOpen((v) => !v)}
@@ -119,6 +119,7 @@ export function Header({ announcement }: { announcement?: string }) {
           <SearchBox autoFocus onDone={() => setSearchOpen(false)} />
         </div>
       )}
+      <div aria-hidden="true" className="stripe-rainbow" />
     </header>
   );
 }
