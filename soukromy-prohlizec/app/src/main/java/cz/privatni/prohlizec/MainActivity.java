@@ -38,6 +38,8 @@ import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -56,8 +58,16 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -66,6 +76,19 @@ public class MainActivity extends Activity {
     private static final String HOME_URL = "file:///android_asset/start.html";
     private static final int REQ_FILE = 10;
     private static final int REQ_STORAGE = 11;
+    private static final int REQ_NOTIFICATIONS = 12;
+
+    /** Najde videa na stránce: adresy přehrávaných souborů, název stránky a jestli je video chráněné DRM. */
+    private static final String VIDEO_SCAN_JS = "(function(){var o={title:document.title||'',drm:false,src:[]};"
+            + "var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++){var v=vs[i];"
+            + "if(v.mediaKeys)o.drm=true;var s=v.currentSrc||v.src;if(s)o.src.push(s);"
+            + "var ss=v.querySelectorAll('source');for(var j=0;j<ss.length;j++){if(ss[j].src)o.src.push(ss[j].src);}}"
+            + "return o;})()";
+
+    /** Počet videí s běžnou adresou (ne blob:), pro zobrazení tlačítka stažení. */
+    private static final String VIDEO_COUNT_JS = "(function(){var n=0,vs=document.querySelectorAll('video');"
+            + "for(var i=0;i<vs.length;i++){var s=vs[i].currentSrc||vs[i].src;if(s&&/^https?:/.test(s))n++;}"
+            + "return n;})()";
 
     /** Název a adresa pro hledání. Pořadí musí sedět se start.html. */
     private static final String[][] ENGINES = {
@@ -117,7 +140,23 @@ public class MainActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private ValueCallback<Uri[]> filePathCallback;
-    private String[] pendingDownload;
+    /** Akce, která čeká na udělení oprávnění (stahování / oznámení). */
+    private Runnable pendingPermissionAction;
+    private boolean notificationsAsked;
+
+    // Stahování videí
+    private final VideoSniffer sniffer = new VideoSniffer();
+    private volatile String currentPageUrl;
+    private int jsVideoCount;
+    private ImageButton fabVideo;
+    private ImageButton fullscreenVideoButton;
+    private final Runnable videoPoll = new Runnable() {
+        @Override
+        public void run() {
+            checkVideosOnPage();
+            ui.postDelayed(this, 3000);
+        }
+    };
 
     // ------------------------------------------------------------------ životní cyklus
 
@@ -146,11 +185,22 @@ public class MainActivity extends Activity {
         btnForward = findViewById(R.id.btn_forward);
         btnReload = findViewById(R.id.btn_reload);
         shield = findViewById(R.id.shield);
+        fabVideo = findViewById(R.id.fab_video);
+        fullscreenVideoButton = findViewById(R.id.fullscreen_video);
+        fabVideo.setOnClickListener(v -> showVideoDialog());
+        fullscreenVideoButton.setOnClickListener(v -> showVideoDialog());
 
         setupSystemBars();
         setupToolbar();
         setupBack();
         web = createWebView();
+        // Požadavky service workerů jdou mimo WebViewClient: blokovat a sledovat i je.
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                return interceptRequest(request);
+            }
+        });
 
         String restored = state != null ? state.getString("url") : null;
         if (!handleIntent(getIntent())) {
@@ -178,6 +228,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        ui.removeCallbacks(videoPoll);
         if (web != null) {
             web.onPause();
             web.pauseTimers();
@@ -192,10 +243,14 @@ public class MainActivity extends Activity {
             web.onResume();
             web.resumeTimers();
         }
+        ui.removeCallbacks(videoPoll);
+        ui.postDelayed(videoPoll, 1500);
     }
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacks(videoPoll);
+        if (isFinishing()) ServiceWorkerController.getInstance().setServiceWorkerClient(null);
         if (web != null) {
             if (isFinishing()) Privacy.wipeRuntime(this, web);
             webContainer.removeView(web);
@@ -257,6 +312,34 @@ public class MainActivity extends Activity {
         return w;
     }
 
+    /**
+     * Volá se pro každý požadavek stránky (na pozadí): zablokuje reklamy a zapamatuje si videa.
+     */
+    private WebResourceResponse interceptRequest(WebResourceRequest req) {
+        Uri u = req.getUrl();
+        String scheme = u.getScheme();
+        if (!"http".equals(scheme) && !"https".equals(scheme)) return null;
+        String host = u.getHost();
+        if (adblockOn && !req.isForMainFrame() && AdBlocker.isBlocked(host)) {
+            String site = pageSite;
+            boolean ownSite = site != null && host != null && (host.equals(site) || host.endsWith("." + site));
+            if (!ownSite) {
+                blockedOnPage.incrementAndGet();
+                postShieldUpdate();
+                return new WebResourceResponse("text/plain", "utf-8",
+                        new ByteArrayInputStream(new byte[0]));
+            }
+        }
+        String url = u.toString();
+        int kind = VideoSniffer.kindOf(url);
+        if (kind != VideoSniffer.NONE) {
+            String referer = req.getRequestHeaders() != null ? req.getRequestHeaders().get("Referer") : null;
+            if (referer == null) referer = currentPageUrl;
+            if (sniffer.add(url, referer, kind)) ui.post(this::updateVideoButtons);
+        }
+        return null;
+    }
+
     private final class Client extends WebViewClient {
 
         @Override
@@ -267,26 +350,20 @@ public class MainActivity extends Activity {
 
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-            if (!adblockOn || req.isForMainFrame()) return null;
-            Uri u = req.getUrl();
-            String scheme = u.getScheme();
-            if (!"http".equals(scheme) && !"https".equals(scheme)) return null;
-            String host = u.getHost();
-            if (!AdBlocker.isBlocked(host)) return null;
-            String site = pageSite;
-            if (site != null && host != null && (host.equals(site) || host.endsWith("." + site))) {
-                return null; // obsah stránky, kterou si uživatel výslovně otevřel
-            }
-            blockedOnPage.incrementAndGet();
-            postShieldUpdate();
-            return new WebResourceResponse("text/plain", "utf-8",
-                    new ByteArrayInputStream(new byte[0]));
+            return interceptRequest(req);
         }
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
             isLoading = true;
             blockedOnPage.set(0);
+            currentPageUrl = url;
+            // Nová stránka: zapomenout videa z předchozí. Přímo otevřené video si nechat.
+            sniffer.clear();
+            int kind = VideoSniffer.kindOf(url);
+            if (kind != VideoSniffer.NONE) sniffer.add(url, url, kind);
+            jsVideoCount = 0;
+            updateVideoButtons();
             String host = Uri.parse(url).getHost();
             pageSite = (host != null && AdBlocker.isBlocked(host)) ? siteOf(host) : null;
             progress.setProgress(5);
@@ -312,10 +389,12 @@ public class MainActivity extends Activity {
             progress.setVisibility(View.INVISIBLE);
             updateUrlBar(view.getUrl());
             updateNav();
+            checkVideosOnPage();
         }
 
         @Override
         public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            currentPageUrl = url;
             updateUrlBar(url);
             updateNav();
         }
@@ -350,7 +429,8 @@ public class MainActivity extends Activity {
             }
             customView = view;
             customViewCallback = callback;
-            fullscreen.addView(view, new FrameLayout.LayoutParams(
+            // Index 0: tlačítko pro stažení videa zůstane nad videem.
+            fullscreen.addView(view, 0, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             fullscreen.setVisibility(View.VISIBLE);
             mainUi.setVisibility(View.GONE);
@@ -597,8 +677,9 @@ public class MainActivity extends Activity {
         m.add(0, 3, 2, "Načítat obrázky").setCheckable(true).setChecked(imagesOn);
         m.add(0, 4, 3, "Vyhledávač: " + ENGINES[engine][0]);
         m.add(0, 5, 4, "Aktualizovat seznam reklam");
-        m.add(0, 6, 5, "Sdílet odkaz");
-        m.add(0, 7, 6, "Ukončit a smazat vše");
+        m.add(0, 8, 5, "Stáhnout video");
+        m.add(0, 6, 6, "Sdílet odkaz");
+        m.add(0, 7, 7, "Ukončit a smazat vše");
         pm.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -625,6 +706,9 @@ public class MainActivity extends Activity {
                     break;
                 case 7:
                     exitAndWipe();
+                    break;
+                case 8:
+                    showVideoDialog();
                     break;
                 default:
                     return false;
@@ -859,47 +943,231 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ stahování a soubory
 
     private void startDownload(String url, String userAgent, String contentDisposition, String mime) {
+        if (url == null) return;
+        enqueueDownload(url, userAgent, URLUtil.guessFileName(url, contentDisposition, mime), mime,
+                currentPageUrl);
+    }
+
+    /** Běžné stažení souboru přes systémového správce stahování (umí i navázat přerušené). */
+    private void enqueueDownload(String url, String userAgent, String name, String mime, String referer) {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             toast("Tento typ stahování není podporován");
             return;
         }
+        withStoragePermission(() -> {
+            try {
+                DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+                if (mime != null) r.setMimeType(mime);
+                String cookies = CookieManager.getInstance().getCookie(url);
+                if (cookies != null) r.addRequestHeader("Cookie", cookies);
+                if (userAgent != null) r.addRequestHeader("User-Agent", userAgent);
+                if (referer != null && referer.startsWith("http")) r.addRequestHeader("Referer", referer);
+                r.setTitle(name);
+                r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+                getSystemService(DownloadManager.class).enqueue(r);
+                toast("Stahuji: " + name);
+            } catch (Exception e) {
+                toast("Stahování selhalo");
+            }
+        });
+    }
+
+    /** Android 9 a starší potřebuje k zápisu do Stažených oprávnění. */
+    private void withStoragePermission(Runnable action) {
         if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
-            pendingDownload = new String[]{url, userAgent, contentDisposition, mime};
+            pendingPermissionAction = action;
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
-            return;
+        } else {
+            action.run();
         }
-        try {
-            String name = URLUtil.guessFileName(url, contentDisposition, mime);
-            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-            if (mime != null) r.setMimeType(mime);
-            String cookies = CookieManager.getInstance().getCookie(url);
-            if (cookies != null) r.addRequestHeader("Cookie", cookies);
-            if (userAgent != null) r.addRequestHeader("User-Agent", userAgent);
-            r.setTitle(name);
-            r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
-            DownloadManager dm = getSystemService(DownloadManager.class);
-            dm.enqueue(r);
-            toast("Stahuji: " + name);
-        } catch (Exception e) {
-            toast("Stahování selhalo");
+    }
+
+    /** Android 13+: oznámení s průběhem stahování videa (zeptat se jen jednou). */
+    private void withNotificationPermission(Runnable action) {
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAsked
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationsAsked = true;
+            pendingPermissionAction = action;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+        } else {
+            action.run();
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        if (requestCode == REQ_STORAGE) {
-            String[] p = pendingDownload;
-            pendingDownload = null;
-            if (p != null && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-                startDownload(p[0], p[1], p[2], p[3]);
-            } else if (p != null) {
-                toast("Bez povolení nelze stahovat");
-            }
+        if (requestCode == REQ_STORAGE || requestCode == REQ_NOTIFICATIONS) {
+            Runnable action = pendingPermissionAction;
+            pendingPermissionAction = null;
+            if (action == null) return;
+            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            // Bez oznámení se video stáhne taky, jen nebude vidět průběh.
+            if (granted || requestCode == REQ_NOTIFICATIONS) action.run();
+            else toast("Bez povolení nelze stahovat");
             return;
         }
         super.onRequestPermissionsResult(requestCode, permissions, results);
+    }
+
+    // ------------------------------------------------------------------ stahování videí
+
+    private void checkVideosOnPage() {
+        if (web == null) return;
+        web.evaluateJavascript(VIDEO_COUNT_JS, value -> {
+            int n = 0;
+            try {
+                n = Integer.parseInt(value);
+            } catch (NumberFormatException ignored) {
+                // stránka ještě nenačtená
+            }
+            if (n != jsVideoCount) {
+                jsVideoCount = n;
+                updateVideoButtons();
+            }
+        });
+    }
+
+    /** Tlačítko stažení se ukáže, jakmile stránka načte nějaké video (typicky po spuštění). */
+    private void updateVideoButtons() {
+        int vis = sniffer.size() > 0 || jsVideoCount > 0 ? View.VISIBLE : View.GONE;
+        if (fabVideo.getVisibility() != vis) fabVideo.setVisibility(vis);
+        if (fullscreenVideoButton.getVisibility() != vis) fullscreenVideoButton.setVisibility(vis);
+    }
+
+    private void showVideoDialog() {
+        if (web == null) return;
+        final AlertDialog searching = new AlertDialog.Builder(this)
+                .setMessage("Hledám videa na stránce…")
+                .show();
+        final String pageUrl = web.getUrl();
+        final String ua = web.getSettings().getUserAgentString();
+        web.evaluateJavascript(VIDEO_SCAN_JS, json -> {
+            String title = "";
+            boolean drm = false;
+            Map<String, VideoSniffer.Item> unique = new LinkedHashMap<>();
+            try {
+                JSONObject o = new JSONObject(json);
+                title = o.optString("title", "");
+                drm = o.optBoolean("drm", false);
+                JSONArray src = o.optJSONArray("src");
+                if (src != null) {
+                    for (int i = 0; i < src.length(); i++) {
+                        String s = src.optString(i, "");
+                        if (!s.startsWith("http://") && !s.startsWith("https://")) continue; // blob: = po kouscích
+                        int kind = VideoSniffer.kindOf(s);
+                        unique.put(VideoSniffer.stripQuery(s), new VideoSniffer.Item(s, pageUrl,
+                                kind == VideoSniffer.NONE ? VideoSniffer.UNKNOWN : kind));
+                    }
+                }
+            } catch (JSONException ignored) {
+                // na stránce není přístupný žádný přehrávač
+            }
+            for (VideoSniffer.Item it : sniffer.snapshot()) {
+                String key = VideoSniffer.stripQuery(it.url);
+                if (!unique.containsKey(key)) unique.put(key, it);
+            }
+            final List<VideoSniffer.Item> items = new ArrayList<>(unique.values());
+            final String fileTitle = safeFileName(title.isEmpty() ? hostOf(pageUrl) : title);
+            final boolean pageDrm = drm;
+            final HttpUtil.Ctx ctx = new HttpUtil.Ctx(ua, pageUrl,
+                    url -> CookieManager.getInstance().getCookie(url));
+            new Thread(() -> {
+                VideoFinder.Result r = VideoFinder.find(items, ctx);
+                ui.post(() -> {
+                    if (isFinishing() || isDestroyed() || !searching.isShowing()) return; // zrušeno
+                    searching.dismiss();
+                    showVideoChoices(r, pageDrm, fileTitle, ua);
+                });
+            }, "video-find").start();
+        });
+    }
+
+    private void showVideoChoices(VideoFinder.Result r, boolean drm, String title, String ua) {
+        if (r.choices.isEmpty()) {
+            String msg;
+            if (drm || r.protectedVideo) {
+                msg = "Toto video je chráněné (DRM / šifrování), takže ho stáhnout nejde.";
+            } else if (r.live) {
+                msg = "Živé vysílání stáhnout nejde.";
+            } else if (r.dash) {
+                msg = "Video používá formát DASH, který zatím stahovat neumím.";
+            } else {
+                msg = "Na stránce jsem nenašel video ke stažení.\n\n"
+                        + "Pusťte nejdřív video a zkuste to znovu. Nejde to u webů, které video chrání "
+                        + "nebo posílají po malých kouscích (Netflix, HBO, Disney+, YouTube…).";
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Stáhnout video")
+                    .setMessage(msg)
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        String[] labels = new String[r.choices.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = r.choices.get(i).label;
+        new AlertDialog.Builder(this)
+                .setTitle("Stáhnout video: " + title)
+                .setItems(labels, (d, which) -> startVideoDownload(r.choices.get(which), title, ua))
+                .setNegativeButton("Zrušit", null)
+                .show();
+    }
+
+    private void startVideoDownload(VideoFinder.Choice c, String title, String ua) {
+        if (c.kind == VideoSniffer.FILE) {
+            enqueueDownload(c.url, ua, title + "." + c.extension, videoMime(c.extension), c.referer);
+            return;
+        }
+        final Intent i = new Intent(this, VideoDownloadService.class)
+                .setAction(VideoDownloadService.ACTION_START)
+                .putExtra(VideoDownloadService.EXTRA_VIDEO, c.url)
+                .putExtra(VideoDownloadService.EXTRA_AUDIO, c.audioUrl)
+                .putExtra(VideoDownloadService.EXTRA_TITLE, title)
+                .putExtra(VideoDownloadService.EXTRA_REFERER, c.referer)
+                .putExtra(VideoDownloadService.EXTRA_USER_AGENT, ua)
+                .putExtra(VideoDownloadService.EXTRA_COOKIE, CookieManager.getInstance().getCookie(c.url));
+        withStoragePermission(() -> withNotificationPermission(() -> {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                else startService(i);
+                toast("Stahování videa začalo, průběh uvidíte v oznámeních");
+            } catch (Exception e) {
+                toast("Stahování nelze spustit");
+            }
+        }));
+    }
+
+    private static String videoMime(String ext) {
+        switch (ext) {
+            case "webm":
+                return "video/webm";
+            case "mov":
+                return "video/quicktime";
+            case "mkv":
+                return "video/x-matroska";
+            case "3gp":
+                return "video/3gpp";
+            case "ogv":
+                return "video/ogg";
+            default:
+                return "video/mp4";
+        }
+    }
+
+    static String safeFileName(String s) {
+        String t = s == null ? "" : s.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ")
+                .replaceAll("\\s+", " ").trim();
+        if (t.length() > 80) t = t.substring(0, 80).trim();
+        while (t.startsWith(".")) t = t.substring(1);
+        while (t.endsWith(".")) t = t.substring(0, t.length() - 1);
+        return t.isEmpty() ? "video" : t;
+    }
+
+    private static String hostOf(String url) {
+        String h = url != null ? Uri.parse(url).getHost() : null;
+        return h != null ? h : "video";
     }
 
     @Override

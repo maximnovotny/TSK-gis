@@ -95,10 +95,29 @@
             android:visibility="invisible" />
 
         <FrameLayout
-            android:id="@+id/web_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1">
+
+            <FrameLayout
+                android:id="@+id/web_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <!-- Objeví se, jakmile stránka přehraje video. -->
+            <ImageButton
+                android:id="@+id/fab_video"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="18dp"
+                android:background="@drawable/fab_bg"
+                android:contentDescription="@string/download_video"
+                android:elevation="6dp"
+                android:src="@drawable/ic_download"
+                android:tint="@color/on_accent"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
     <FrameLayout
@@ -106,5 +125,19 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#FF000000"
-        android:visibility="gone" />
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/fullscreen_video"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="16dp"
+            android:alpha="0.75"
+            android:background="@drawable/fab_bg"
+            android:contentDescription="@string/download_video"
+            android:src="@drawable/ic_download"
+            android:tint="@color/on_accent"
+            android:visibility="gone" />
+    </FrameLayout>
 </FrameLayout>

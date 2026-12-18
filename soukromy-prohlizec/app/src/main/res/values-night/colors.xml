@@ -5,4 +5,5 @@
     <color name="url_stroke">#FF3A3E44</color>
     <color name="accent">#FF66BB6A</color>
     <color name="text">#FFE8EAED</color>
+    <color name="on_accent">#FF0B1F0C</color>
 </resources>

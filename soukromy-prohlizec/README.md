@@ -29,6 +29,21 @@ APK má asi 650 kB, nepoužívá žádné knihovny třetích stran (jen systémo
 - Menu → *Načítat obrázky* vypne obrázky, což pomáhá na pomalém připojení.
 - Žádné knihovny navíc, takže aplikace startuje rychle.
 
+**Stahování videí**
+- Jakmile na stránce pustíte video, vpravo dole se objeví zelené tlačítko se šipkou
+  (v režimu celé obrazovky vpravo nahoře). Případně menu → *Stáhnout video*.
+- Prohlížeč zachytává videa, která si stránka stahuje: soubory MP4/WebM i HLS streamy (.m3u8),
+  a to i z vložených přehrávačů.
+- U streamů nabídne kvalitu (např. 1080p / 720p) s délkou a odhadem velikosti.
+- Streamy se stahují na pozadí (i po zavření prohlížeče) s průběhem a tlačítkem *Zrušit*
+  v oznámení. Části se stáhnou 4 najednou a spojí se do jednoho MP4 bez překódování.
+  Samostatná zvuková stopa se do videa přidá.
+- Video se uloží do složky *Stažené*.
+- **Nejde stáhnout:** video chráněné DRM nebo šifrováním (Netflix, HBO Max, Disney+, Voyo…),
+  živé vysílání a weby, které video posílají po kouscích přes vlastní přehrávač (např. YouTube)
+  nebo ve formátu DASH. Ochranu videí prohlížeč záměrně neobchází. Stahujte jen videa,
+  ke kterým na to máte právo.
+
 **Další**
 - Vyhledávač: Google (výchozí), DuckDuckGo, Seznam, Startpage. Změníte v menu → Vyhledávač.
 - Lze nastavit jako výchozí prohlížeč.
@@ -73,5 +88,8 @@ Jinak starou verzi nejdřív odinstalujte. Nic se tím neztratí, aplikace nic n
 - `MainActivity.java`: lišta, WebView, menu, stahování, celá obrazovka
 - `AdBlocker.java`: načtení seznamu domén a rychlé vyhledávání (HashSet, cca 0,4 µs na dotaz)
 - `Privacy.java`: mazání dat za běhu (API WebView) i z disku při startu
+- `VideoSniffer.java`, `VideoFinder.java`: zachycení videí na stránce a nabídka kvalit
+- `HlsPlaylist.java`, `HlsDownloader.java`, `HttpUtil.java`: rozbor a stažení HLS streamu
+- `VideoDownloadService.java`, `Remuxer.java`: stahování na pozadí a spojení do MP4
 - `assets/blocklist.txt`: přibalený seznam reklamních domén
 - `assets/start.html`: úvodní stránka s vyhledáváním
