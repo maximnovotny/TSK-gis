@@ -1,0 +1,773 @@
+package cz.frezovani.sklony;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.location.Location;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.provider.Settings;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Měření v terénu: živý sklon, GPS, zápis bodů tlačítkem, hlasitostí, tlačítkem na lati nebo automaticky. */
+public final class MeasureActivity extends Activity implements SensorHub.Listener, Gps.Listener {
+    static final String EXTRA_PROJECT = "project";
+    private static final int REQ_PERMS = 1;
+
+    private Db db;
+    private Prefs prefs;
+    private SensorHub hub;
+    private Gps gps;
+    private Project project;
+    private Point last;
+    private int count;
+
+    private TextView slopeView, directionView, stableView, detailView, sensorView, gpsView;
+    private TextView chainageView, distanceView, countView, lastView;
+    private EditText noteView;
+    private Switch autoSwitch;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean refreshPending;
+    private final Runnable refresh = () -> {
+        refreshPending = false;
+        refreshLive();
+    };
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            refreshLive();
+            refreshGps();
+            main.postDelayed(this, 1000);
+        }
+    };
+
+    private boolean started;
+    /** Pro jaký zdroj už jsme o oprávnění žádali (po změně zdroje se zeptáme znovu). */
+    private int askedPermsFor = -1;
+    private boolean askedBluetooth;
+    private ToneGenerator tone;
+
+    // Automatický záznam
+    private boolean movedSinceRecord = true;
+    private long lastRecordTime;
+    private long lastAutoHint;
+
+    /** Ručně zadané staničení příštího bodu (u staničníku), jinak NaN. */
+    private double nextChainage = Double.NaN;
+
+    private Calibration calibration;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        db = Db.get(this);
+        prefs = new Prefs(this);
+        hub = SensorHub.get(this);
+        gps = new Gps(this, this);
+        project = db.project(getIntent().getLongExtra(EXTRA_PROJECT, -1));
+        if (project == null) {
+            finish();
+            return;
+        }
+        setContentView(R.layout.activity_measure);
+        Ui.edgeToEdge(this, findViewById(R.id.root));
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        ((TextView) findViewById(R.id.title)).setText(project.name);
+        slopeView = findViewById(R.id.slope);
+        directionView = findViewById(R.id.direction);
+        stableView = findViewById(R.id.stable);
+        detailView = findViewById(R.id.detail);
+        sensorView = findViewById(R.id.sensor_state);
+        gpsView = findViewById(R.id.gps_state);
+        chainageView = findViewById(R.id.chainage);
+        distanceView = findViewById(R.id.distance);
+        countView = findViewById(R.id.count);
+        lastView = findViewById(R.id.last);
+        noteView = findViewById(R.id.note);
+        autoSwitch = findViewById(R.id.auto);
+
+        findViewById(R.id.back).setOnClickListener(v -> finish());
+        findViewById(R.id.more).setOnClickListener(this::showMenu);
+        findViewById(R.id.record).setOnClickListener(v -> record("ruční"));
+        findViewById(R.id.undo).setOnClickListener(v -> confirmUndo());
+        findViewById(R.id.chainage_box).setOnClickListener(v -> askNextChainage());
+        sensorView.setOnClickListener(v -> sensorHelp());
+        gpsView.setOnClickListener(v -> gpsHelp());
+        autoSwitch.setChecked(prefs.autoRecord());
+        autoSwitch.setOnCheckedChangeListener((b, on) -> {
+            prefs.putBool("auto", on);
+            movedSinceRecord = true;
+            if (on) {
+                Ui.longToast(this, "Bod se zapíše sám, když lať položíte a ustálí se, nejdřív "
+                        + Units.num(prefs.autoSpacing(), 0, true) + " m od posledního bodu.");
+            }
+        });
+        reloadPoints();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (project == null) return;
+        List<String> need = missingPermissions();
+        if (!need.isEmpty() && askedPermsFor != prefs.source()) {
+            askedPermsFor = prefs.source();
+            requestPermissions(need.toArray(new String[0]), REQ_PERMS);
+        } else {
+            startAll();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_PERMS && !isFinishing()) startAll();
+    }
+
+    private List<String> missingPermissions() {
+        List<String> out = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            out.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            out.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        int src = prefs.source();
+        if (Build.VERSION.SDK_INT >= 31 && (src == Prefs.SRC_BLE || src == Prefs.SRC_SPP)
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            out.add(Manifest.permission.BLUETOOTH_CONNECT);
+        }
+        if (Build.VERSION.SDK_INT >= 31 && src == Prefs.SRC_BLE
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+            out.add(Manifest.permission.BLUETOOTH_SCAN); // krátké hledání před připojením
+        }
+        return out;
+    }
+
+    private void startAll() {
+        if (started) return;
+        started = true;
+        hub.addListener(this);
+        hub.acquire();
+        gps.start();
+        try {
+            tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90);
+        } catch (RuntimeException e) {
+            tone = null;
+        }
+        askBluetoothIfOff();
+        main.post(tick);
+        refreshState();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!started) return;
+        started = false;
+        main.removeCallbacks(tick);
+        main.removeCallbacks(refresh);
+        refreshPending = false;
+        hub.removeListener(this);
+        hub.release();
+        gps.stop();
+        if (tone != null) {
+            tone.release();
+            tone = null;
+        }
+    }
+
+    private void askBluetoothIfOff() {
+        int src = prefs.source();
+        if (askedBluetooth || (src != Prefs.SRC_BLE && src != Prefs.SRC_SPP)) return;
+        BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+        BluetoothAdapter ad = bm == null ? null : bm.getAdapter();
+        if (ad == null) return;
+        try {
+            if (!ad.isEnabled()) {
+                askedBluetooth = true;
+                startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
+            }
+        } catch (SecurityException | android.content.ActivityNotFoundException ignored) {
+        }
+    }
+
+    private void reloadPoints() {
+        last = db.lastPoint(project.id);
+        count = db.count(project.id);
+        countView.setText(String.valueOf(count));
+        if (last == null) {
+            lastView.setText("Zatím žádný bod. Položte lať a zapište první bod.");
+        } else {
+            lastView.setText("Poslední: č. " + last.seq + " · km " + Units.chainage(last.chainage)
+                    + " · " + Units.pct(last.slope) + " %" + (last.hasPos() ? "" : " · bez GPS"));
+        }
+        findViewById(R.id.undo).setEnabled(last != null);
+        refreshGps();
+    }
+
+    // ------------------------------------------------------------------ data ze senzoru
+
+    @Override
+    public void onSample(double pct, double rawDeg) {
+        if (calibration != null) calibration.update();
+        checkAuto();
+        if (!refreshPending) {
+            refreshPending = true;
+            main.postDelayed(refresh, 120);
+        }
+    }
+
+    @Override
+    public void onButton() {
+        record("tlačítko lati");
+    }
+
+    @Override
+    public void onSourceState() {
+        refreshState();
+    }
+
+    @Override
+    public void onGps() {
+        refreshGps();
+    }
+
+    private void checkAuto() {
+        if (!autoSwitch.isChecked()) return;
+        long win = prefs.windowMs();
+        double maxSpread = prefs.stableSpread();
+        Stability.Stats s = hub.stats(win);
+        boolean stable = Stability.isStable(s, win, maxSpread);
+        if (!stable && s.count > 0 && s.spread() > maxSpread * 3) movedSinceRecord = true;
+        long now = System.currentTimeMillis();
+        if (!stable || !movedSinceRecord || now - lastRecordTime < win) return;
+        Location loc = gps.fresh();
+        double spacing = prefs.autoSpacing();
+        if (last != null && last.hasPos() && loc != null && spacing > 0) {
+            double d = Units.distance(last.lat, last.lon, loc.getLatitude(), loc.getLongitude());
+            if (d < spacing) {
+                if (now - lastAutoHint > 4000) {
+                    lastAutoHint = now;
+                    stableView.setText("Ještě " + Units.num(spacing - d, 0, true) + " m k dalšímu bodu");
+                }
+                return;
+            }
+        }
+        record("auto");
+    }
+
+    // ------------------------------------------------------------------ zápis
+
+    private void record(String how) {
+        if (!hub.fresh()) {
+            errorFeedback();
+            Ui.longToast(this, "Senzor neposílá data. Zkontrolujte sklonoměr, nebo zadejte sklon ručně (nabídka ⋮).");
+            return;
+        }
+        long win = prefs.windowMs();
+        Stability.Stats s = hub.stats(win);
+        Stability.Stats raw = hub.rawStats(win);
+        Point p = new Point();
+        p.projectId = project.id;
+        p.time = System.currentTimeMillis();
+        p.slope = s.count > 0 ? s.mean : hub.lastPct();
+        p.spread = s.spread();
+        p.raw = raw.count > 0 ? raw.mean : Double.NaN;
+        p.source = hub.sourceTag() + " · " + how;
+        save(p);
+        if (!Stability.isStable(s, win, prefs.stableSpread())) {
+            Ui.toast(this, "Zapsáno, ale lať se hýbala (rozptyl " + Units.pct(p.spread) + " %)");
+        }
+    }
+
+    private void save(Point p) {
+        Location loc = gps.fresh();
+        if (loc != null) {
+            p.lat = loc.getLatitude();
+            p.lon = loc.getLongitude();
+            if (loc.hasAltitude()) p.alt = loc.getAltitude();
+            if (loc.hasAccuracy()) p.acc = loc.getAccuracy();
+            p.sats = gps.satsUsed;
+        }
+        if (!Double.isNaN(nextChainage)) {
+            p.chainage = nextChainage;
+            nextChainage = Double.NaN;
+        } else {
+            p.chainage = Chainage.next(project, last, p.lat, p.lon);
+        }
+        p.note = noteView.getText().toString().trim();
+        db.insertPoint(p);
+        noteView.setText("");
+        movedSinceRecord = false;
+        lastRecordTime = System.currentTimeMillis();
+        okFeedback();
+        reloadPoints();
+        refreshLive();
+    }
+
+    private void confirmUndo() {
+        if (last == null) return;
+        Point p = last;
+        Ui.dialog(this)
+                .setTitle("Smazat poslední bod?")
+                .setMessage("Bod č. " + p.seq + " · km " + Units.chainage(p.chainage) + " · "
+                        + Units.pct(p.slope) + " %")
+                .setPositiveButton("Smazat", (d, w) -> {
+                    db.deletePoint(p.id);
+                    movedSinceRecord = true;
+                    reloadPoints();
+                    refreshLive();
+                })
+                .setNegativeButton("Zrušit", null)
+                .show();
+    }
+
+    private void okFeedback() {
+        if (!prefs.beep()) return;
+        if (tone != null) tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
+        vibrate(80);
+    }
+
+    private void errorFeedback() {
+        if (!prefs.beep()) return;
+        if (tone != null) tone.startTone(ToneGenerator.TONE_PROP_NACK, 300);
+        vibrate(300);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void vibrate(long ms) {
+        Vibrator v;
+        if (Build.VERSION.SDK_INT >= 31) {
+            VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            v = vm == null ? null : vm.getDefaultVibrator();
+        } else {
+            v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        }
+        if (v == null || !v.hasVibrator()) return;
+        if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        else v.vibrate(ms);
+    }
+
+    // ------------------------------------------------------------------ zobrazení
+
+    private void refreshLive() {
+        if (slopeView == null) return;
+        long win = prefs.windowMs();
+        if (!hub.fresh()) {
+            slopeView.setText("–");
+            directionView.setText("");
+            chip(stableView, hub.isRunning() ? "Čekám na data ze sklonoměru" : "Senzor vypnutý", R.color.chip_bad, R.color.bad);
+        } else {
+            Stability.Stats quick = hub.stats(500);
+            double shown = quick.count > 0 ? quick.mean : hub.lastPct();
+            slopeView.setText(Units.pct(shown));
+            directionView.setText(Units.direction(shown));
+            Stability.Stats s = hub.stats(win);
+            if (Stability.isStable(s, win, prefs.stableSpread())) {
+                if (System.currentTimeMillis() - lastAutoHint > 4000 || !autoSwitch.isChecked()) {
+                    chip(stableView, "Ustáleno – zapište bod", R.color.chip_good, R.color.good);
+                }
+            } else {
+                chip(stableView, "Lať se hýbe…", R.color.chip_warn, R.color.warn);
+            }
+        }
+        StringBuilder det = new StringBuilder();
+        if (hub.detail != null) det.append(hub.detail);
+        double off = prefs.offsetDeg();
+        if (off != 0) {
+            if (det.length() > 0) det.append('\n');
+            det.append("Kalibrace: korekce ").append(Units.num(off, 3, true)).append("°");
+        }
+        if (prefs.invert()) {
+            if (det.length() > 0) det.append('\n');
+            det.append("Znaménko obráceno");
+        }
+        detailView.setText(det);
+        refreshChainage();
+        refreshState();
+    }
+
+    private void refreshState() {
+        if (sensorView == null) return;
+        int st = hub.state;
+        if (st == SlopeSource.ST_RUNNING && hub.fresh()) {
+            chip(sensorView, "● " + hub.stateText, R.color.chip_good, R.color.good);
+        } else if (st == SlopeSource.ST_RUNNING) {
+            chip(sensorView, "● Senzor neposílá data", R.color.chip_warn, R.color.warn);
+        } else if (st == SlopeSource.ST_CONNECTING) {
+            chip(sensorView, "● " + hub.stateText, R.color.chip_warn, R.color.warn);
+        } else {
+            chip(sensorView, "● " + hub.stateText, R.color.chip_bad, R.color.bad);
+        }
+    }
+
+    private void refreshGps() {
+        if (gpsView == null) return;
+        if (!gps.hasPermission()) {
+            chip(gpsView, "GPS: chybí oprávnění", R.color.chip_bad, R.color.bad);
+        } else if (!gps.enabled()) {
+            chip(gpsView, "GPS vypnuté – klepněte", R.color.chip_bad, R.color.bad);
+        } else {
+            Location loc = gps.fresh();
+            String sats = gps.satsUsed >= 0 ? " · " + gps.satsUsed + " sat" : "";
+            if (loc == null) {
+                chip(gpsView, "Hledám GPS…" + sats, R.color.chip_warn, R.color.warn);
+            } else if (!loc.hasAccuracy()) {
+                chip(gpsView, "GPS" + sats, R.color.chip_warn, R.color.warn);
+            } else {
+                float a = loc.getAccuracy();
+                String t = "GPS ±" + Units.num(a, a < 10 ? 1 : 0, true) + " m" + sats;
+                if (a <= 5) chip(gpsView, t, R.color.chip_good, R.color.good);
+                else if (a <= 15) chip(gpsView, t, R.color.chip_warn, R.color.warn);
+                else chip(gpsView, t, R.color.chip_bad, R.color.bad);
+            }
+        }
+        refreshChainage();
+    }
+
+    private void refreshChainage() {
+        if (chainageView == null) return;
+        Location loc = gps.fresh();
+        double lat = loc == null ? Double.NaN : loc.getLatitude();
+        double lon = loc == null ? Double.NaN : loc.getLongitude();
+        if (!Double.isNaN(nextChainage)) {
+            chainageView.setText(Units.chainage(nextChainage) + " ✎");
+        } else {
+            chainageView.setText(Units.chainage(Chainage.next(project, last, lat, lon)));
+        }
+        if (last != null && last.hasPos() && loc != null) {
+            double d = Units.distance(last.lat, last.lon, lat, lon);
+            distanceView.setText(Units.num(d, d < 100 ? 1 : 0, true) + " m");
+        } else {
+            distanceView.setText("–");
+        }
+    }
+
+    private void chip(TextView v, String text, int bg, int fg) {
+        v.setText(text);
+        v.setBackgroundTintList(ColorStateList.valueOf(getColor(bg)));
+        v.setTextColor(getColor(fg));
+    }
+
+    // ------------------------------------------------------------------ nabídka a dialogy
+
+    private void showMenu(View anchor) {
+        PopupMenu m = new PopupMenu(this, anchor);
+        m.getMenu().add(0, 1, 0, "Kalibrace lati (otočení o 180°)");
+        m.getMenu().add(0, 2, 0, "Zadat sklon ručně");
+        m.getMenu().add(0, 3, 0, "Staničení příštího bodu");
+        m.getMenu().add(0, 4, 0, "Body, graf a odeslání");
+        m.getMenu().add(0, 5, 0, "Připojit sklonoměr znovu");
+        m.getMenu().add(0, 6, 0, "Nastavení");
+        m.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1: calibration = new Calibration(); calibration.show(); return true;
+                case 2: manualEntry(); return true;
+                case 3: askNextChainage(); return true;
+                case 4:
+                    startActivity(new Intent(this, ProjectActivity.class).putExtra(EXTRA_PROJECT, project.id)
+                            .putExtra(ProjectActivity.EXTRA_FROM_MEASURE, true));
+                    return true;
+                case 5: hub.restart(); refreshState(); return true;
+                case 6: startActivity(new Intent(this, SettingsActivity.class)); return true;
+                default: return false;
+            }
+        });
+        m.show();
+    }
+
+    private void manualEntry() {
+        LinearLayout f = Ui.form(this);
+        EditText v = Ui.numberField(f, "Sklon [%] (kladný = klesá vpravo)", "");
+        Ui.dialog(this)
+                .setTitle("Zadat sklon ručně")
+                .setView(f)
+                .setPositiveButton("Zapsat", (d, w) -> {
+                    double pct = Units.parse(v.getText().toString());
+                    if (Double.isNaN(pct) || Math.abs(pct) > 100) {
+                        Ui.toast(this, "Neplatné číslo");
+                        return;
+                    }
+                    Point p = new Point();
+                    p.projectId = project.id;
+                    p.time = System.currentTimeMillis();
+                    p.slope = pct;
+                    p.source = "RUČNĚ";
+                    save(p);
+                })
+                .setNegativeButton("Zrušit", null)
+                .show();
+        v.requestFocus();
+    }
+
+    private void askNextChainage() {
+        Location loc = gps.fresh();
+        double predicted = !Double.isNaN(nextChainage) ? nextChainage : Chainage.next(project, last,
+                loc == null ? Double.NaN : loc.getLatitude(), loc == null ? Double.NaN : loc.getLongitude());
+        LinearLayout f = Ui.form(this);
+        TextView info = new TextView(this);
+        info.setText("U staničníku nebo jiného známého místa zadejte skutečné staničení. "
+                + "Další body na něj navážou.");
+        f.addView(info);
+        EditText v = Ui.numberField(f, "Staničení příštího bodu [km]", Units.chainage(predicted));
+        AlertDialog.Builder b = Ui.dialog(this)
+                .setTitle("Staničení příštího bodu")
+                .setView(f)
+                .setPositiveButton("Nastavit", (d, w) -> {
+                    double km = Units.parse(v.getText().toString());
+                    if (Double.isNaN(km)) {
+                        Ui.toast(this, "Neplatné číslo");
+                        return;
+                    }
+                    nextChainage = km * 1000;
+                    refreshChainage();
+                })
+                .setNegativeButton("Zrušit", null);
+        if (!Double.isNaN(nextChainage)) {
+            b.setNeutralButton("Počítat samo", (d, w) -> {
+                nextChainage = Double.NaN;
+                refreshChainage();
+            });
+        }
+        b.show();
+    }
+
+    private void sensorHelp() {
+        String msg;
+        switch (prefs.source()) {
+            case Prefs.SRC_BLE:
+            case Prefs.SRC_SPP:
+                String name = prefs.deviceName().isEmpty() ? prefs.deviceAddress() : prefs.deviceName();
+                msg = "Sklonoměr: " + (name.isEmpty() ? "nevybrán" : name) + "\nStav: " + hub.stateText
+                        + "\n\nZkontrolujte, že je sklonoměr zapnutý a Bluetooth v telefonu také. "
+                        + "Jiný sklonoměr vyberete v Nastavení.";
+                break;
+            case Prefs.SRC_DEMO:
+                msg = "Běží simulace: hodnoty nejsou skutečné. Zdroj změníte v Nastavení.";
+                break;
+            default:
+                msg = "Měří akcelerometr telefonu. Položte telefon displejem nahoru na lať, "
+                        + "horní hranou (u reproduktoru) k pravému okraji vozovky. "
+                        + "Před měřením udělejte kalibraci (nabídka ⋮).";
+        }
+        Ui.dialog(this).setTitle("Sklonoměr").setMessage(msg)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Nastavení", (d, w) -> startActivity(new Intent(this, SettingsActivity.class)))
+                .show();
+    }
+
+    private void gpsHelp() {
+        if (!gps.hasPermission()) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_PERMS);
+            return;
+        }
+        if (!gps.enabled()) {
+            try {
+                startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            } catch (android.content.ActivityNotFoundException ignored) {
+            }
+            return;
+        }
+        Ui.dialog(this).setTitle("GPS")
+                .setMessage("GPS v telefonu má přesnost obvykle 3–5 m, pod stromy a mezi domy i horší. "
+                        + "Staničení podle GPS proto u známých bodů (staničníky) opravte klepnutím na "
+                        + "„Staničení bodu“.\n\nPřesnější poloha: externí GNSS/RTK přijímač připojený "
+                        + "přes aplikaci, která ho nastaví jako polohu telefonu (simulovaná poloha). "
+                        + "Tato aplikace ho pak použije sama.")
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ hlasitost / BT spoušť
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (prefs.volumeKeys() && isTrigger(keyCode)) {
+            if (event.getRepeatCount() == 0) record("klávesa");
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (prefs.volumeKeys() && isTrigger(keyCode)) return true;
+        return super.onKeyUp(keyCode, event);
+    }
+
+    private static boolean isTrigger(int k) {
+        // Hlasitost telefonu i levné Bluetooth „selfie“ spouště (posílají hlasitost nebo Enter).
+        return k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN
+                || k == KeyEvent.KEYCODE_CAMERA || k == KeyEvent.KEYCODE_HEADSETHOOK
+                || k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY
+                || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER;
+    }
+
+    // ------------------------------------------------------------------ kalibrace
+
+    /**
+     * Kalibrace obrácením: lať změřit, otočit o 180° na stejném místě a změřit znovu.
+     * Polovina součtu je chyba uchycení senzoru na lati.
+     */
+    private final class Calibration {
+        private static final long MEASURE_MS = 3000;
+        private TextView live, resA, resB, result;
+        private Button btnA, btnB;
+        private AlertDialog dialog;
+        private double a = Double.NaN, b = Double.NaN;
+        private int measuring; // 0 nic, 1 = A, 2 = B
+
+        void show() {
+            LinearLayout f = Ui.form(MeasureActivity.this);
+            TextView how = new TextView(MeasureActivity.this);
+            how.setText("1. Položte lať na pevné místo a křídou označte konce.\n"
+                    + "2. Klepněte „Změřit A“ a 3 s se lati nedotýkejte.\n"
+                    + "3. Otočte lať o 180° (konce prohodit) přesně na značky.\n"
+                    + "4. Klepněte „Změřit B“ a uložte.");
+            how.setTextSize(15);
+            f.addView(how);
+            live = new TextView(MeasureActivity.this);
+            live.setTextSize(18);
+            live.setPadding(0, Ui.dp(MeasureActivity.this, 12), 0, 0);
+            f.addView(live);
+            LinearLayout row = new LinearLayout(MeasureActivity.this);
+            row.setPadding(0, Ui.dp(MeasureActivity.this, 12), 0, 0);
+            btnA = new Button(MeasureActivity.this);
+            btnA.setText("Změřit A");
+            btnB = new Button(MeasureActivity.this);
+            btnB.setText("Změřit B");
+            row.addView(btnA, new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(btnB, new LinearLayout.LayoutParams(0, -2, 1));
+            f.addView(row);
+            resA = new TextView(MeasureActivity.this);
+            resB = new TextView(MeasureActivity.this);
+            result = new TextView(MeasureActivity.this);
+            result.setTextSize(16);
+            result.setPadding(0, Ui.dp(MeasureActivity.this, 8), 0, 0);
+            f.addView(resA);
+            f.addView(resB);
+            f.addView(result);
+            btnA.setOnClickListener(v -> start(1));
+            btnB.setOnClickListener(v -> start(2));
+
+            dialog = Ui.dialog(MeasureActivity.this)
+                    .setTitle("Kalibrace lati")
+                    .setView(f)
+                    .setPositiveButton("Uložit", null)
+                    .setNeutralButton("Vynulovat", null)
+                    .setNegativeButton("Zavřít", null)
+                    .create();
+            dialog.setOnShowListener(x -> {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> save());
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                    prefs.setOffsetDeg(0);
+                    hub.reloadCorrection();
+                    Ui.toast(MeasureActivity.this, "Korekce vynulována");
+                    dialog.dismiss();
+                });
+                updateButtons();
+            });
+            dialog.setOnDismissListener(x -> {
+                main.removeCallbacks(finishMeasure);
+                calibration = null;
+            });
+            dialog.show();
+            update();
+        }
+
+        private void start(int which) {
+            if (!hub.fresh()) {
+                Ui.toast(MeasureActivity.this, "Senzor neposílá data");
+                return;
+            }
+            measuring = which;
+            (which == 1 ? resA : resB).setText((which == 1 ? "A" : "B") + ": měřím, nedotýkejte se lati…");
+            updateButtons();
+            main.removeCallbacks(finishMeasure);
+            main.postDelayed(finishMeasure, MEASURE_MS);
+        }
+
+        private final Runnable finishMeasure = () -> {
+            int which = measuring;
+            measuring = 0;
+            Stability.Stats s = hub.rawStats(MEASURE_MS);
+            TextView out = which == 1 ? resA : resB;
+            String n = which == 1 ? "A" : "B";
+            if (s.count < 5 || s.covered < MEASURE_MS / 2) {
+                out.setText(n + ": málo dat, zkuste znovu");
+            } else if (s.spread() > 0.08) {
+                out.setText(n + ": lať se hýbala (rozptyl " + Units.num(s.spread(), 2, true)
+                        + "°), změřte znovu");
+            } else {
+                if (which == 1) a = s.mean;
+                else b = s.mean;
+                out.setText(n + ": " + Units.num(s.mean, 3, true) + "° surově (" + s.count + " hodnot)");
+            }
+            showResult();
+            updateButtons();
+        };
+
+        private void showResult() {
+            if (Double.isNaN(a) || Double.isNaN(b)) {
+                result.setText("");
+                return;
+            }
+            double off = Units.reversalOffset(a, b);
+            double truth = Units.degToPct((a - b) / 2);
+            result.setText("Korekce: " + Units.num(off, 3, true) + "° (" + Units.pct(Units.degToPct(off))
+                    + " %)\nSklon místa: " + Units.pct(Math.abs(truth)) + " %");
+        }
+
+        private void updateButtons() {
+            if (dialog == null) return;
+            btnA.setEnabled(measuring == 0);
+            btnB.setEnabled(measuring == 0);
+            Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (save != null) save.setEnabled(measuring == 0 && !Double.isNaN(a) && !Double.isNaN(b));
+        }
+
+        private void save() {
+            prefs.setOffsetDeg(Units.reversalOffset(a, b));
+            hub.reloadCorrection();
+            Ui.toast(MeasureActivity.this, "Kalibrace uložena");
+            dialog.dismiss();
+        }
+
+        void update() {
+            if (live == null) return;
+            if (!hub.fresh()) {
+                live.setText("Teď: senzor neposílá data");
+                return;
+            }
+            Stability.Stats raw = hub.rawStats(500);
+            live.setText("Teď: " + Units.pct(hub.lastPct()) + " %  (surově "
+                    + Units.num(raw.mean, 3, true) + "°)");
+        }
+    }
+}

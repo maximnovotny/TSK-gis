@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout style="@style/Header" android:paddingStart="16dp" android:paddingEnd="4dp">
+        <TextView style="@style/HeaderTitle" android:text="Měřené úseky" />
+        <ImageButton
+            android:id="@+id/settings"
+            style="@style/HeaderIcon"
+            android:contentDescription="@string/settings"
+            android:src="@drawable/ic_settings" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:id="@+id/empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="32dp"
+            android:text="Zatím žádný úsek.\n\nZaložte nový úsek, položte lať na vozovku a zapisujte body. Každý bod dostane sklon, polohu GPS a staničení."
+            android:textColor="@color/text2"
+            android:textSize="16sp" />
+    </FrameLayout>
+
+    <Button
+        android:id="@+id/add"
+        style="@style/BtnPrimary"
+        android:layout_width="match_parent"
+        android:layout_margin="16dp"
+        android:text="+  Nový úsek" />
+</LinearLayout>

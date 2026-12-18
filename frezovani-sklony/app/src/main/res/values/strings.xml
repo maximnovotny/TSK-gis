@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sklony</string>
+    <string name="back">Zpět</string>
+    <string name="menu">Nabídka</string>
+    <string name="settings">Nastavení</string>
+</resources>
