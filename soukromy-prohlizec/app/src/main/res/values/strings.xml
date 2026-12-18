@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Soukromý prohlížeč</string>
+    <string name="url_hint">Hledat nebo zadat adresu</string>
+    <string name="back">Zpět</string>
+    <string name="forward">Vpřed</string>
+    <string name="reload">Načíst znovu</string>
+    <string name="menu">Nabídka</string>
+    <string name="shield">Blokování reklam</string>
+</resources>

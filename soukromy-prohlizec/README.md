@@ -1,0 +1,77 @@
+# Soukromý prohlížeč (Android)
+
+Malý internetový prohlížeč pro Android, který nic neukládá a blokuje reklamy.
+APK má asi 650 kB, nepoužívá žádné knihovny třetích stran (jen systémový WebView).
+
+## Co umí
+
+**Nic se neukládá**
+- Při ukončení (menu → *Ukončit a smazat vše*, nebo 2× Zpět na první stránce) se smaže
+  historie, cache, cookies, localStorage/IndexedDB, uložená hesla k HTTP přihlášení i formuláře.
+- Při každém spuštění se navíc smažou zbytky z disku. To pro případ, že aplikaci
+  zavřel systém nebo jste ji odsunuli z přehledu aplikací.
+- *Nová relace (smazat vše)* vymaže všechno bez zavření aplikace.
+- Žádné cookies třetích stran, žádná poloha, kamera ani mikrofon pro weby.
+- Náhled v přehledu aplikací se nezobrazuje (Android 13+). Žádná záloha do cloudu,
+  WebView neposílá Googlu statistiky.
+
+**Blokování reklam**
+- Seznam asi 92 000 reklamních a sledovacích domén ([StevenBlack/hosts](https://github.com/StevenBlack/hosts)),
+  včetně českých (Sklik/ssp.seznam.cz, Gemius, Adform, Toplist…).
+- Blokují se i subdomény. Navíc se skryjí prázdné rámečky po reklamách.
+- Štít v liště ukazuje počet zablokovaných požadavků. Klepnutím blokování vypnete nebo zapnete.
+- Menu → *Aktualizovat seznam reklam* stáhne nejnovější seznam.
+- Vyskakovací okna a automatické přesměrování do jiných aplikací se blokují.
+
+**Rychlé načítání**
+- Bez reklam a sledovacích skriptů se stahuje mnohem méně dat.
+- Cache funguje během relace (zpět/vpřed je okamžité). Smaže se až při ukončení.
+- Menu → *Načítat obrázky* vypne obrázky, což pomáhá na pomalém připojení.
+- Žádné knihovny navíc, takže aplikace startuje rychle.
+
+**Další**
+- Vyhledávač: DuckDuckGo (výchozí), Google, Seznam, Startpage.
+- Lze nastavit jako výchozí prohlížeč.
+- Stahování souborů, nahrávání souborů do formulářů, video na celou obrazovku.
+- Dlouhé podržení odkazu nebo obrázku: otevřít, kopírovat, sdílet, stáhnout.
+- Světlý i tmavý vzhled podle systému.
+
+Ukládá se jen nastavení (blokování zap/vyp, obrázky, vyhledávač) a případně stažený
+aktualizovaný seznam reklam. Nic z toho neobsahuje, co jste prohlíželi.
+
+## Instalace
+
+1. Zkopírujte `SoukromyProhlizec.apk` do telefonu.
+2. Otevřete ho a povolte *Instalace z neznámých zdrojů* (Android se zeptá sám).
+3. Výchozí prohlížeč: Nastavení → Aplikace → Výchozí aplikace → Prohlížeč.
+
+Podporuje Android 7.0 a novější.
+
+## Sestavení
+
+Je potřeba JDK 17+ a Android SDK (platforma 36).
+
+```
+./gradlew assembleRelease
+```
+
+Výsledek je v `app/build/outputs/apk/release/app-release.apk`. Bez souboru `keystore.properties`
+se release podepíše ladicím klíčem. Vlastní klíč nastavíte přes `keystore.properties`:
+
+```
+storeFile=/cesta/k/release.keystore
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Novou verzi lze nainstalovat přes starou jen se stejným podpisovým klíčem.
+Jinak starou verzi nejdřív odinstalujte. Nic se tím neztratí, aplikace nic neukládá.
+
+## Struktura
+
+- `MainActivity.java`: lišta, WebView, menu, stahování, celá obrazovka
+- `AdBlocker.java`: načtení seznamu domén a rychlé vyhledávání (HashSet, cca 0,4 µs na dotaz)
+- `Privacy.java`: mazání dat za běhu (API WebView) i z disku při startu
+- `assets/blocklist.txt`: přibalený seznam reklamních domén
+- `assets/start.html`: úvodní stránka s vyhledáváním

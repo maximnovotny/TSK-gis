@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="toolbar">#FFF1F3F5</color>
+    <color name="url_bg">#FFFFFFFF</color>
+    <color name="url_stroke">#FFD5D9DE</color>
+    <color name="accent">#FF2E7D32</color>
+    <color name="text">#FF1B1F23</color>
+</resources>

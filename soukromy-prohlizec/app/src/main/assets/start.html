@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Nová relace</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#1b1f23; --muted:#5f6b76; --card:#fff; --line:#d5d9de; --acc:#2e7d32; --on-acc:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121315; --fg:#e8eaed; --muted:#9aa3ad; --card:#1f2124; --line:#3a3e44; --acc:#66bb6a; --on-acc:#0b1f0c; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family: system-ui, -apple-system, Roboto, sans-serif; }
+  main { min-height:100%; display:flex; flex-direction:column; justify-content:center;
+    padding:24px 20px 18vh; max-width:560px; margin:0 auto; }
+  .logo { width:56px; height:56px; margin:0 auto 14px; }
+  h1 { font-size:22px; font-weight:600; text-align:center; margin:0 0 22px; }
+  form { display:flex; background:var(--card); border:1px solid var(--line); border-radius:28px;
+    padding:4px 4px 4px 18px; }
+  input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--fg); font-size:16px; padding:10px 0; }
+  button { border:0; border-radius:22px; background:var(--acc); color:var(--on-acc); font-weight:600; font-size:15px; padding:0 18px; }
+  ul { list-style:none; padding:0; margin:26px 0 0; color:var(--muted); font-size:14px; line-height:1.9; }
+  li { padding-left:1.3em; text-indent:-1.3em; }
+  li::before { content:"✓ "; color:var(--acc); font-weight:700; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" style="color:var(--acc)" d="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z"/>
+  </svg>
+  <h1>Soukromý prohlížeč</h1>
+  <form id="f" autocomplete="off">
+    <input id="q" type="search" enterkeyhint="go" placeholder="Hledat" aria-label="Hledat">
+    <button type="submit">Hledat</button>
+  </form>
+  <ul>
+    <li>Historie, cookies ani cache se po zavření neuchovají</li>
+    <li>Reklamy a sledovací skripty se blokují</li>
+    <li>Bez blokovaného obsahu se stránky načítají rychleji</li>
+  </ul>
+</main>
+<script>
+  var E = [["DuckDuckGo","https://duckduckgo.com/?q="],["Google","https://www.google.com/search?q="],
+           ["Seznam","https://search.seznam.cz/?q="],["Startpage","https://www.startpage.com/do/search?q="]];
+  var e = E[parseInt(location.hash.slice(1), 10)] || E[0];
+  var q = document.getElementById("q");
+  q.placeholder = "Hledat přes " + e[0];
+  document.getElementById("f").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var t = q.value.trim();
+    if (!t) return;
+    if (/^https?:\/\//i.test(t)) location.href = t;
+    else if (!/\s/.test(t) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(t)) location.href = "https://" + t;
+    else location.href = e[1] + encodeURIComponent(t);
+  });
+</script>
+</body>
+</html>
