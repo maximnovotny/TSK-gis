@@ -30,7 +30,7 @@ APK má asi 650 kB, nepoužívá žádné knihovny třetích stran (jen systémo
 - Žádné knihovny navíc, takže aplikace startuje rychle.
 
 **Další**
-- Vyhledávač: DuckDuckGo (výchozí), Google, Seznam, Startpage.
+- Vyhledávač: Google (výchozí), DuckDuckGo, Seznam, Startpage. Změníte v menu → Vyhledávač.
 - Lze nastavit jako výchozí prohlížeč.
 - Stahování souborů, nahrávání souborů do formulářů, video na celou obrazovku.
 - Dlouhé podržení odkazu nebo obrázku: otevřít, kopírovat, sdílet, stáhnout.

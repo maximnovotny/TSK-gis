@@ -45,7 +45,7 @@
 <script>
   var E = [["DuckDuckGo","https://duckduckgo.com/?q="],["Google","https://www.google.com/search?q="],
            ["Seznam","https://search.seznam.cz/?q="],["Startpage","https://www.startpage.com/do/search?q="]];
-  var e = E[parseInt(location.hash.slice(1), 10)] || E[0];
+  var e = E[parseInt(location.hash.slice(1), 10)] || E[1];
   var q = document.getElementById("q");
   q.placeholder = "Hledat přes " + e[0];
   document.getElementById("f").addEventListener("submit", function (ev) {

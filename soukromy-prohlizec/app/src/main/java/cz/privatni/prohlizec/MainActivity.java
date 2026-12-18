@@ -74,6 +74,8 @@ public class MainActivity extends Activity {
             {"Seznam", "https://search.seznam.cz/?q="},
             {"Startpage", "https://www.startpage.com/do/search?q="},
     };
+    /** Výchozí vyhledávač: Google. */
+    private static final int DEFAULT_ENGINE = 1;
 
     /** Skryje běžné reklamní rámečky, které po zablokování zůstanou prázdné. */
     private static final String COSMETIC_JS = "(function(){"
@@ -129,8 +131,8 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("nastaveni", MODE_PRIVATE);
         adblockOn = prefs.getBoolean("adblock", true);
         imagesOn = prefs.getBoolean("images", true);
-        engine = prefs.getInt("engine", 0);
-        if (engine < 0 || engine >= ENGINES.length) engine = 0;
+        engine = prefs.getInt("engine", DEFAULT_ENGINE);
+        if (engine < 0 || engine >= ENGINES.length) engine = DEFAULT_ENGINE;
 
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
 
