@@ -8,4 +8,6 @@
     <string name="menu">Nabídka</string>
     <string name="shield">Blokování reklam</string>
     <string name="download_video">Stáhnout video</string>
+    <string name="popup_close">Zavřít okno</string>
+    <string name="popup_to_main">Otevřít v hlavním okně</string>
 </resources>

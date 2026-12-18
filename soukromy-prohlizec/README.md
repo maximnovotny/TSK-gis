@@ -21,7 +21,22 @@ APK má asi 650 kB, nepoužívá žádné knihovny třetích stran (jen systémo
 - Blokují se i subdomény. Navíc se skryjí prázdné rámečky po reklamách.
 - Štít v liště ukazuje počet zablokovaných požadavků. Klepnutím blokování vypnete nebo zapnete.
 - Menu → *Aktualizovat seznam reklam* stáhne nejnovější seznam.
-- Vyskakovací okna a automatické přesměrování do jiných aplikací se blokují.
+
+**Vyskakovací okna a přesměrování**
+- Co udělá uživatel, projde: klepnutí na odkaz, zadání adresy, přesměrování serveru.
+  Co udělá stránka sama, se zablokuje.
+- Okna otevřená skriptem bez klepnutí a okna, která se otevřou po klepnutí kamkoli
+  na stránku (typicky reklama „pod“ stránkou), se zablokují. Odkaz s „otevřít v novém okně“
+  se normálně otevře v prohlížeči.
+- Stránka nesmí sama přesměrovat na cizí web (časovačem, z reklamního rámečku). Přesměrování
+  na reklamní síť se zablokuje i po klepnutí.
+- Nahoře se objeví lišta „Zablokováno…“ s tlačítkem *Povolit* / *Otevřít*, kdyby šlo o něco
+  potřebného. Povolené okno (třeba přihlášení přes Google) se otevře v překryvném okně,
+  které se po přihlášení samo zavře.
+- Stránka smí ukázat nejvýš 2 hlášení (alert). Další se zablokují. Dotaz „Opravdu chcete
+  odejít?“ se přeskočí.
+- Vypnout jde v menu → *Blokovat vyskakovací okna a přesměrování*.
+- Odkazy do jiných aplikací se otevřou jen po klepnutí a s potvrzením.
 
 **Rychlé načítání**
 - Bez reklam a sledovacích skriptů se stahuje mnohem méně dat.
@@ -87,6 +102,7 @@ Jinak starou verzi nejdřív odinstalujte. Nic se tím neztratí, aplikace nic n
 
 - `MainActivity.java`: lišta, WebView, menu, stahování, celá obrazovka
 - `AdBlocker.java`: načtení seznamu domén a rychlé vyhledávání (HashSet, cca 0,4 µs na dotaz)
+- `PopupBlocker.java`: pravidla pro vyskakovací okna a přesměrování
 - `Privacy.java`: mazání dat za běhu (API WebView) i z disku při startu
 - `VideoSniffer.java`, `VideoFinder.java`: zachycení videí na stránce a nabídka kvalit
 - `HlsPlaylist.java`, `HlsDownloader.java`, `HttpUtil.java`: rozbor a stažení HLS streamu

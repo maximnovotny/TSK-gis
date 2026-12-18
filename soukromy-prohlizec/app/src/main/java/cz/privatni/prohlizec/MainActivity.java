@@ -23,10 +23,13 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
 import android.util.Patterns;
 import android.view.KeyEvent;
 import android.view.Menu;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -36,6 +39,8 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ServiceWorkerClient;
@@ -48,6 +53,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -144,6 +150,25 @@ public class MainActivity extends Activity {
     private Runnable pendingPermissionAction;
     private boolean notificationsAsked;
 
+    // Vyskakovací okna a přesměrování
+    private static final long NOTICE_MS = 6000;
+    private boolean popupBlockOn = true;
+    private int blockedPopups;
+    private int dialogsOnPage;
+    private long lastUserAction;
+    private long allowRedirectsUntil;
+    private float touchDownX;
+    private float touchDownY;
+    private LinearLayout notice;
+    private TextView noticeText;
+    private Button noticeAction;
+    private LinearLayout popupOverlay;
+    private FrameLayout popupHolder;
+    private TextView popupTitle;
+    private WebView popupWeb;
+    private final List<PendingPopup> pendingPopups = new ArrayList<>();
+    private final Runnable hideNotice = () -> notice.setVisibility(View.GONE);
+
     // Stahování videí
     private final VideoSniffer sniffer = new VideoSniffer();
     private volatile String currentPageUrl;
@@ -170,6 +195,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("nastaveni", MODE_PRIVATE);
         adblockOn = prefs.getBoolean("adblock", true);
         imagesOn = prefs.getBoolean("images", true);
+        popupBlockOn = prefs.getBoolean("popups", true);
         engine = prefs.getInt("engine", DEFAULT_ENGINE);
         if (engine < 0 || engine >= ENGINES.length) engine = DEFAULT_ENGINE;
 
@@ -189,6 +215,22 @@ public class MainActivity extends Activity {
         fullscreenVideoButton = findViewById(R.id.fullscreen_video);
         fabVideo.setOnClickListener(v -> showVideoDialog());
         fullscreenVideoButton.setOnClickListener(v -> showVideoDialog());
+        notice = findViewById(R.id.notice);
+        noticeText = findViewById(R.id.notice_text);
+        noticeAction = findViewById(R.id.notice_action);
+        notice.setOnClickListener(v -> hideNoticeNow());
+        popupOverlay = findViewById(R.id.popup_overlay);
+        popupHolder = findViewById(R.id.popup_holder);
+        popupTitle = findViewById(R.id.popup_title);
+        findViewById(R.id.popup_close).setOnClickListener(v -> closePopup());
+        findViewById(R.id.popup_to_main).setOnClickListener(v -> {
+            String u = popupWeb != null ? popupWeb.getUrl() : null;
+            closePopup();
+            if (u != null && u.startsWith("http")) {
+                markUserAction();
+                web.loadUrl(u);
+            }
+        });
 
         setupSystemBars();
         setupToolbar();
@@ -250,6 +292,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         ui.removeCallbacks(videoPoll);
+        closeAllPopups();
         if (isFinishing()) ServiceWorkerController.getInstance().setServiceWorkerClient(null);
         if (web != null) {
             if (isFinishing()) Privacy.wipeRuntime(this, web);
@@ -262,8 +305,34 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ WebView
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("ClickableViewAccessibility")
     private WebView createWebView() {
+        WebView w = newWebView();
+        w.setWebViewClient(new Client());
+        w.setWebChromeClient(new Chrome());
+        w.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) ->
+                startDownload(url, userAgent, contentDisposition, mimeType));
+        w.setOnLongClickListener(v -> onWebLongClick());
+        // Klepnutí (ne posun) do stránky = akce uživatele, po které smí stránka přesměrovat.
+        w.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                touchDownX = e.getX();
+                touchDownY = e.getY();
+            } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                float slop = ViewConfiguration.get(this).getScaledTouchSlop();
+                if (Math.abs(e.getX() - touchDownX) < slop && Math.abs(e.getY() - touchDownY) < slop) {
+                    markUserAction();
+                }
+            }
+            return false;
+        });
+        webContainer.addView(w);
+        return w;
+    }
+
+    /** WebView se všemi nastaveními soukromí a rychlosti (hlavní i pro vyskakovací okna). */
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView newWebView() {
         WebView w = new WebView(this);
         w.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -278,7 +347,9 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setSupportMultipleWindows(false);      // žádná vyskakovací okna
+        // Každé nové okno projde přes onCreateWindow, kde se rozhodne, jestli ho pustit.
+        // Okna otevíraná skriptem bez klepnutí uživatele zablokuje už samotný WebView.
+        s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
@@ -301,14 +372,6 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         }
-
-        w.setWebViewClient(new Client());
-        w.setWebChromeClient(new Chrome());
-        w.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) ->
-                startDownload(url, userAgent, contentDisposition, mimeType));
-        w.setOnLongClickListener(v -> onWebLongClick());
-
-        webContainer.addView(w);
         return w;
     }
 
@@ -344,6 +407,7 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            if (req.isForMainFrame() && blockRedirect(view, req)) return true;
             return handleNavigation(req.getUrl(), req.isForMainFrame(),
                     req.hasGesture() || req.isRedirect());
         }
@@ -357,6 +421,8 @@ public class MainActivity extends Activity {
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
             isLoading = true;
             blockedOnPage.set(0);
+            blockedPopups = 0;
+            dialogsOnPage = 0;
             currentPageUrl = url;
             // Nová stránka: zapomenout videa z předchozí. Přímo otevřené video si nechat.
             sniffer.clear();
@@ -413,12 +479,42 @@ public class MainActivity extends Activity {
         }
     }
 
-    private final class Chrome extends WebChromeClient {
+    private class Chrome extends WebChromeClient {
 
         @Override
         public void onProgressChanged(WebView view, int newProgress) {
             progress.setProgress(Math.max(5, newProgress));
             if (newProgress >= 100) progress.setVisibility(View.INVISIBLE);
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+            return createPopup(view, isUserGesture, resultMsg);
+        }
+
+        // Stránka smí ukázat nejvýš 2 hlášení (alert/confirm), další se zablokují.
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            return limitDialogs(result);
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            return limitDialogs(result);
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView view, String url, String message, String defaultValue,
+                                  JsPromptResult result) {
+            return limitDialogs(result);
+        }
+
+        /** „Opravdu chcete odejít?“ – stránka uživatele nesmí držet, odejde se bez ptaní. */
+        @Override
+        public boolean onJsBeforeUnload(WebView view, String url, String message, JsResult result) {
+            if (!popupBlockOn) return false;
+            result.confirm();
+            return true;
         }
 
         @Override
@@ -469,6 +565,278 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ vyskakovací okna a přesměrování
+
+    private void markUserAction() {
+        lastUserAction = SystemClock.uptimeMillis();
+    }
+
+    /** Přesměrování hlavní stránky, které neudělal uživatel. @return true = zablokováno */
+    private boolean blockRedirect(WebView view, WebResourceRequest req) {
+        if (!popupBlockOn) return false;
+        Uri u = req.getUrl();
+        String scheme = u.getScheme();
+        if (!"http".equals(scheme) && !"https".equals(scheme)) return false;
+        long now = SystemClock.uptimeMillis();
+        if (now < allowRedirectsUntil) return false; // uživatel přesměrování před chvílí povolil
+        String target = u.getHost();
+        int decision = PopupBlocker.checkNavigation(target, hostOrNull(view.getUrl()),
+                req.hasGesture(), req.isRedirect(), lastUserAction == 0 ? -1 : now - lastUserAction);
+        if (decision == PopupBlocker.ALLOW) return false;
+        final String url = u.toString();
+        blockedPopups++;
+        updateShield();
+        String text = decision == PopupBlocker.BLOCK_AD
+                ? "Zablokováno přesměrování na reklamu (" + target + ")"
+                : "Zablokováno přesměrování na " + target;
+        showNotice(text, "Povolit", () -> {
+            allowRedirectsUntil = SystemClock.uptimeMillis() + 15000;
+            markUserAction();
+            view.loadUrl(url);
+        });
+        return true;
+    }
+
+    /** Okno, které chce stránka otevřít. Adresu zjistíme až z jeho první navigace. */
+    private final class PendingPopup {
+        final WebView view;
+        final String openerHost;
+        String linkHref;
+        final boolean imageLink;
+        boolean decided;
+        boolean shown;
+        final Runnable timeout = this::expire;
+
+        PendingPopup(WebView view, String openerHost, String linkHref, boolean imageLink) {
+            this.view = view;
+            this.openerHost = openerHost;
+            this.linkHref = linkHref;
+            this.imageLink = imageLink;
+        }
+
+        /** Okno nikam nevedlo (about:blank) nebo uživatel zablokované okno neotevřel. */
+        void expire() {
+            if (shown) return;
+            if (!decided && !popupBlockOn) showPopup(this, null);
+            else destroyPending(this);
+        }
+    }
+
+    private boolean createPopup(WebView opener, boolean userGesture, Message resultMsg) {
+        if (opener != web) return false; // okno z vyskakovacího okna už ne
+        if (popupBlockOn && !userGesture) {
+            blockedPopups++;
+            updateShield();
+            showNotice("Zablokováno vyskakovací okno", null, null);
+            return false;
+        }
+        // Na co uživatel klepl: odkaz s target=_blank je v pořádku, klepnutí kamkoli jinam ne.
+        WebView.HitTestResult hit = opener.getHitTestResult();
+        String link = null;
+        boolean imageLink = false;
+        if (hit != null && hit.getType() == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
+            link = hit.getExtra();
+        } else if (hit != null && hit.getType() == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+            imageLink = true;
+        }
+        final PendingPopup p = new PendingPopup(newWebView(), hostOrNull(opener.getUrl()), link, imageLink);
+        if (imageLink) {
+            Message m = new Handler(Looper.getMainLooper(), msg -> {
+                String href = msg.getData().getString("url");
+                if (href != null && !p.decided) p.linkHref = href;
+                return true;
+            }).obtainMessage();
+            opener.requestFocusNodeHref(m);
+        }
+        p.view.setWebViewClient(new PopupClient(p));
+        p.view.setWebChromeClient(new PopupChrome());
+        p.view.setDownloadListener((url, ua, cd, mime, len) -> {
+            startDownload(url, ua, cd, mime);
+            if (!p.shown) destroyPending(p);
+        });
+        pendingPopups.add(p);
+        WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+        transport.setWebView(p.view);
+        resultMsg.sendToTarget();
+        ui.postDelayed(p.timeout, 5000);
+        return true;
+    }
+
+    /** @return true = načítání v okně zrušit */
+    private boolean decidePopup(PendingPopup p, String url) {
+        p.decided = true;
+        ui.removeCallbacks(p.timeout);
+        String host = hostOrNull(url);
+        int decision;
+        if (popupBlockOn) {
+            decision = PopupBlocker.checkPopup(url, host, p.openerHost, p.linkHref,
+                    p.imageLink && p.linkHref == null);
+        } else {
+            decision = p.imageLink || PopupBlocker.sameUrl(url, p.linkHref)
+                    ? PopupBlocker.OPEN_HERE : PopupBlocker.SHOW_POPUP;
+        }
+        switch (decision) {
+            case PopupBlocker.OPEN_HERE:
+                // Odkaz do nového okna: prohlížeč má jedno okno, otevřít v něm.
+                destroyPending(p);
+                markUserAction();
+                web.loadUrl(url);
+                return true;
+            case PopupBlocker.SHOW_POPUP:
+                showPopup(p, url);
+                return false;
+            case PopupBlocker.BLOCK_AD:
+                destroyPending(p);
+                blockedPopups++;
+                updateShield();
+                showNotice("Zablokováno vyskakovací okno s reklamou", null, null);
+                return true;
+            default:
+                blockedPopups++;
+                updateShield();
+                showNotice("Zablokováno vyskakovací okno: " + (host != null ? host : url), "Otevřít", () -> {
+                    showPopup(p, url);
+                    p.view.loadUrl(url);
+                });
+                ui.postDelayed(p.timeout, NOTICE_MS + 1000);
+                return true;
+        }
+    }
+
+    private void showPopup(PendingPopup p, String url) {
+        ui.removeCallbacks(p.timeout);
+        pendingPopups.remove(p);
+        closePopup(); // jen jedno okno naráz
+        p.shown = true;
+        popupWeb = p.view;
+        popupHolder.addView(popupWeb, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        String host = hostOrNull(url);
+        popupTitle.setText(host != null ? host : "Nové okno");
+        popupOverlay.setVisibility(View.VISIBLE);
+        hideNoticeNow();
+    }
+
+    private void closePopup() {
+        if (popupWeb == null) return;
+        WebView w = popupWeb;
+        popupWeb = null;
+        popupHolder.removeView(w);
+        popupOverlay.setVisibility(View.GONE);
+        destroyLater(w);
+    }
+
+    private void destroyPending(PendingPopup p) {
+        ui.removeCallbacks(p.timeout);
+        if (pendingPopups.remove(p)) destroyLater(p.view);
+    }
+
+    private void closeAllPopups() {
+        closePopup();
+        for (PendingPopup p : new ArrayList<>(pendingPopups)) destroyPending(p);
+    }
+
+    /** WebView nejde zničit uprostřed jeho vlastního callbacku, až po něm. */
+    private void destroyLater(WebView w) {
+        ui.post(() -> {
+            w.stopLoading();
+            w.destroy();
+        });
+    }
+
+    private boolean limitDialogs(JsResult result) {
+        if (!popupBlockOn || ++dialogsOnPage <= 2) return false;
+        result.cancel();
+        blockedPopups++;
+        updateShield();
+        showNotice("Zablokována další hlášení této stránky", null, null);
+        return true;
+    }
+
+    private void showNotice(String text, String actionLabel, Runnable action) {
+        noticeText.setText(text);
+        if (action != null) {
+            noticeAction.setText(actionLabel);
+            noticeAction.setVisibility(View.VISIBLE);
+            noticeAction.setOnClickListener(v -> {
+                hideNoticeNow();
+                action.run();
+            });
+        } else {
+            noticeAction.setVisibility(View.GONE);
+            noticeAction.setOnClickListener(null);
+        }
+        notice.setVisibility(View.VISIBLE);
+        ui.removeCallbacks(hideNotice);
+        ui.postDelayed(hideNotice, action != null ? NOTICE_MS : 3500);
+    }
+
+    private void hideNoticeNow() {
+        ui.removeCallbacks(hideNotice);
+        notice.setVisibility(View.GONE);
+    }
+
+    private static String hostOrNull(String url) {
+        if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return null;
+        return Uri.parse(url).getHost();
+    }
+
+    private final class PopupClient extends WebViewClient {
+        private final PendingPopup p;
+
+        PopupClient(PendingPopup p) {
+            this.p = p;
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            if (req.isForMainFrame() && !p.decided) return decidePopup(p, req.getUrl().toString());
+            return handleNavigation(req.getUrl(), req.isForMainFrame(), req.hasGesture() || req.isRedirect());
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            // Pojistka, když první navigace okna neprošla shouldOverrideUrlLoading.
+            if (!p.decided && url != null && !url.equals("about:blank") && decidePopup(p, url)) {
+                view.stopLoading();
+            }
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            return interceptRequest(req);
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view == popupWeb) closePopup();
+            else destroyPending(p);
+            return true;
+        }
+    }
+
+    private final class PopupChrome extends Chrome {
+        @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            // průběh ukazuje jen hlavní okno
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+            return false;
+        }
+
+        @Override
+        public void onCloseWindow(WebView window) {
+            if (window == popupWeb) closePopup(); // přihlášení hotové, okno se zavřelo samo
+        }
+
+        @Override
+        public void onReceivedTitle(WebView view, String title) {
+            if (view == popupWeb && title != null && !title.isEmpty()) popupTitle.setText(title);
+        }
+    }
+
     // ------------------------------------------------------------------ navigace
 
     private void loadHome() {
@@ -481,6 +849,7 @@ public class MainActivity extends Activity {
         hideKeyboard();
         urlBar.clearFocus();
         web.requestFocus();
+        markUserAction();
         web.loadUrl(url);
     }
 
@@ -564,6 +933,7 @@ public class MainActivity extends Activity {
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
             String scheme = intent.getData().getScheme();
             if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                markUserAction();
                 web.loadUrl(intent.getDataString());
                 return true;
             }
@@ -589,12 +959,15 @@ public class MainActivity extends Activity {
 
     private void setupToolbar() {
         btnBack.setOnClickListener(v -> {
+            markUserAction();
             if (web.canGoBack()) web.goBack();
         });
         btnForward.setOnClickListener(v -> {
+            markUserAction();
             if (web.canGoForward()) web.goForward();
         });
         btnReload.setOnClickListener(v -> {
+            markUserAction();
             if (isLoading) web.stopLoading();
             else web.reload();
         });
@@ -645,15 +1018,18 @@ public class MainActivity extends Activity {
     }
 
     private void updateShield() {
-        shield.setText(adblockOn ? String.valueOf(blockedOnPage.get()) : "vyp");
+        shield.setText(adblockOn ? String.valueOf(blockedOnPage.get() + blockedPopups) : "vyp");
         shield.setAlpha(adblockOn ? 1f : 0.45f);
     }
 
     private void showShieldDialog() {
-        String msg = adblockOn
+        String msg = (adblockOn
                 ? "Na této stránce zablokováno požadavků: " + blockedOnPage.get()
                 + "\nReklamních domén v seznamu: " + AdBlocker.size()
-                : "Blokování reklam je vypnuté.";
+                : "Blokování reklam je vypnuté.")
+                + "\n\n" + (popupBlockOn
+                ? "Zablokovaná vyskakovací okna a přesměrování: " + blockedPopups
+                : "Blokování vyskakovacích oken je vypnuté (zapnete v nabídce).");
         new AlertDialog.Builder(this)
                 .setTitle("Blokování reklam")
                 .setMessage(msg)
@@ -674,12 +1050,14 @@ public class MainActivity extends Activity {
         Menu m = pm.getMenu();
         m.add(0, 1, 0, "Nová relace (smazat vše)");
         m.add(0, 2, 1, "Blokovat reklamy").setCheckable(true).setChecked(adblockOn);
-        m.add(0, 3, 2, "Načítat obrázky").setCheckable(true).setChecked(imagesOn);
-        m.add(0, 4, 3, "Vyhledávač: " + ENGINES[engine][0]);
-        m.add(0, 5, 4, "Aktualizovat seznam reklam");
-        m.add(0, 8, 5, "Stáhnout video");
-        m.add(0, 6, 6, "Sdílet odkaz");
-        m.add(0, 7, 7, "Ukončit a smazat vše");
+        m.add(0, 9, 2, "Blokovat vyskakovací okna a přesměrování")
+                .setCheckable(true).setChecked(popupBlockOn);
+        m.add(0, 3, 3, "Načítat obrázky").setCheckable(true).setChecked(imagesOn);
+        m.add(0, 4, 4, "Vyhledávač: " + ENGINES[engine][0]);
+        m.add(0, 5, 5, "Aktualizovat seznam reklam");
+        m.add(0, 8, 6, "Stáhnout video");
+        m.add(0, 6, 7, "Sdílet odkaz");
+        m.add(0, 7, 8, "Ukončit a smazat vše");
         pm.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -709,6 +1087,12 @@ public class MainActivity extends Activity {
                     break;
                 case 8:
                     showVideoDialog();
+                    break;
+                case 9:
+                    popupBlockOn = !popupBlockOn;
+                    prefs.edit().putBoolean("popups", popupBlockOn).apply();
+                    toast(popupBlockOn ? "Vyskakovací okna a přesměrování se blokují"
+                            : "Blokování vyskakovacích oken vypnuto");
                     break;
                 default:
                     return false;
@@ -749,14 +1133,17 @@ public class MainActivity extends Activity {
     }
 
     private void newSession() {
+        closeAllPopups();
         Privacy.wipeRuntime(this, web);
         blockedOnPage.set(0);
+        blockedPopups = 0;
         clearHistoryOnLoad = true;
         loadHome();
         toast("Vše smazáno, nová relace");
     }
 
     private void exitAndWipe() {
+        closeAllPopups();
         Privacy.wipeRuntime(this, web);
         finishAndRemoveTask();
     }
@@ -781,6 +1168,9 @@ public class MainActivity extends Activity {
     private void handleBack() {
         if (customView != null) {
             exitFullscreen();
+        } else if (popupWeb != null) {
+            if (popupWeb.canGoBack()) popupWeb.goBack();
+            else closePopup();
         } else if (urlBar.hasFocus()) {
             urlBar.clearFocus();
             hideKeyboard();
@@ -906,7 +1296,10 @@ public class MainActivity extends Activity {
         final java.util.List<Runnable> actions = new java.util.ArrayList<>();
         if (link != null) {
             labels.add("Otevřít odkaz");
-            actions.add(() -> web.loadUrl(link));
+            actions.add(() -> {
+                markUserAction();
+                web.loadUrl(link);
+            });
             labels.add("Kopírovat odkaz");
             actions.add(() -> copy(link));
             labels.add("Sdílet odkaz");
