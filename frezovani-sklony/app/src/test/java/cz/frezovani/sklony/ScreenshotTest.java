@@ -8,7 +8,11 @@ import android.app.Application;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.content.Context;
+import android.location.Location;
+import android.location.LocationManager;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 
 import org.junit.After;
@@ -22,6 +26,7 @@ import org.robolectric.annotation.GraphicsMode;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileWriter;
 import java.time.Duration;
 
 /**
@@ -67,6 +72,16 @@ public class ScreenshotTest {
         }
     }
 
+    /** Kde je na snímku mapa (WebView Robolectric nekreslí, mapa se do náhledu dokreslí zvlášť). */
+    private static void rect(Activity a, String name) throws Exception {
+        View m = a.findViewById(R.id.map_frame);
+        int[] xy = new int[2];
+        m.getLocationInWindow(xy);
+        try (FileWriter w = new FileWriter(new File("build/screens/rects.txt"), true)) {
+            w.write(name + " " + xy[0] + " " + xy[1] + " " + m.getWidth() + " " + m.getHeight() + "\n");
+        }
+    }
+
     @Test
     public void screens() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
@@ -102,9 +117,25 @@ public class ScreenshotTest {
         save(main, "1_useky");
 
         Intent mi = new Intent(app, MeasureActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, p.id);
+        LocationManager lm = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        shadowOf(lm).setProviderEnabled(LocationManager.GPS_PROVIDER, true);
         Activity measure = Robolectric.buildActivity(MeasureActivity.class, mi).setup().get();
-        run(2500);
+        Location loc = new Location(LocationManager.GPS_PROVIDER);
+        loc.setLatitude(49.9035 + 15 * 0.00015);
+        loc.setLongitude(14.5821 + 15 * 0.0001);
+        loc.setAccuracy(3.2f);
+        loc.setTime(System.currentTimeMillis());
+        run(2300);
+        loc.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        shadowOf(lm).simulateLocation(loc);
+        run(200);
+        new File("build/screens/rects.txt").delete();
         save(measure, "2_mereni");
+        rect(measure, "2_mereni");
+        measure.findViewById(R.id.focus_toggle).performClick();
+        run(600);
+        save(measure, "2b_mereni_mapa");
+        rect(measure, "2b_mereni_mapa");
 
         Intent pi = new Intent(app, ProjectActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, p.id);
         Activity project = Robolectric.buildActivity(ProjectActivity.class, pi).setup().get();

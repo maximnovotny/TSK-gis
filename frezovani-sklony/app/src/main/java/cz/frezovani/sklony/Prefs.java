@@ -45,6 +45,13 @@ final class Prefs {
     /** Vybrané formáty exportu (bitová maska). */
     int exportMask() { return sp.getInt("export_mask", 0b000011); }
 
+    /** Mapa s polohou a body na obrazovce měření. */
+    boolean mapOn() { return sp.getBoolean("map", true); }
+    /** Podklad mapy: 0 letecký snímek, 1 OpenStreetMap. */
+    int mapLayer() { return sp.getInt("map_layer", 0); }
+    /** Po kolika sekundách bez dotyku zůstane jen mapa, sklon a Uložit (0 = nikdy). */
+    int autoHideS() { return sp.getInt("auto_hide_s", 10); }
+
     /** Klíč zdroje pro korekci: každý senzor má vlastní chybu uchycení. */
     String sourceKey() {
         int s = source();

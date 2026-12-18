@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden}
+body,.leaflet-container{background:#d9dde1;font:13px/1.35 system-ui,Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+@media (prefers-color-scheme:dark){body,.leaflet-container{background:#2b2f33}}
+.leaflet-tooltip.lbl{background:rgba(255,255,255,.93);color:#191919;border:0;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.35);
+  padding:1px 4px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.leaflet-tooltip.lbl:before{display:none}
+.leaflet-tooltip.lbl.off{display:none}
+.leaflet-control-attribution{font-size:10px}
+.me{pointer-events:none}
+.me.stale circle{fill:#8a8f96}
+.me.stale .cone{display:none}
+#msg{position:absolute;left:8px;right:68px;top:8px;z-index:1000;background:rgba(25,25,25,.84);color:#fff;
+  border-radius:6px;padding:6px 10px;font-size:14px}
+#msg[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="msg" hidden></div>
+<script src="leaflet/leaflet.js"></script>
+<script>
+/* Živá mapa na obrazovce měření. Aplikace volá: layer(i), pts(P, M), me(lat, lon, acc, kurz), gpsMsg(text), center(). */
+var map = L.map('map', {zoomControl: false, attributionControl: false, maxZoom: 21, zoomSnap: 0.5});
+L.control.attribution({position: 'bottomleft', prefix: 'Leaflet'}).addTo(map);
+map.setView([49.8, 15.5], 7);
+
+var LAY = [
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom: 21, maxNativeZoom: 19, attribution: 'Snímky &copy; Esri'}),
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; přispěvatelé OpenStreetMap'})
+];
+var cur = null;
+function layer(i) {
+  var l = LAY[i] || LAY[0];
+  if (l === cur) return;
+  if (cur) map.removeLayer(cur);
+  cur = l.addTo(map);
+}
+
+var msgs = {gps: null, tiles: null};
+function show() {
+  var t = msgs.gps || msgs.tiles, m = document.getElementById('msg');
+  m.textContent = t || '';
+  m.hidden = !t;
+}
+LAY.forEach(function (l) {
+  l.on('tileerror', function () {
+    msgs.tiles = 'Mapový podklad se nenačítá (bez internetu?). Poloha a body se kreslí dál.';
+    show();
+  });
+  l.on('tileload', function () {
+    if (msgs.tiles) { msgs.tiles = null; show(); }
+  });
+});
+
+/* Barvy bodů jako v protokolu: modrá = klesá vlevo, šedá = vodorovně, červená = klesá vpravo. */
+var M = 1;
+function mix(a, b, t) {
+  var r = [];
+  for (var i = 0; i < 3; i++) r.push(Math.round(a[i] + (b[i] - a[i]) * t));
+  return 'rgb(' + r.join(',') + ')';
+}
+function col(s) {
+  var mid = [239, 239, 239], neg = [27, 100, 190], pos = [198, 47, 48];
+  var t = Math.max(-1, Math.min(1, s / M));
+  return t < 0 ? mix(mid, neg, -t) : mix(mid, pos, t);
+}
+
+/* Změřené body: P = [[lat, lon, sklon, popis, popisek], ...] podle pořadí. */
+var group = L.layerGroup().addTo(map), marks = [], fitted = false;
+function pts(P, m) {
+  M = m || 1;
+  group.clearLayers();
+  marks = [];
+  if (P.length > 1) {
+    var line = P.map(function (p) { return [p[0], p[1]]; });
+    /* tmavý lem + bílá čára: vidět na leteckém snímku i na světlé mapě */
+    L.polyline(line, {color: '#191919', weight: 5, opacity: .35, interactive: false}).addTo(group);
+    L.polyline(line, {color: '#ffffff', weight: 2.5, opacity: .9, interactive: false}).addTo(group);
+  }
+  P.forEach(function (p, i) {
+    var last = i === P.length - 1;
+    var mk = L.circleMarker([p[0], p[1]], {radius: last ? 9 : 7, color: '#30343a', weight: last ? 2.5 : 1.5,
+      fillColor: col(p[2]), fillOpacity: 1})
+      .bindPopup(p[3])
+      .bindTooltip(p[4], {permanent: true, direction: 'right', className: 'lbl', offset: [10, 0]})
+      .addTo(group);
+    mk._lblLen = p[4].length;
+    marks.push(mk);
+  });
+  if (!fitted && !have && P.length) {
+    fitted = true;
+    map.fitBounds(P.map(function (p) { return [p[0], p[1]]; }), {padding: [40, 40], maxZoom: 19, animate: false});
+  }
+  labels();
+}
+
+/* Popisky se nesmí překrývat: nejnovější bod má přednost, překrytý popisek se schová. */
+function labels() {
+  var kept = [], z = map.getZoom();
+  for (var i = marks.length - 1; i >= 0; i--) {
+    var t = marks[i].getTooltip(), el = t && t.getElement();
+    if (!el) continue;
+    var ok = z >= 13;
+    if (ok) {
+      var p = map.latLngToContainerPoint(marks[i].getLatLng());
+      var b = {x1: p.x + 6, y1: p.y - 11, x2: p.x + 18 + marks[i]._lblLen * 7.5, y2: p.y + 11};
+      for (var k = 0; k < kept.length && ok; k++) {
+        var o = kept[k];
+        if (b.x1 < o.x2 && b.x2 > o.x1 && b.y1 < o.y2 && b.y2 > o.y1) ok = false;
+      }
+      if (ok) kept.push(b);
+    }
+    el.classList.toggle('off', !ok);
+  }
+}
+map.on('zoomend', labels);
+
+/* Moje poloha: modrá tečka, kruh přesnosti a kužel směru chůze. */
+var ICON = L.divIcon({className: 'me', iconSize: [48, 48], iconAnchor: [24, 24],
+  html: '<svg width="48" height="48" viewBox="-24 -24 48 48">'
+    + '<path class="cone" d="M0,0 L-10,-21 A23,23 0 0 1 10,-21 Z" fill="#257de0" fill-opacity=".4"/>'
+    + '<circle r="9" fill="#257de0" stroke="#ffffff" stroke-width="3"/></svg>'});
+var meMk = null, accC = null, have = false, follow = true, lastPos = null;
+function me(lat, lon, acc, brg) {
+  var ll = [lat, lon];
+  lastPos = ll;
+  if (!meMk) {
+    accC = L.circle(ll, {radius: acc || 0, color: '#257de0', weight: 1, opacity: .7,
+      fillColor: '#257de0', fillOpacity: .12, interactive: false}).addTo(map);
+    meMk = L.marker(ll, {icon: ICON, interactive: false, keyboard: false, zIndexOffset: 1000}).addTo(map);
+  } else {
+    meMk.setLatLng(ll);
+    accC.setLatLng(ll);
+    accC.setRadius(acc || 0);
+    accC.setStyle({color: '#257de0', fillColor: '#257de0'});
+  }
+  var el = meMk.getElement();
+  if (el) {
+    el.classList.remove('stale');
+    var c = el.querySelector('.cone');
+    if (brg >= 0) { c.setAttribute('transform', 'rotate(' + brg + ')'); c.style.display = ''; }
+    else c.style.display = 'none';
+  }
+  msgs.gps = null;
+  show();
+  if (!have) {
+    have = true;
+    map.setView(ll, 18, {animate: false});
+    labels();
+  } else if (follow) {
+    map.panTo(ll, {animate: true, duration: .4});
+  }
+}
+function gpsMsg(t) {
+  msgs.gps = t;
+  show();
+  if (meMk) {
+    var el = meMk.getElement();
+    if (el) el.classList.add('stale');
+    accC.setStyle({color: '#8a8f96', fillColor: '#8a8f96'});
+  }
+}
+function center() {
+  follow = true;
+  if (lastPos) map.setView(lastPos, Math.max(map.getZoom(), 18));
+  else if (marks.length) map.fitBounds(marks.map(function (m) { return m.getLatLng(); }), {padding: [40, 40], maxZoom: 19});
+}
+map.on('dragstart', function () { follow = false; });
+layer(__LAYER__);
+</script>
+</body>
+</html>

@@ -17,4 +17,5 @@
     <color name="chip_good">#FFE2F4E5</color>
     <color name="chip_warn">#FFFFF0D4</color>
     <color name="chip_bad">#FFFDE3E3</color>
+    <color name="map_bg">#FFD9DDE1</color>
 </resources>

@@ -32,13 +32,32 @@ Android 7 a novější.
 3. Před měřením udělejte **kalibraci** (⋮ → Kalibrace lati).
 4. Položte lať a počkejte na zelené **Ustáleno**. Pak zapíšete bod jedním z těchto
    způsobů:
-   - tlačítkem **ZAPSAT BOD**,
+   - tlačítkem **ULOŽIT BOD**,
    - tlačítkem hlasitosti,
    - levnou Bluetooth spouští na selfie připevněnou na lať,
    - tlačítkem na lati (sklonoměr pošle `BTN`).
 5. **Auto**: bod se zapíše sám, když lať položíte, hodnota se ustálí a jste
    nejméně 10 m (nastavitelné) od posledního bodu.
 6. **Body, graf a odeslání**: profil sklonu, úpravy bodů a odeslání do počítače.
+
+## Mapa při měření
+
+- Na obrazovce měření je mapa s vaší polohou (modrá tečka, kruh přesnosti GPS a
+  kužel ve směru chůze) a se změřenými body úseku.
+- Body jsou obarvené podle sklonu (modrá = klesá vlevo, šedá = vodorovně,
+  červená = klesá vpravo) a u každého je hodnota v %. Popisky, které by se
+  překrývaly, se při oddálení schovají. Klepnutím na bod uvidíte číslo bodu,
+  staničení a poznámku. Poslední bod je větší.
+- Mapa sleduje vaši polohu. Když s ní posunete prstem, sledování se vypne a
+  tlačítko ◎ ho vrátí. Tlačítko s vrstvami přepíná letecký snímek a mapu OSM.
+- **Jen to nejdůležitější**: po 10 s bez dotyku (nastavitelné: nikdy, 5, 10,
+  20 s) se schová záhlaví, stavové štítky, staničení, poznámka i poslední bod.
+  Zůstane mapa, sklon a tlačítko **ULOŽIT BOD**. Vrátí se tlačítkem vedle sklonu
+  nebo tlačítkem Zpět. Při psaní poznámky nebo v otevřeném dialogu se nic
+  neschová. Zápis hlasitostí, spouští a Auto funguje dál.
+- Podklad mapy se stahuje z internetu, řádově pár MB na kilometr. Bez signálu
+  zůstane pozadí šedé, poloha a body se kreslí dál. Knihovna mapy (Leaflet) je
+  přibalená v aplikaci. Mapu jde v nastavení úplně vypnout.
 
 ## Znaménko a kalibrace
 
@@ -188,11 +207,13 @@ void loop() {
 
 - Úseky a body jsou v databázi v telefonu (SQLite) a nezálohují se do cloudu.
   Po odinstalování aplikace zmizí, proto úseky odesílejte průběžně.
-- Aplikace sama nic nikam neposílá. Internet potřebuje jen mapa v protokolu.
+- Aplikace sama nic nikam neposílá. Internet potřebuje jen podklad mapy (dlaždice
+  od Esri nebo OpenStreetMap). Servery map přitom vidí, kterou oblast si stahujete.
 
 ## Sestavení
 
-Čistá Java bez knihoven třetích stran, Android SDK 36, minimum Android 7 (API 24).
+Čistá Java, Android SDK 36, minimum Android 7 (API 24). Jediná přibalená knihovna
+je Leaflet 1.9.4 pro mapy (`app/src/main/assets/leaflet`, licence BSD-2).
 
 ```bash
 ./gradlew assembleRelease          # APK v app/build/outputs/apk/release/
@@ -207,7 +228,7 @@ Testy pokrývají:
 - dekodéry protokolů (text i WitMotion),
 - kalibraci, staničení a exporty,
 - obrazovky v Robolectricu: měření s demo latí, automatický zápis, úpravy bodů,
-  odeslání souborů,
+  odeslání souborů, mapa (data bodů, poloha) a schovávání ovládání,
 - Bluetooth LE přes simulovaný GATT.
 
 Na skutečném telefonu se sklonoměrem aplikace zatím nebyla vyzkoušená.

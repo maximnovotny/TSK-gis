@@ -32,6 +32,14 @@ public final class SettingsActivity extends Activity {
             "WitMotion (binární)",
     };
 
+    private static final int[] HIDE_S = {0, 5, 10, 20};
+    private static final String[] HIDE_LABELS = {
+            "Jen ručně (tlačítko vedle sklonu)",
+            "Po 5 s bez dotyku",
+            "Po 10 s bez dotyku",
+            "Po 20 s bez dotyku",
+    };
+
     private Prefs prefs;
     private LinearLayout content;
 
@@ -117,6 +125,16 @@ public final class SettingsActivity extends Activity {
         toggle("Zapisovat tlačítkem hlasitosti", "Funguje i levná Bluetooth spoušť na selfie připevněná na lať",
                 prefs.volumeKeys(), on -> prefs.putBool("volume_keys", on));
 
+        section("Obrazovka měření");
+        toggle("Mapa s mou polohou a změřenými body", "Podklad mapy se stahuje z internetu (pár MB na kilometr).",
+                prefs.mapOn(), on -> prefs.putBool("map", on));
+        choice("Podklad mapy", LiveMap.LAYERS, prefs.mapLayer(), i -> prefs.putInt("map_layer", i));
+        int hide = prefs.autoHideS();
+        int hideIdx = 0;
+        for (int i = 0; i < HIDE_S.length; i++) if (HIDE_S[i] == hide) hideIdx = i;
+        choice("Schovat ovládání (zůstane mapa, sklon a Uložit)", HIDE_LABELS, hideIdx,
+                i -> prefs.putInt("auto_hide_s", HIDE_S[i]));
+
         section("Export");
         toggle("CSV s desetinnou čárkou a středníkem", "Pro český Excel. Vypnuto = tečka a čárka.",
                 prefs.csvComma(), on -> prefs.putBool("csv_comma", on));
@@ -127,7 +145,8 @@ public final class SettingsActivity extends Activity {
                 + "Bluetooth LE sklonoměr: aplikace sama pozná WitMotion (služba FFE5), "
                 + "Nordic UART (ESP32 a podobné) a moduly HM-10/HC-08 (FFE0). Vlastní lať může "
                 + "posílat textové řádky „S:2.45“ (sklon v %), „D:1.40“ (úhel ve °) a „BTN“ "
-                + "(tlačítko na lati zapíše bod).");
+                + "(tlačítko na lati zapíše bod).\n\n"
+                + "Mapa: knihovna Leaflet (licence BSD), podklady © Esri a © přispěvatelé OpenStreetMap.");
     }
 
     // ------------------------------------------------------------------ prvky

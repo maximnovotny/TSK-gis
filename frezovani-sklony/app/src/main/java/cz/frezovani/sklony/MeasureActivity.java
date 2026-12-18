@@ -20,11 +20,18 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.Switch;
@@ -33,7 +40,10 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Měření v terénu: živý sklon, GPS, zápis bodů tlačítkem, hlasitostí, tlačítkem na lati nebo automaticky. */
+/**
+ * Měření v terénu: živý sklon, mapa s polohou a změřenými body, zápis bodů tlačítkem, hlasitostí,
+ * tlačítkem na lati nebo automaticky. Po chvíli bez dotyku zůstane jen mapa, sklon a Uložit.
+ */
 public final class MeasureActivity extends Activity implements SensorHub.Listener, Gps.Listener {
     static final String EXTRA_PROJECT = "project";
     private static final int REQ_PERMS = 1;
@@ -82,6 +92,21 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
 
     private Calibration calibration;
 
+    // Mapa a režim „jen to nejdůležitější“
+    private LiveMap map;
+    private View mapFrame, valueFrame;
+    private TextView mapMsg;
+    private ImageButton focusBtn;
+    private boolean focus;
+    /** Co se při zjednodušení schová. */
+    private static final int[] EXTRAS = {R.id.header, R.id.chips, R.id.detail, R.id.info, R.id.note_row, R.id.last_row};
+    private final Runnable autoHide = this::autoHide;
+    /** OnBackInvokedCallback (Android 13+), dokud je ovládání schované. */
+    private Object backCallback;
+    /** Potvrzení po uložení bodu (ukazuje se místo stavu ustálení). */
+    private String savedText;
+    private long savedUntil;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -111,6 +136,10 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         lastView = findViewById(R.id.last);
         noteView = findViewById(R.id.note);
         autoSwitch = findViewById(R.id.auto);
+        mapFrame = findViewById(R.id.map_frame);
+        valueFrame = findViewById(R.id.value_frame);
+        mapMsg = findViewById(R.id.map_msg);
+        focusBtn = findViewById(R.id.focus_toggle);
 
         findViewById(R.id.back).setOnClickListener(v -> finish());
         findViewById(R.id.more).setOnClickListener(this::showMenu);
@@ -119,6 +148,19 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         findViewById(R.id.chainage_box).setOnClickListener(v -> askNextChainage());
         sensorView.setOnClickListener(v -> sensorHelp());
         gpsView.setOnClickListener(v -> gpsHelp());
+        focusBtn.setOnClickListener(v -> setFocus(!focus));
+        findViewById(R.id.map_center).setOnClickListener(v -> {
+            if (map != null) map.center();
+        });
+        findViewById(R.id.map_layers).setOnClickListener(v -> switchLayer());
+        noteView.setOnEditorActionListener((v, action, ev) -> {
+            if (action != EditorInfo.IME_ACTION_DONE) return false;
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+            findViewById(R.id.root).requestFocus(); // poznámka už nedrží ovládání rozbalené
+            poke();
+            return true;
+        });
         autoSwitch.setChecked(prefs.autoRecord());
         autoSwitch.setOnCheckedChangeListener((b, on) -> {
             prefs.putBool("auto", on);
@@ -128,6 +170,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
                         + Units.num(prefs.autoSpacing(), 0, true) + " m od posledního bodu.");
             }
         });
+        setupMap();
         reloadPoints();
     }
 
@@ -180,8 +223,30 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
             tone = null;
         }
         askBluetoothIfOff();
+        setupMap(); // nastavení se mohlo změnit
+        if (map != null) map.setLayer(prefs.mapLayer());
+        reloadPoints(); // body se mohly mezitím upravit v seznamu
         main.post(tick);
         refreshState();
+        poke();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (map != null) map.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (map != null) map.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyMap();
+        super.onDestroy();
     }
 
     @Override
@@ -191,6 +256,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         started = false;
         main.removeCallbacks(tick);
         main.removeCallbacks(refresh);
+        main.removeCallbacks(autoHide);
         refreshPending = false;
         hub.removeListener(this);
         hub.release();
@@ -227,6 +293,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
                     + " · " + Units.pct(last.slope) + " %" + (last.hasPos() ? "" : " · bez GPS"));
         }
         findViewById(R.id.undo).setEnabled(last != null);
+        if (map != null) map.setPoints(db.points(project.id));
         refreshGps();
     }
 
@@ -326,6 +393,8 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         movedSinceRecord = false;
         lastRecordTime = System.currentTimeMillis();
         okFeedback();
+        savedText = "✓ Uložen bod č. " + p.seq + " · " + Units.pct(p.slope) + " %";
+        savedUntil = lastRecordTime + 2500;
         reloadPoints();
         refreshLive();
     }
@@ -388,9 +457,11 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
             slopeView.setText(Units.pct(shown));
             directionView.setText(Units.direction(shown));
             Stability.Stats s = hub.stats(win);
-            if (Stability.isStable(s, win, prefs.stableSpread())) {
+            if (System.currentTimeMillis() < savedUntil) {
+                chip(stableView, savedText, R.color.chip_good, R.color.good);
+            } else if (Stability.isStable(s, win, prefs.stableSpread())) {
                 if (System.currentTimeMillis() - lastAutoHint > 4000 || !autoSwitch.isChecked()) {
-                    chip(stableView, "Ustáleno – zapište bod", R.color.chip_good, R.color.good);
+                    chip(stableView, "Ustáleno – uložte bod", R.color.chip_good, R.color.good);
                 }
             } else {
                 chip(stableView, "Lať se hýbe…", R.color.chip_warn, R.color.warn);
@@ -448,6 +519,134 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
             }
         }
         refreshChainage();
+        updateMap();
+    }
+
+    // ------------------------------------------------------------------ mapa
+
+    private void setupMap() {
+        boolean on = prefs.mapOn();
+        mapFrame.setVisibility(on ? View.VISIBLE : View.GONE);
+        // Bez mapy dostane volné místo sklon (jako dřív).
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) valueFrame.getLayoutParams();
+        lp.height = on ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
+        lp.weight = on ? 0 : 1;
+        valueFrame.setLayoutParams(lp);
+        if (!on) {
+            destroyMap();
+            return;
+        }
+        if (map != null) return;
+        try {
+            map = new LiveMap(this, findViewById(R.id.map_holder), prefs.mapLayer(),
+                    ExportActions.version(this), this::onMapGone);
+            mapMsg.setVisibility(View.GONE);
+        } catch (Exception e) {
+            // Chybí nebo se právě aktualizuje Android System WebView: měřit jde dál, jen bez mapy.
+            map = null;
+            mapMsg.setText("Mapu teď nelze zobrazit (v telefonu chybí nebo se aktualizuje "
+                    + "Android System WebView). Měřit můžete normálně.");
+            mapMsg.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void destroyMap() {
+        if (map == null) return;
+        map.destroy();
+        map = null;
+    }
+
+    private void onMapGone() {
+        destroyMap();
+        mapMsg.setText("Mapa spadla. Otevřete měření znovu, nebo měřte dál bez ní.");
+        mapMsg.setVisibility(View.VISIBLE);
+    }
+
+    private void updateMap() {
+        if (map == null) return;
+        if (!gps.hasPermission()) {
+            map.gpsMessage("Bez oprávnění k poloze se na mapě neukážu. Klepněte na stav GPS.");
+        } else if (!gps.enabled()) {
+            map.gpsMessage("Poloha (GPS) je v telefonu vypnutá.");
+        } else {
+            Location loc = gps.fresh();
+            if (loc != null) map.position(loc);
+            else map.gpsMessage("Čekám na polohu GPS…");
+        }
+    }
+
+    private void switchLayer() {
+        int next = (prefs.mapLayer() + 1) % LiveMap.LAYERS.length;
+        prefs.putInt("map_layer", next);
+        if (map != null) map.setLayer(next);
+        Ui.toast(this, LiveMap.LAYERS[next]);
+    }
+
+    // ------------------------------------------------------------------ jen mapa, sklon a Uložit
+
+    /** Schová (true) nebo vrátí (false) všechno kromě mapy, sklonu a tlačítka Uložit. */
+    private void setFocus(boolean on) {
+        if (focus == on) return;
+        focus = on;
+        ViewGroup root = findViewById(R.id.root);
+        TransitionManager.beginDelayedTransition(root, new AutoTransition().setDuration(180));
+        for (int id : EXTRAS) findViewById(id).setVisibility(on ? View.GONE : View.VISIBLE);
+        focusBtn.setImageResource(on ? R.drawable.ic_unfocus : R.drawable.ic_focus);
+        focusBtn.setContentDescription(getString(on ? R.string.show_all : R.string.focus));
+        updateBackCallback();
+        if (on) main.removeCallbacks(autoHide);
+        else poke();
+    }
+
+    /** Odpočet do schování ovládání začne znovu (každý dotyk). */
+    private void poke() {
+        main.removeCallbacks(autoHide);
+        int s = prefs.autoHideS();
+        if (started && !focus && s > 0) main.postDelayed(autoHide, s * 1000L);
+    }
+
+    private void autoHide() {
+        if (!started || focus) return;
+        if (!hasWindowFocus() || noteView.hasFocus()) {
+            poke(); // otevřený dialog nebo psaní poznámky: počkat
+            return;
+        }
+        setFocus(true);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) poke();
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) poke();
+    }
+
+    /** Zpět při schovaném ovládání ho jen vrátí (Android 13+ přes OnBackInvokedDispatcher). */
+    private void updateBackCallback() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (focus && backCallback == null) {
+            android.window.OnBackInvokedCallback cb = () -> setFocus(false);
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+            backCallback = cb;
+        } else if (!focus && backCallback != null) {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation") // od Androidu 13 řeší updateBackCallback
+    public void onBackPressed() {
+        // Jen do Androidu 12: aplikace má enableOnBackInvokedCallback, od 13 se tohle nevolá.
+        if (focus) setFocus(false);
+        else super.onBackPressed();
     }
 
     private void refreshChainage() {

@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -38,6 +39,12 @@ public final class MapActivity extends Activity {
         s.setDomStorageEnabled(false);
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                // Leaflet z aplikace místo unpkg.com: mapa se otevře i bez přístupu k internetu.
+                return LocalAssets.intercept(getApplicationContext(), request.getUrl().toString());
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // Odkazy (autorská práva mapy) do prohlížeče, ne sem.
                 try {
@@ -49,7 +56,7 @@ public final class MapActivity extends Activity {
         });
         ((FrameLayout) findViewById(R.id.web_holder)).addView(web);
         String html = Export.html(p, db.points(p.id), ExportActions.version(this));
-        web.loadDataWithBaseURL("https://sklony.local/", html, "text/html", "utf-8", null);
+        web.loadDataWithBaseURL(LocalAssets.BASE, html, "text/html", "utf-8", null);
     }
 
     @Override

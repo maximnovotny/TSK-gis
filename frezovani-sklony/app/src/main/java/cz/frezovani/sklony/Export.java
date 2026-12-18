@@ -288,8 +288,9 @@ public final class Export {
             first = false;
             b.append('[').append(coord(pt.lat)).append(',').append(coord(pt.lon)).append(',')
                     .append(Units.num(pt.slope, 2, false)).append(',')
-                    .append(js("#" + pt.seq + " · km " + Units.chainage(pt.chainage) + " · "
-                            + Units.pct(pt.slope) + " %" + (pt.note.isEmpty() ? "" : " · " + pt.note)))
+                    // Leaflet vkládá popis jako HTML: poznámku proto napřed escapovat.
+                    .append(js(html("#" + pt.seq + " · km " + Units.chainage(pt.chainage) + " · "
+                            + Units.pct(pt.slope) + " %" + (pt.note.isEmpty() ? "" : " · " + pt.note))))
                     .append(',').append(js(Units.pct(pt.slope))).append(']');
         }
         b.append("];var M=").append(Units.num(legendMax(s), 2, false)).append(";</script>\n");
