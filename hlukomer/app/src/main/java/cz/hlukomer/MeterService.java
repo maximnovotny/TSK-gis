@@ -14,6 +14,7 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -31,7 +32,11 @@ public final class MeterService extends Service {
         void onMeter();
     }
 
-    static final String CHANNEL = "mereni";
+    /** Kanál s běžnou důležitostí (bez zvuku): tiché oznámení by zámek často skryl. */
+    static final String CHANNEL = "hluk_zive";
+    private static final String OLD_CHANNEL = "mereni"; // verze 1.0, tichý
+    /** Žádost o „Live Update“ (Android 16): čip v liště a přední místo na zamčené obrazovce. */
+    static final String EXTRA_PROMOTED = "android.requestPromotedOngoing";
     private static final int NOTIFICATION = 1;
 
     /** Probíhající nebo poslední měření v tomto běhu aplikace (null = zatím žádné). */
@@ -81,7 +86,8 @@ public final class MeterService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (thread != null) return START_NOT_STICKY; // už měří
         Prefs prefs = new Prefs(this);
-        note = buildNotification();
+        long t0 = System.currentTimeMillis();
+        note = buildNotification(t0);
         try {
             if (Build.VERSION.SDK_INT >= 30) {
                 startForeground(NOTIFICATION, note.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -105,7 +111,7 @@ public final class MeterService extends Service {
         current = m;
         running = true;
         error = null;
-        startedAt = System.currentTimeMillis();
+        startedAt = t0;
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null) {
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hlukomer:mereni");
@@ -191,33 +197,48 @@ public final class MeterService extends Service {
             lastWidget = now;
             MeterWidget.updateAll(this);
         }
-        if (screen && now - lastNote >= 2000) {
+        // Oznámení je i na zamčené obrazovce (displej svítí = interaktivní): po 2 s.
+        // Se zhasnutým displejem jen po 15 s, kvůli Always-On displeji a Live Update.
+        if (now - lastNote >= (screen ? 2000 : 15000)) {
             lastNote = now;
             LevelMeter m = current;
             if (m != null && note != null) {
-                note.setContentText(text(m));
+                show(note, m);
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 if (nm != null) nm.notify(NOTIFICATION, note.build());
             }
         }
     }
 
-    static String text(LevelMeter m) {
-        String u = Weighting.unit(m.weighting);
-        return Levels.fmt(m.level()) + " " + u + " · LAeq " + Levels.fmt(m.leq()) + " · "
-                + Levels.duration(m.elapsedMs());
+    /** Nadpis „63,7 dB(A) · HLUK“, text „LAeq 66,9 · max 76,3“, barva podle kategorie. */
+    static void show(Notification.Builder b, LevelMeter m) {
+        double lvl = m.level();
+        boolean ok = !Double.isNaN(lvl) && !Double.isInfinite(lvl);
+        b.setContentTitle(Levels.fmt(lvl) + " " + Weighting.unit(m.weighting)
+                + (ok ? " · " + Levels.LABELS[Levels.category(lvl)] : ""));
+        double leq = m.leq();
+        b.setContentText(m.silent() ? "Mikrofon nedává žádný signál"
+                : Double.isNaN(leq) ? "Spouštím měření…" // prvních 0,25 s se do souhrnu nepočítá
+                : "LAeq " + Levels.fmt(leq) + " · max " + Levels.fmt(m.max()));
+        if (ok) b.setColor(Levels.color(lvl));
+        if (Build.VERSION.SDK_INT >= 36) b.setShortCriticalText(ok ? Math.round(lvl) + " dB" : "– dB"); // čip v liště
     }
 
-    private Notification.Builder buildNotification() {
+    private Notification.Builder buildNotification(long since) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "Měření hluku", NotificationManager.IMPORTANCE_LOW);
-                ch.setDescription("Zobrazuje se, dokud měření běží.");
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "Měření hluku",
+                        NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setDescription("Hodnoty měření, i na zamčené obrazovce. Bez zvuku.");
+                ch.setSound(null, null);
+                ch.enableVibration(false);
                 ch.setShowBadge(false);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                 nm.createNotificationChannel(ch);
             }
+            if (nm != null && nm.getNotificationChannel(OLD_CHANNEL) != null) nm.deleteNotificationChannel(OLD_CHANNEL);
             b = new Notification.Builder(this, CHANNEL);
         } else {
             b = new Notification.Builder(this);
@@ -226,14 +247,20 @@ public final class MeterService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), f);
         PendingIntent stopIt = PendingIntent.getBroadcast(this, 1,
                 new Intent(this, MeterWidget.class).setAction(MeterWidget.ACTION_STOP), f);
+        Bundle extras = new Bundle();
+        extras.putBoolean(EXTRA_PROMOTED, true);
         b.setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle("Měřím hluk")
                 .setContentText("Spouštím mikrofon…")
-                .setContentIntent(open)
+                .setContentIntent(open) // aplikace se otevře i nad zámkem (showWhenLocked)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_PUBLIC) // hodnoty i na zamčené obrazovce
+                .setWhen(since)
+                .setShowWhen(true)
+                .setUsesChronometer(true) // doba měření běží sama, i mezi obnoveními
                 .setColor(0xFFFF6D00)
+                .addExtras(extras)
                 .addAction(new Notification.Action.Builder(null, "Zastavit", stopIt).build());
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b;

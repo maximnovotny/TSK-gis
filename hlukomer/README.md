@@ -38,6 +38,31 @@ prázdné místo na ploše → Widgety → Hlukoměr.
 - Widget se obnovuje jednou za sekundu, jen když svítí displej. Se zhasnutým
   displejem měření běží dál, jen se nepřekresluje (šetří baterii).
 
+## Zamčená obrazovka
+
+Během měření jsou hodnoty vidět i bez odemykání:
+
+- **Oznámení na zamčené obrazovce**: nahoře hladina a kategorie („63,7 dB(A) ·
+  HLUK“), pod tím LAeq a maximum, vedle běžící doba měření. Tlačítko **Zastavit**
+  funguje i na zamčeném telefonu. Obnovuje se po 2 s, se zhasnutým displejem po
+  15 s (Always-On displej).
+- **Android 16: Live Update**: měření se ukáže jako průběžná aktivita (jako
+  navigace nebo minutka): ve stavové liště čip s hladinou („64 dB“) a oznámení
+  na přednějším místě zamčené obrazovky. Kde to telefon ještě neumí, zůstane
+  běžné oznámení. Live Update jde vypnout v nastavení oznámení aplikace.
+- **Klepnutí na oznámení** otevře měření přímo nad zámkem, bez odemykání
+  (Android 8.1+). Když necháte aplikaci otevřenou a telefon se zamkne, po
+  rozsvícení se během měření ukáže místo zámku, podobně jako navigace.
+- Bez měření se aplikace chová normálně: zámek ji zakryje. Po stisku ■ nad
+  zámkem zůstane výsledek vidět, dokud displej nezhasne.
+- Nad zámkem jde měřit, zastavit a kalibrovat. **Sdílet**, nastavení a přidání
+  widgetu chtějí nejdřív odemknout.
+
+Pokud oznámení na zámku nevidíte, zkontrolujte nastavení telefonu: Oznámení →
+Oznámení na zamčené obrazovce → zobrazovat (u Samsungu i „obsah“, nejen ikony).
+Klasické widgety na zamčené obrazovce telefony od Androidu 5 nepodporují. Widget je
+připravený i pro zámek tam, kde to systém nabízí (tablety s Androidem 15+).
+
 ## Co znamenají hodnoty
 
 | Údaj | Význam |
@@ -122,6 +147,8 @@ Testy pokrývají:
 - widget: spuštění z widgetu, velký a malý widget, zastavení z widgetu,
   uložený výsledek, chybějící oprávnění,
 - aplikaci: měření, kalibraci, sdílení CSV, zablokovaný mikrofon,
+- zamčenou obrazovku (na Androidu 16): oznámení s hodnotami a Live Update, zobrazení
+  nad zámkem jen během měření, sdílení až po odemknutí,
 - náhledy obrazovek a widgetů (`app/build/screens`).
 
 Mikrofon v testech nahrazuje simulovaný signál. Na skutečném telefonu aplikace

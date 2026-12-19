@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- previewLayout a targetCell* používá Android 12+, starší verze berou previewImage a minWidth. -->
+<!-- previewLayout a targetCell* používá Android 12+, starší verze berou previewImage a minWidth.
+     keyguard: kde systém dovolí widgety na zamčené obrazovce (tablety s Androidem 15+). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_desc"
@@ -14,5 +15,5 @@
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     tools:ignore="UnusedAttribute" />

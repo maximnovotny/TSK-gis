@@ -9,6 +9,10 @@ import static org.robolectric.Shadows.shadowOf;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.Application;
+import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.net.Uri;
@@ -31,6 +35,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowAppWidgetManager;
 import org.robolectric.shadows.ShadowAudioRecord;
+import org.robolectric.shadows.ShadowKeyguardManager;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -257,6 +262,60 @@ public class AppTest {
         a.findViewById(R.id.opt_weight).performClick();
         assertEquals(Weighting.Z, new Prefs(app).weighting());
         c.pause().stop().destroy();
+    }
+
+    @Test
+    @Config(sdk = 36) // Android 16: Live Update (čip v liště)
+    public void measurementShowsOnLockScreen() throws Exception {
+        ShadowAudioRecord.setSource(sine(2500 / Math.pow(10, 10 / 20.0))); // 80 dB
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = c.get();
+        assertFalse("bez měření zámek aplikaci zakryje", shadowOf(a).getShowWhenLocked());
+        a.findViewById(R.id.toggle).performClick();
+        runService(3);
+        assertTrue("během měření je vidět i na zamčené obrazovce", shadowOf(a).getShowWhenLocked());
+
+        // Oznámení: veřejné (hodnoty i na zámku), žádost o Live Update, kanál bez zvuku
+        NotificationManager nm = app.getSystemService(NotificationManager.class);
+        waitFor(() -> { // oznámení se obnovuje po 2 s
+            Notification x = shadowOf(nm).getNotification(1);
+            return x != null && String.valueOf(x.extras.getCharSequence(Notification.EXTRA_TEXT)).startsWith("LAeq");
+        }, 6000);
+        Notification n = shadowOf(nm).getNotification(1);
+        assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility);
+        assertTrue(n.extras.getBoolean(MeterService.EXTRA_PROMOTED));
+        assertTrue((n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
+        String title = n.extras.getCharSequence(Notification.EXTRA_TITLE).toString();
+        assertTrue(title, title.matches("(79,9|80,0|80,1) dB\\(A\\) · SILNÝ HLUK"));
+        String body = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString();
+        assertTrue(body, body.startsWith("LAeq 80,0 · max 80,"));
+        assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER));
+        assertTrue(n.getShortCriticalText(), n.getShortCriticalText().matches("80 dB"));
+        assertEquals(MeterService.startedAt, n.when);
+        NotificationChannel ch = nm.getNotificationChannel(MeterService.CHANNEL);
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, ch.getImportance());
+        assertEquals(null, ch.getSound());
+        assertEquals(Notification.VISIBILITY_PUBLIC, ch.getLockscreenVisibility());
+
+        // Sdílet na zamčeném telefonu: nejdřív odemknout, pak teprve výběr aplikace
+        ShadowKeyguardManager km = shadowOf(app.getSystemService(KeyguardManager.class));
+        km.setKeyguardLocked(true);
+        Robolectric.setupContentProvider(ShareProvider.class, ShareProvider.AUTHORITY);
+        a.findViewById(R.id.share).performClick();
+        assertEquals(null, shadowOf(a).getNextStartedActivity());
+        km.setKeyguardLocked(false); // uživatel odemkl
+        Intent chooser = shadowOf(a).getNextStartedActivity();
+        assertNotNull(chooser);
+        assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
+
+        // ■: výsledek zůstane na zámku vidět, po zhasnutí displeje už aplikaci zámek zakryje
+        a.findViewById(R.id.toggle).performClick();
+        service.destroy();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(shadowOf(a).getShowWhenLocked());
+        c.pause().stop();
+        assertFalse(shadowOf(a).getShowWhenLocked());
+        c.destroy();
     }
 
     @Test

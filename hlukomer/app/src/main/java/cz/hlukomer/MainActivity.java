@@ -3,6 +3,7 @@ package cz.hlukomer;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.KeyguardManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -43,6 +45,13 @@ public final class MainActivity extends Activity implements MeterService.Listene
     private HistoryView history;
     private TextView calValue, calLive; // otevřený dialog kalibrace
     private long lastHistory;
+    /**
+     * Zobrazit nad zamčenou obrazovkou? V manifestu ano (oznámení měření pak aplikaci otevře
+     * bez odemykání), za chodu jen během měření a do zhasnutí po něm.
+     */
+    private boolean lockShown = Build.VERSION.SDK_INT >= 27;
+    private boolean started;
+    private final MeterService.Listener lockWatch = this::overLock; // i když je obrazovka skrytá
 
     @Override
     protected void onCreate(Bundle state) {
@@ -80,7 +89,7 @@ public final class MainActivity extends Activity implements MeterService.Listene
             if (MeterService.running) MeterService.stop(this);
             else startMeasuring();
         });
-        findViewById(R.id.share).setOnClickListener(v -> share());
+        findViewById(R.id.share).setOnClickListener(v -> unlocked(this::share));
         findViewById(R.id.more).setOnClickListener(this::menu);
         optWeight.setOnClickListener(v -> {
             if (busy()) return;
@@ -107,7 +116,49 @@ public final class MainActivity extends Activity implements MeterService.Listene
                     .show();
         });
         optCal.setOnClickListener(v -> calibrate());
-        if (state == null && getIntent().getBooleanExtra(EXTRA_START, false)) startMeasuring();
+        boolean start = state == null && getIntent().getBooleanExtra(EXTRA_START, false);
+        started = start; // ● z widgetu na zámku: obrazovka s žádostí o mikrofon musí být vidět
+        overLock();
+        MeterService.listen(lockWatch);
+        if (start) startMeasuring();
+    }
+
+    @Override
+    protected void onDestroy() {
+        MeterService.unlisten(lockWatch);
+        super.onDestroy();
+    }
+
+    /**
+     * Během měření je obrazovka vidět i na zamčeném telefonu (jako navigace). Po zastavení
+     * zůstane, dokud displej nezhasne, ať je vidět výsledek; bez měření ji zámek zakryje.
+     */
+    private void overLock() {
+        boolean want = MeterService.running || (started && lockShown);
+        if (want == lockShown) return;
+        lockShown = want;
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(want);
+        } else if (want) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        }
+    }
+
+    /** Sdílení a nastavení otevírají jiné aplikace: na zamčeném telefonu nejdřív odemknout. */
+    private void unlocked(Runnable then) {
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && km != null && km.isKeyguardLocked()) {
+            km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+                @Override
+                public void onDismissSucceeded() {
+                    then.run();
+                }
+            });
+        } else {
+            then.run();
+        }
     }
 
     @Override
@@ -119,6 +170,8 @@ public final class MainActivity extends Activity implements MeterService.Listene
     @Override
     protected void onStart() {
         super.onStart();
+        started = true;
+        overLock();
         MeterService.listen(this);
         refresh();
     }
@@ -126,6 +179,8 @@ public final class MainActivity extends Activity implements MeterService.Listene
     @Override
     protected void onStop() {
         MeterService.unlisten(this);
+        started = false;
+        overLock();
         super.onStop();
     }
 
@@ -172,8 +227,8 @@ public final class MainActivity extends Activity implements MeterService.Listene
             new AlertDialog.Builder(this)
                     .setTitle("Mikrofon je zakázaný")
                     .setMessage("Hlukoměr měří mikrofonem. Povolte ho v nastavení aplikace: Oprávnění → Mikrofon.")
-                    .setPositiveButton("Otevřít nastavení", (d, w) -> startActivity(
-                            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))))
+                    .setPositiveButton("Otevřít nastavení", (d, w) -> unlocked(() -> startActivity(
+                            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))))
                     .setNegativeButton("Zrušit", null)
                     .show();
         } else {
@@ -352,7 +407,7 @@ public final class MainActivity extends Activity implements MeterService.Listene
         m.getMenu().add(0, 3, 0, "Jak přesně telefon měří");
         m.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
-                case 1: addWidget(); return true;
+                case 1: unlocked(this::addWidget); return true;
                 case 2: calibrate(); return true;
                 case 3: about(); return true;
                 default: return false;
