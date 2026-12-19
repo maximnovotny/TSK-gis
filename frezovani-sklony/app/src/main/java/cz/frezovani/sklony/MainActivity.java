@@ -152,7 +152,7 @@ public final class MainActivity extends ThemedActivity {
                 String head = ok ? "Vše v toleranci" : s.outOfTol + " mimo toleranci";
                 android.text.SpannableString t = new android.text.SpannableString(head + " · "
                         + sub.replace("Naposledy", "naposledy"));
-                t.setSpan(new android.text.style.ForegroundColorSpan(getColor(ok ? R.color.ok_text : R.color.bad_text)),
+                t.setSpan(new android.text.style.ForegroundColorSpan(Ui.color(MainActivity.this, ok ? R.attr.c_ok_text : R.attr.c_bad_text)),
                         0, head.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 t.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
                         0, head.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

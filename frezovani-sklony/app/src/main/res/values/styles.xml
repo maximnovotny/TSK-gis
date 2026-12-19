@@ -13,7 +13,7 @@
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textSize">21sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/on_panel</item>
+        <item name="android:textColor">?attr/c_on_panel</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
     </style>
@@ -21,7 +21,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">13sp</item>
-        <item name="android:textColor">@color/on_panel2</item>
+        <item name="android:textColor">?attr/c_on_panel2</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
         <item name="android:fontFeatureSettings">tnum</item>
@@ -31,7 +31,7 @@
         <item name="android:layout_height">56dp</item>
         <item name="android:background">@drawable/icon_btn</item>
         <item name="android:scaleType">center</item>
-        <item name="android:tint">@color/on_panel</item>
+        <item name="android:tint">?attr/c_on_panel</item>
     </style>
     <!-- Popisek velkými písmeny s prostrkáním („SKLON“, „STANIČENÍ KM“). -->
     <style name="Caps">
@@ -41,7 +41,7 @@
         <item name="android:textSize">11sp</item>
         <item name="android:letterSpacing">0.1</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:textColor">@color/text2</item>
+        <item name="android:textColor">?attr/c_text2</item>
         <item name="android:singleLine">true</item>
     </style>
     <!-- Čísla: úzké tučné písmo, všechny číslice stejně široké. -->
@@ -51,7 +51,7 @@
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFeatureSettings">tnum</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">?attr/c_text</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:singleLine">true</item>
     </style>
@@ -59,7 +59,7 @@
     <style name="BtnPrimary">
         <item name="android:layout_height">64dp</item>
         <item name="android:background">@drawable/btn_primary</item>
-        <item name="android:textColor">@color/on_accent</item>
+        <item name="android:textColor">?attr/c_on_accent</item>
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textSize">21sp</item>
         <item name="android:textStyle">bold</item>
@@ -73,28 +73,28 @@
     <style name="BtnPanel">
         <item name="android:layout_height">64dp</item>
         <item name="android:background">@drawable/btn_panel</item>
-        <item name="android:textColor">@color/on_panel</item>
+        <item name="android:textColor">?attr/c_on_panel</item>
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textSize">18sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.04</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:stateListAnimator">@null</item>
-        <item name="android:drawableTint">@color/on_panel</item>
+        <item name="android:drawableTint">?attr/c_on_panel</item>
         <item name="android:paddingStart">12dp</item>
         <item name="android:paddingEnd">12dp</item>
     </style>
     <!-- Údaj na pultu: popisek a hodnota. -->
     <style name="InfoLabel" parent="Caps">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:textColor">@color/on_panel2</item>
+        <item name="android:textColor">?attr/c_on_panel2</item>
         <item name="android:gravity">center</item>
     </style>
     <style name="InfoValue" parent="Num">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_marginTop">2dp</item>
         <item name="android:textSize">26sp</item>
-        <item name="android:textColor">@color/on_panel</item>
+        <item name="android:textColor">?attr/c_on_panel</item>
         <item name="android:gravity">center</item>
     </style>
     <!-- Semafor (stav latě): plná barva, ikona a krátký text velkým písmem. -->
@@ -128,21 +128,21 @@
         <item name="android:layout_marginBottom">12dp</item>
         <item name="android:background">@drawable/map_btn</item>
         <item name="android:elevation">4dp</item>
-        <item name="android:tint">@color/on_panel</item>
+        <item name="android:tint">?attr/c_on_panel</item>
     </style>
     <!-- Malý štítek na kartě úseku (počet bodů, délka, průměr). -->
     <style name="CardChip">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">26dp</item>
         <item name="android:background">@drawable/chip_bg</item>
-        <item name="android:backgroundTint">@color/chip</item>
+        <item name="android:backgroundTint">?attr/c_chip</item>
         <item name="android:gravity">center</item>
         <item name="android:paddingStart">9dp</item>
         <item name="android:paddingEnd">9dp</item>
         <item name="android:fontFamily">sans-serif-condensed</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textSize">14sp</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">?attr/c_text</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:singleLine">true</item>
     </style>

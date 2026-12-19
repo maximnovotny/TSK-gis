@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barvy jako atributy motivu: Slunce a Noc berou @color z values / values-night, CRT je přepíše. -->
+<resources>
+    <attr name="c_bg" format="color" />
+    <attr name="c_canvas" format="color" />
+    <attr name="c_surface" format="color" />
+    <attr name="c_text" format="color" />
+    <attr name="c_text2" format="color" />
+    <attr name="c_divider" format="color" />
+    <attr name="c_hairline" format="color" />
+    <attr name="c_card_line" format="color" />
+    <attr name="c_accent" format="color" />
+    <attr name="c_accent_pressed" format="color" />
+    <attr name="c_on_accent" format="color" />
+    <attr name="c_accent_text" format="color" />
+    <attr name="c_panel" format="color" />
+    <attr name="c_panel2" format="color" />
+    <attr name="c_panel_pressed" format="color" />
+    <attr name="c_panel_line" format="color" />
+    <attr name="c_on_panel" format="color" />
+    <attr name="c_on_panel2" format="color" />
+    <attr name="c_sem_good" format="color" />
+    <attr name="c_on_good" format="color" />
+    <attr name="c_sem_warn" format="color" />
+    <attr name="c_on_warn" format="color" />
+    <attr name="c_sem_bad" format="color" />
+    <attr name="c_on_bad" format="color" />
+    <attr name="c_led_good" format="color" />
+    <attr name="c_led_warn" format="color" />
+    <attr name="c_gauge_track" format="color" />
+    <attr name="c_gauge_tick" format="color" />
+    <attr name="c_gauge_neg" format="color" />
+    <attr name="c_gauge_pos" format="color" />
+    <attr name="c_knob_ok" format="color" />
+    <attr name="c_knob_wait" format="color" />
+    <attr name="c_tol_band" format="color" />
+    <attr name="c_gauge_band" format="color" />
+    <attr name="c_ok_text" format="color" />
+    <attr name="c_bad_text" format="color" />
+    <attr name="c_gauge_mid" format="color" />
+    <attr name="c_chip" format="color" />
+    <attr name="c_highlight" format="color" />
+    <attr name="c_series" format="color" />
+    <attr name="c_grid" format="color" />
+    <attr name="c_axis" format="color" />
+    <attr name="c_map_bg" format="color" />
+    <!-- Znak v hlavičce: čtverec, lať, bublina libely. -->
+    <attr name="c_logo_bg" format="color" />
+    <attr name="c_logo_fg" format="color" />
+    <attr name="c_logo_dot" format="color" />
+    <!-- Záře písma na CRT displeji. -->
+    <attr name="c_glow" format="color" />
+    <!-- Motiv CRT (zelený displej): scan-linky, záře, zelená mapa. -->
+    <attr name="crt" format="boolean" />
+</resources>

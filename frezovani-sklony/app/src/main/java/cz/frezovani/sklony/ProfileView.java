@@ -47,7 +47,7 @@ public final class ProfileView extends View {
     public ProfileView(Context c, AttributeSet a) {
         super(c, a);
         density = c.getResources().getDisplayMetrics().density;
-        int series = c.getColor(R.color.series);
+        int series = Ui.color(c, R.attr.c_series);
         line.setColor(series);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(2.5f * density);
@@ -56,28 +56,29 @@ public final class ProfileView extends View {
         ring.setColor(series);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(1.5f * density);
-        sel.setColor(c.getColor(R.color.accent));
+        sel.setColor(Ui.color(c, R.attr.c_accent));
         sel.setStyle(Paint.Style.STROKE);
         sel.setStrokeWidth(3 * density);
-        grid.setColor(c.getColor(R.color.grid));
+        grid.setColor(Ui.color(c, R.attr.c_grid));
         grid.setStrokeWidth(density);
-        zero.setColor(c.getColor(R.color.axis));
+        zero.setColor(Ui.color(c, R.attr.c_axis));
         zero.setStrokeWidth(1.5f * density);
-        text.setColor(c.getColor(R.color.text2));
+        text.setColor(Ui.color(c, R.attr.c_text2));
         text.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD));
         text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12,
                 getResources().getDisplayMetrics()));
-        band.setColor(c.getColor(R.color.tol_band));
-        goal.setColor(c.getColor(R.color.ok_text));
+        band.setColor(Ui.color(c, R.attr.c_tol_band));
+        goal.setColor(Ui.color(c, R.attr.c_ok_text));
         goal.setStyle(Paint.Style.STROKE);
         goal.setStrokeWidth(1.5f * density);
         goal.setPathEffect(new android.graphics.DashPathEffect(new float[]{6 * density, 4 * density}, 0));
-        miss.setColor(c.getColor(R.color.bad_text));
+        miss.setColor(Ui.color(c, R.attr.c_bad_text));
         miss.setStyle(Paint.Style.STROKE);
         miss.setStrokeWidth(2.5f * density);
+        if (Ui.crt(c)) line.setShadowLayer(3 * density, 0, 0, Ui.color(c, R.attr.c_glow)); // zelený displej: čára září
         // Plocha mezi čarou a nulou: nad nulou červeně (klesá vpravo), pod nulou modře.
-        posArea = (c.getColor(R.color.gauge_pos) & 0x00FFFFFF) | 0x2E000000;
-        negArea = (c.getColor(R.color.gauge_neg) & 0x00FFFFFF) | 0x2E000000;
+        posArea = (Ui.color(c, R.attr.c_gauge_pos) & 0x00FFFFFF) | 0x2E000000;
+        negArea = (Ui.color(c, R.attr.c_gauge_neg) & 0x00FFFFFF) | 0x2E000000;
     }
 
     void setOnPick(OnPick p) {

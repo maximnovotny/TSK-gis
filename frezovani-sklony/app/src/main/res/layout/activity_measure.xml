@@ -79,7 +79,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@color/map_bg">
+        android:background="?attr/c_map_bg">
 
         <FrameLayout
             android:id="@+id/map_holder"
@@ -92,7 +92,7 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:padding="24dp"
-            android:textColor="@color/text2"
+            android:textColor="?attr/c_text2"
             android:textSize="16sp"
             android:visibility="gone" />
 
@@ -183,7 +183,7 @@
                             android:layout_marginStart="3dp"
                             android:layout_marginBottom="9dp"
                             android:text="%"
-                            android:textColor="@color/text2"
+                            android:textColor="?attr/c_text2"
                             android:textSize="30sp" />
                     </LinearLayout>
 
@@ -234,7 +234,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:gravity="center"
-                android:textColor="@color/text2"
+                android:textColor="?attr/c_text2"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -246,7 +246,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/focus"
             android:src="@drawable/ic_focus"
-            android:tint="@color/text"
+            android:tint="?attr/c_text"
             android:visibility="gone" />
     </FrameLayout>
 
@@ -289,7 +289,7 @@
             <View
                 android:layout_width="1dp"
                 android:layout_height="36dp"
-                android:background="@color/panel_line" />
+                android:background="?attr/c_panel_line" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -303,7 +303,7 @@
             <View
                 android:layout_width="1dp"
                 android:layout_height="36dp"
-                android:background="@color/panel_line" />
+                android:background="?attr/c_panel_line" />
 
             <!-- Cílový sklon: klepnutím se nastaví. -->
             <LinearLayout
@@ -323,7 +323,7 @@
             <View
                 android:layout_width="1dp"
                 android:layout_height="36dp"
-                android:background="@color/panel_line" />
+                android:background="?attr/c_panel_line" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -374,8 +374,8 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="12dp"
                 android:singleLine="true"
-                android:textColor="@color/on_panel"
-                android:textColorHint="@color/on_panel2"
+                android:textColor="?attr/c_on_panel"
+                android:textColorHint="?attr/c_on_panel2"
                 android:textSize="17sp" />
 
             <ImageButton
@@ -385,7 +385,7 @@
                 android:background="@drawable/btn_panel"
                 android:contentDescription="@string/undo"
                 android:src="@drawable/ic_undo"
-                android:tint="@color/on_panel" />
+                android:tint="?attr/c_on_panel" />
         </LinearLayout>
 
         <Button

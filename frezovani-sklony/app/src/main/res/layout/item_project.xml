@@ -35,7 +35,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-condensed"
                 android:maxLines="2"
-                android:textColor="@color/text"
+                android:textColor="?attr/c_text"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
                 android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:singleLine="true"
-                android:textColor="@color/text2"
+                android:textColor="?attr/c_text2"
                 android:textSize="14sp" />
 
             <LinearLayout
@@ -67,7 +67,7 @@
                 android:layout_marginTop="8dp"
                 android:fontFeatureSettings="tnum"
                 android:singleLine="true"
-                android:textColor="@color/text2"
+                android:textColor="?attr/c_text2"
                 android:textSize="12sp" />
         </LinearLayout>
 

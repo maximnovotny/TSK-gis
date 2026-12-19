@@ -32,6 +32,20 @@ body,.leaflet-container{background:#d9dde1;font:13px/1.35 system-ui,Roboto,sans-
 .night .leaflet-control-attribution{background:rgba(0,0,0,.7);color:#7a2e18}
 .night .leaflet-control-attribution a{color:#a8462a}
 .night .leaflet-popup-content-wrapper,.night .leaflet-popup-tip{background:#1a0600;color:#e8673c}
+/* CRT: mapa jako zelený monochromatický displej, popisky svítí. Body si nechávají modrou/červenou (směr sklonu). */
+.crt,.crt .leaflet-container{background:#041a0b}
+.crt .leaflet-tile-pane{filter:none}
+.crt .leaflet-layer.sat{filter:grayscale(1) contrast(1.1) brightness(.38) sepia(1) hue-rotate(72deg) saturate(2.4)}
+/* OSM je světlá: obrátit, ať je podklad tmavý a ulice svítí */
+.crt .leaflet-layer.osm{filter:invert(1) grayscale(1) contrast(1.1) brightness(.85) sepia(1) hue-rotate(72deg) saturate(2.4)}
+.crt .leaflet-overlay-pane,.crt .leaflet-marker-pane{opacity:1}
+.crt .leaflet-tooltip.lbl{background:rgba(2,18,10,.92);color:#9cffad;box-shadow:0 0 0 1px #1f6b36;
+  text-shadow:0 0 6px rgba(156,255,173,.7)}
+.crt .leaflet-tooltip.lbl.bad{color:#ff7a62;box-shadow:0 0 0 2px #ff7a62;text-shadow:0 0 6px rgba(255,122,98,.6)}
+.crt #msg{background:rgba(2,18,10,.92);color:#9cffad;box-shadow:0 0 0 1px #1f6b36;text-shadow:0 0 6px rgba(156,255,173,.6)}
+.crt .leaflet-control-attribution{background:rgba(2,18,10,.7);color:#3e9e56}
+.crt .leaflet-control-attribution a{color:#5bcb72}
+.crt .leaflet-popup-content-wrapper,.crt .leaflet-popup-tip{background:#082914;color:#9cffad}
 </style>
 </head>
 <body class="__NIGHT__">
@@ -46,9 +60,9 @@ map.setView([49.8, 15.5], 7);
 
 var LAY = [
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    {maxZoom: 21, maxNativeZoom: 19, attribution: 'Snímky &copy; Esri'}),
+    {maxZoom: 21, maxNativeZoom: 19, className: 'sat', attribution: 'Snímky &copy; Esri'}),
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    {maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; přispěvatelé OpenStreetMap'})
+    {maxZoom: 21, maxNativeZoom: 19, className: 'osm', attribution: '&copy; přispěvatelé OpenStreetMap'})
 ];
 var cur = null;
 function layer(i) {
@@ -89,6 +103,7 @@ function col(s) {
 
 /* Změřené body: P = [[lat, lon, sklon, popis, popisek, mimo toleranci 0/1], ...] podle pořadí. */
 var group = L.layerGroup().addTo(map), marks = [], fitted = false;
+var crt = document.body.classList.contains('crt');
 function pts(P, m) {
   M = m || 1;
   group.clearLayers();
@@ -97,14 +112,14 @@ function pts(P, m) {
     var line = P.map(function (p) { return [p[0], p[1]]; });
     /* tmavý lem + bílá čára: vidět na leteckém snímku i na světlé mapě */
     L.polyline(line, {color: '#191919', weight: 5, opacity: .35, interactive: false}).addTo(group);
-    L.polyline(line, {color: '#ffffff', weight: 2.5, opacity: .9, interactive: false}).addTo(group);
+    L.polyline(line, {color: crt ? '#9cffad' : '#ffffff', weight: 2.5, opacity: .9, interactive: false}).addTo(group);
   }
-  var badCol = document.body.classList.contains('night') ? '#ff5a48' : '#c40000';
+  var badCol = crt ? '#ff7a62' : document.body.classList.contains('night') ? '#ff5a48' : '#c40000';
   P.forEach(function (p, i) {
     var last = i === P.length - 1;
     if (p[5]) L.circleMarker([p[0], p[1]], {radius: last ? 14 : 12, color: badCol, weight: 3, fill: false,
       interactive: false}).addTo(group);
-    var mk = L.circleMarker([p[0], p[1]], {radius: last ? 9 : 7, color: '#30343a', weight: last ? 2.5 : 1.5,
+    var mk = L.circleMarker([p[0], p[1]], {radius: last ? 9 : 7, color: crt ? '#9cffad' : '#30343a', weight: last ? 2.5 : 1.5,
       fillColor: col(p[2]), fillOpacity: 1})
       .bindPopup(p[3])
       .bindTooltip(p[4], {permanent: true, direction: 'right', className: p[5] ? 'lbl bad' : 'lbl',

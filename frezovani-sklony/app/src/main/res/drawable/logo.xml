@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Znak aplikace do hlavičky: oranžový čtverec s latí na skloněné vozovce (jako ikona). -->
+<!-- Znak aplikace do hlavičky: čtverec s latí na skloněné vozovce (jako ikona). Barvy podle motivu:
+     Slunce oranžová, Noc tlumená, CRT svítící zelená. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="40dp" android:height="40dp"
     android:viewportWidth="72" android:viewportHeight="72">
-    <path android:fillColor="#FFFF6A00" android:pathData="M16,0h40a16,16 0,0 1,16 16v40a16,16 0,0 1,-16 16h-40a16,16 0,0 1,-16 -16v-40a16,16 0,0 1,16 -16z" />
+    <path android:fillColor="?attr/c_logo_bg" android:pathData="M16,0h40a16,16 0,0 1,16 16v40a16,16 0,0 1,-16 16h-40a16,16 0,0 1,-16 -16v-40a16,16 0,0 1,16 -16z" />
     <group android:translateX="-18" android:translateY="-26">
         <path android:fillColor="#66000000" android:pathData="M30,72L80,72L80,59.5Z" />
-        <path android:fillColor="#FF16191D" android:pathData="M27.3,64.1L81.3,50.6L82.7,56.4L28.7,69.9Z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M52.4,60.25a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0z" />
-        <path android:fillColor="#FF16191D" android:pathData="M26,72h56v3h-56z" />
+        <path android:fillColor="?attr/c_logo_fg" android:pathData="M27.3,64.1L81.3,50.6L82.7,56.4L28.7,69.9Z" />
+        <path android:fillColor="?attr/c_logo_dot" android:pathData="M52.4,60.25a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0z" />
+        <path android:fillColor="?attr/c_logo_fg" android:pathData="M26,72h56v3h-56z" />
     </group>
 </vector>

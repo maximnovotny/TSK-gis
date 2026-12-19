@@ -32,9 +32,10 @@ public final class SettingsActivity extends ThemedActivity {
     };
 
     private static final String[] THEMES = {
-            "Podle telefonu",
+            "Podle telefonu (tmavý = naposledy zvolená Noc nebo CRT)",
             "Slunce – bílá a černá, nejčitelnější venku",
             "Noc – černá a tlumená červená, neoslňuje",
+            "CRT – světle zelená na tmavě zelené, jako starý displej",
     };
     private static final int[] HIDE_S = {0, 5, 10, 20};
     private static final String[] HIDE_LABELS = {
@@ -65,7 +66,7 @@ public final class SettingsActivity extends ThemedActivity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         ImageButton back = new ImageButton(this);
         back.setImageResource(R.drawable.ic_back);
-        back.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.on_panel)));
+        back.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.color(this, R.attr.c_on_panel)));
         back.setContentDescription(getString(R.string.back));
         back.setBackgroundResource(R.drawable.icon_btn);
         back.setOnClickListener(v -> finish());
@@ -74,7 +75,7 @@ public final class SettingsActivity extends ThemedActivity {
         title.setText(R.string.settings);
         title.setTextSize(21);
         title.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD));
-        title.setTextColor(getColor(R.color.on_panel));
+        title.setTextColor(Ui.color(this, R.attr.c_on_panel));
         header.addView(title);
         top.addView(header, new LinearLayout.LayoutParams(-1, Ui.dp(this, 64)));
         root.addView(top, new LinearLayout.LayoutParams(-1, -2));
@@ -137,7 +138,7 @@ public final class SettingsActivity extends ThemedActivity {
 
         section("Displej a zvuk");
         choice("Režim displeje", THEMES, prefs.themeMode(), i -> {
-            prefs.putInt("theme", i);
+            prefs.setTheme(i);
             recreate();
         });
         toggle("Pípnout, když se lať ustálí", "Pak stačí stisknout Uložit, není třeba koukat na displej.",
@@ -189,7 +190,7 @@ public final class SettingsActivity extends ThemedActivity {
         t.setLetterSpacing(0.1f);
         t.setTextSize(12);
         t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
-        t.setTextColor(getColor(R.color.accent_text));
+        t.setTextColor(Ui.color(this, R.attr.c_accent_text));
         t.setPadding(Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 8));
         content.addView(t);
         group = new LinearLayout(this);
@@ -203,7 +204,7 @@ public final class SettingsActivity extends ThemedActivity {
     private void addToGroup(android.view.View v) {
         if (group.getChildCount() > 0) {
             android.view.View line = new android.view.View(this);
-            line.setBackgroundColor(getColor(R.color.hairline));
+            line.setBackgroundColor(Ui.color(this, R.attr.c_hairline));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)));
             lp.setMarginStart(Ui.dp(this, 16));
             group.addView(line, lp);
@@ -225,13 +226,13 @@ public final class SettingsActivity extends ThemedActivity {
         TextView l = new TextView(this);
         l.setText(label);
         l.setTextSize(17);
-        l.setTextColor(getColor(R.color.text));
+        l.setTextColor(Ui.color(this, R.attr.c_text));
         texts.addView(l);
         if (sub != null && !sub.isEmpty()) {
             TextView s = new TextView(this);
             s.setText(sub);
             s.setTextSize(14);
-            s.setTextColor(getColor(R.color.text2));
+            s.setTextColor(Ui.color(this, R.attr.c_text2));
             texts.addView(s);
         }
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
@@ -296,7 +297,7 @@ public final class SettingsActivity extends ThemedActivity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(14);
-        t.setTextColor(getColor(R.color.text2));
+        t.setTextColor(Ui.color(this, R.attr.c_text2));
         t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         t.setLineSpacing(0, 1.15f);
         addToGroup(t);

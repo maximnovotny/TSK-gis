@@ -75,6 +75,15 @@ public class ScreenshotTest {
         }
     }
 
+    /** CRT bez řádkování: mapa se do náhledu dokreslí pod něj a řádkování se přidá až potom. */
+    private static void saveRaw(Activity a, String name) throws Exception {
+        android.widget.FrameLayout content = a.findViewById(android.R.id.content);
+        android.graphics.drawable.Drawable fg = content.getForeground();
+        content.setForeground(null);
+        save(a, name + "_raw");
+        content.setForeground(fg);
+    }
+
     /** Kde je na snímku mapa (WebView Robolectric nekreslí, mapa se do náhledu dokreslí zvlášť). */
     private static void rect(Activity a, String name) throws Exception {
         View m = a.findViewById(R.id.map_frame);
@@ -157,6 +166,28 @@ public class ScreenshotTest {
         run(600);
         save(night, "2d_noc_mapa");
         rect(night, "2d_noc_mapa");
+
+        // CRT: světle zelená na tmavě zelené
+        prefs.setTheme(Prefs.THEME_CRT);
+        Activity crt = Robolectric.buildActivity(MeasureActivity.class, mi).setup().get();
+        run(2300);
+        loc.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        shadowOf(lm).simulateLocation(loc);
+        run(200);
+        save(crt, "2e_crt");
+        saveRaw(crt, "2e_crt");
+        rect(crt, "2e_crt");
+        crt.findViewById(R.id.map_focus).performClick();
+        run(600);
+        save(crt, "2f_crt_mapa");
+        saveRaw(crt, "2f_crt_mapa");
+        rect(crt, "2f_crt_mapa");
+        save(Robolectric.buildActivity(MainActivity.class).setup().get(), "1b_crt_useky");
+        Activity crtProject = Robolectric.buildActivity(ProjectActivity.class,
+                new Intent(app, ProjectActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, p.id)).setup().get();
+        shadowOf(Looper.getMainLooper()).idle();
+        save(crtProject, "3c_crt_body");
+        save(Robolectric.buildActivity(SettingsActivity.class).setup().get(), "4b_crt_nastaveni");
         prefs.putInt("theme", Prefs.THEME_SUN);
 
         Intent pi = new Intent(app, ProjectActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, p.id);

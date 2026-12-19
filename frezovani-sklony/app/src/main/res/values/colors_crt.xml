@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Režim CRT: světle zelený fosfor na tmavě zelené, jako starý monitor. Hlavní tlačítko inverzně
+  (tmavé písmo na svítící zelené). Semafor zůstává zelená / jantarová / červená, sklony jednou barvou
+  jako v noci. Barvy přebírá styl Crt (themes.xml) přes atributy c_….
+-->
+<resources>
+    <color name="crt_bg">#FF06210F</color>
+    <color name="crt_canvas">#FF041A0B</color>
+    <color name="crt_surface">#FF082914</color>
+    <color name="crt_text">#FF9CFFAD</color>
+    <color name="crt_text2">#FF5BCB72</color>
+    <color name="crt_divider">#FF1F6B36</color>
+    <color name="crt_hairline">#FF113A1D</color>
+    <color name="crt_card_line">#FF1C5A2E</color>
+    <color name="crt_accent">#FF8CFF9E</color>
+    <color name="crt_accent_pressed">#FFC8FFD0</color>
+    <color name="crt_on_accent">#FF021A0A</color>
+    <color name="crt_accent_text">#FF9CFFAD</color>
+    <color name="crt_panel">#FF02120A</color>
+    <color name="crt_panel2">#FF0A3018</color>
+    <color name="crt_panel_pressed">#FF124424</color>
+    <color name="crt_panel_line">#FF175C2F</color>
+    <color name="crt_on_panel">#FF9CFFAD</color>
+    <color name="crt_on_panel2">#FF5BCB72</color>
+    <color name="crt_sem_good">#FF0D4A22</color>
+    <color name="crt_on_good">#FFB4FFC0</color>
+    <color name="crt_sem_warn">#FF403200</color>
+    <color name="crt_on_warn">#FFFFD45A</color>
+    <color name="crt_sem_bad">#FF4A1008</color>
+    <color name="crt_on_bad">#FFFF7A62</color>
+    <color name="crt_led_good">#FF9CFFAD</color>
+    <color name="crt_led_warn">#FFFFD45A</color>
+    <color name="crt_gauge_track">#FF0C3519</color>
+    <color name="crt_gauge_tick">#FF3E9E56</color>
+    <color name="crt_gauge_neg">#FF9CFFAD</color>
+    <color name="crt_gauge_pos">#FF9CFFAD</color>
+    <color name="crt_knob_ok">#FF9CFFAD</color>
+    <color name="crt_knob_wait">#FFFFD45A</color>
+    <color name="crt_tol_band">#339CFFAD</color>
+    <color name="crt_gauge_band">#889CFFAD</color>
+    <color name="crt_ok_text">#FF9CFFAD</color>
+    <color name="crt_bad_text">#FFFF7A62</color>
+    <color name="crt_gauge_mid">#FF0C3519</color>
+    <color name="crt_chip">#FF0C3A1C</color>
+    <color name="crt_highlight">#FF1D5A2C</color>
+    <color name="crt_series">#FF9CFFAD</color>
+    <color name="crt_grid">#FF0F3A1C</color>
+    <color name="crt_axis">#FF5BCB72</color>
+    <color name="crt_map_bg">#FF041A0B</color>
+    <color name="crt_logo_bg">#FF8CFF9E</color>
+    <color name="crt_logo_fg">#FF021A0A</color>
+    <!-- Záře písma: průsvitný fosfor. -->
+    <color name="crt_glow">#999CFFAD</color>
+</resources>

@@ -195,14 +195,21 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             tap(v);
             switchLayer();
         });
+        // Ťuknutí: Slunce ↔ naposledy zvolený tmavý motiv (Noc nebo CRT). Podržení: výběr ze všech tří.
         ImageButton themeBtn = findViewById(R.id.theme_toggle);
-        boolean night = Ui.night(this);
-        themeBtn.setImageResource(night ? R.drawable.ic_sun : R.drawable.ic_moon);
-        themeBtn.setContentDescription(getString(night ? R.string.theme_sun : R.string.theme_night));
+        boolean dark = Ui.night(this);
+        boolean nextCrt = !dark && prefs.darkTheme() == Prefs.THEME_CRT;
+        themeBtn.setImageResource(dark ? R.drawable.ic_sun : nextCrt ? R.drawable.ic_crt : R.drawable.ic_moon);
+        themeBtn.setContentDescription(getString(dark ? R.string.theme_sun
+                : nextCrt ? R.string.theme_crt : R.string.theme_night));
         themeBtn.setOnClickListener(v -> {
             tap(v);
-            prefs.putInt("theme", night ? Prefs.THEME_SUN : Prefs.THEME_NIGHT);
+            prefs.setTheme(dark ? Prefs.THEME_SUN : prefs.darkTheme());
             recreate();
+        });
+        themeBtn.setOnLongClickListener(v -> {
+            chooseTheme();
+            return true;
         });
         noteView.setOnEditorActionListener((v, action, ev) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
@@ -692,7 +699,8 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         }
         if (map != null) return;
         try {
-            map = new LiveMap(this, findViewById(R.id.map_holder), prefs.mapLayer(), Ui.night(this),
+            map = new LiveMap(this, findViewById(R.id.map_holder), prefs.mapLayer(), Ui.crt(this) ? "night crt"
+                    : Ui.night(this) ? "night" : "day",
                     ExportActions.version(this), this::onMapGone);
             mapMsg.setVisibility(View.GONE);
         } catch (Exception e) {
@@ -825,15 +833,34 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         }
     }
 
+    /** Výběr režimu displeje podržením tlačítka v hlavičce. */
+    private void chooseTheme() {
+        String[] names = {"Slunce – bílá a černá", "Noc – černá a tlumená červená", "CRT – zelený displej"};
+        int[] modes = {Prefs.THEME_SUN, Prefs.THEME_NIGHT, Prefs.THEME_CRT};
+        int now = ThemedActivity.effective(getApplicationContext());
+        int checked = now == Prefs.THEME_CRT ? 2 : now == Prefs.THEME_NIGHT ? 1 : 0;
+        new AlertDialog.Builder(this)
+                .setTitle("Režim displeje")
+                .setSingleChoiceItems(names, checked, (d, i) -> {
+                    d.dismiss();
+                    if (i == checked) return;
+                    prefs.setTheme(modes[i]);
+                    recreate();
+                })
+                .setNegativeButton("Zrušit", null)
+                .show();
+    }
+
     private void loadColors() {
-        int[] bg = {R.color.sem_good, R.color.sem_warn, R.color.sem_bad};
-        int[] fg = {R.color.on_good, R.color.on_warn, R.color.on_bad};
+        int[] bg = {R.attr.c_sem_good, R.attr.c_sem_warn, R.attr.c_sem_bad};
+        int[] fg = {R.attr.c_on_good, R.attr.c_on_warn, R.attr.c_on_bad};
         int[] icons = {R.drawable.ic_check, R.drawable.ic_wait, R.drawable.ic_alert};
-        int[] leds = {getColor(R.color.led_good), getColor(R.color.led_warn), getColor(R.color.on_bad)};
+        int[] leds = {Ui.color(this, R.attr.c_led_good), Ui.color(this, R.attr.c_led_warn),
+                Ui.color(this, R.attr.c_on_bad)};
         int iconSize = Ui.dp(this, 26), dot = Ui.dp(this, 10);
         for (int i = 0; i < 3; i++) {
-            semBg[i] = getColor(bg[i]);
-            semFg[i] = getColor(fg[i]);
+            semBg[i] = Ui.color(this, bg[i]);
+            semFg[i] = Ui.color(this, fg[i]);
             Drawable d = getDrawable(icons[i]).mutate();
             d.setTint(semFg[i]);
             d.setBounds(0, 0, iconSize, iconSize);
@@ -844,11 +871,11 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             g.setBounds(0, 0, dot, dot);
             led[i] = g;
         }
-        pillBg = getColor(R.color.panel2);
-        pillFg = getColor(R.color.on_panel);
-        dirPos = getColor(R.color.gauge_pos);
-        dirNeg = getColor(R.color.gauge_neg);
-        dirNone = getColor(R.color.text2);
+        pillBg = Ui.color(this, R.attr.c_panel2);
+        pillFg = Ui.color(this, R.attr.c_on_panel);
+        dirPos = Ui.color(this, R.attr.c_gauge_pos);
+        dirNeg = Ui.color(this, R.attr.c_gauge_neg);
+        dirNone = Ui.color(this, R.attr.c_text2);
     }
 
     /** Semafor: plná barva, ikona a krátký text (OK zelená ✓, WARN žlutá ⌛, BAD červená !). */

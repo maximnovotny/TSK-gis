@@ -27,9 +27,26 @@ final class Ui {
                 c.getResources().getDisplayMetrics()));
     }
 
+    /** Tmavý displej: Noc nebo CRT (oba jedou v nočním režimu Androidu). */
     static boolean night(Context c) {
         return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Motiv CRT: světle zelená na tmavě zelené. */
+    static boolean crt(Context c) {
+        TypedValue v = new TypedValue();
+        return c.getTheme().resolveAttribute(R.attr.crt, v, true) && v.data != 0;
+    }
+
+    /** Barva z motivu (atribut c_…): Slunce a Noc ji berou z values / values-night, CRT ji přepíše. */
+    static int color(Context c, int attr) {
+        TypedValue v = new TypedValue();
+        if (!c.getTheme().resolveAttribute(attr, v, true)) {
+            throw new IllegalStateException("Barva chybí v motivu: " + c.getResources().getResourceEntryName(attr));
+        }
+        if (v.type >= TypedValue.TYPE_FIRST_COLOR_INT && v.type <= TypedValue.TYPE_LAST_COLOR_INT) return v.data;
+        return c.getColor(v.resourceId);
     }
 
     /**
@@ -76,15 +93,15 @@ final class Ui {
      * plná barva u největšího sklonu úseku (m). V noci jen tlumený podklad.
      */
     static int slopeColor(Context c, double s, double m) {
-        int mid = c.getColor(R.color.gauge_mid);
+        int mid = color(c, R.attr.c_gauge_mid);
         if (night(c) || Double.isNaN(s)) return mid;
         double t = Math.max(-1, Math.min(1, s / Math.max(1, m)));
-        return mix(mid, c.getColor(t < 0 ? R.color.gauge_neg : R.color.gauge_pos), Math.abs(t));
+        return mix(mid, color(c, t < 0 ? R.attr.c_gauge_neg : R.attr.c_gauge_pos), Math.abs(t));
     }
 
     /** Čitelný text na barvě z slopeColor. */
     static int onSlopeColor(Context c, int bg) {
-        if (night(c)) return c.getColor(R.color.text);
+        if (night(c)) return color(c, R.attr.c_text);
         double l = (0.299 * Color.red(bg) + 0.587 * Color.green(bg) + 0.114 * Color.blue(bg)) / 255;
         return l > 0.6 ? Color.BLACK : Color.WHITE;
     }

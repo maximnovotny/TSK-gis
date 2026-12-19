@@ -67,7 +67,7 @@
             android:layout_weight="1.4"
             android:drawableStart="@drawable/ic_measure"
             android:drawablePadding="8dp"
-            android:drawableTint="@color/on_accent"
+            android:drawableTint="?attr/c_on_accent"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:text="Měřit"

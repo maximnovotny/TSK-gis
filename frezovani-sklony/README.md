@@ -55,8 +55,19 @@ Android 7 a novější.
   ten se leskne jako zrcadlo.
 - **Noc**: pravá černá a tlumená červená, mapa ztlumená. Neoslňuje a nekazí oči
   přivyklé tmě, třeba při nočních uzavírkách.
-- Přepíná se ikonou slunce/měsíce v záhlaví měření, jedním klepnutím. V nastavení
-  jde zvolit i „podle telefonu“.
+- **CRT**: světle zelená na tmavě zelené, jako starý monitor.
+  - Písmo a stupnice jemně září, velké číslo sklonu víc.
+  - Přes obrazovku jsou jemné vodorovné řádky a rohy jsou ztmavené.
+  - Hlavní tlačítko je inverzní: tmavé písmo na svítící zelené.
+  - Semafor zůstává zelená / jantarová / červená. Sklony jsou jednou barvou jako v noci
+    (směr ukazuje šipka a text KLESÁ VLEVO / VPRAVO).
+  - Mapa je zelená a jednobarevná. Letecký snímek je ztmavený, OSM je obrácená
+    (tmavý podklad, svítící ulice). Body na mapě si nechávají modrou a červenou.
+- Přepínání ikonou v záhlaví měření:
+  - klepnutí přepne mezi Sluncem a naposledy zvoleným tmavým motivem (Noc, nebo CRT);
+  - podržení nabídne všechny tři motivy;
+  - v nastavení (*Režim displeje*) jde zvolit i „podle telefonu“. Když má telefon
+    tmavý režim, použije se naposledy zvolená Noc, nebo CRT.
 - **Semafory** místo vět, s ikonou (✓, přesýpací hodiny, vykřičník), takže se dají
   rozlišit i bez rozeznávání barev: zelená = v pořádku (lať ustálená, sklonoměr posílá data,
   GPS do 5 m), žlutá = pozor/čekej (lať se hýbe, GPS 5–15 m, připojuje se),
@@ -288,7 +299,7 @@ Testy pokrývají:
 - kalibraci, staničení a exporty,
 - obrazovky v Robolectricu: měření s demo latí, automatický zápis, úpravy bodů,
   odeslání souborů, mapa (data bodů, poloha), schovávání ovládání, režimy
-  Slunce/Noc a hlasové hlášení,
+  Slunce/Noc/CRT a hlasové hlášení,
 - Bluetooth LE přes simulovaný GATT.
 
 Na skutečném telefonu se sklonoměrem aplikace zatím nebyla vyzkoušená.

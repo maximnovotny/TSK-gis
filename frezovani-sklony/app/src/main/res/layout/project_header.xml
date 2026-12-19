@@ -30,13 +30,13 @@
                 android:id="@+id/legend_neg"
                 style="@style/Caps"
                 android:text="◀ vlevo"
-                android:textColor="@color/gauge_neg" />
+                android:textColor="?attr/c_gauge_neg" />
             <TextView
                 android:id="@+id/legend_pos"
                 style="@style/Caps"
                 android:layout_marginStart="10dp"
                 android:text="vpravo ▶"
-                android:textColor="@color/gauge_pos" />
+                android:textColor="?attr/c_gauge_pos" />
         </LinearLayout>
 
         <cz.frezovani.sklony.ProfileView
@@ -122,7 +122,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:fontFeatureSettings="tnum"
-                android:textColor="@color/text2"
+                android:textColor="?attr/c_text2"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -132,7 +132,7 @@
             android:layout_marginStart="8dp"
             android:importantForAccessibility="no"
             android:text="✎"
-            android:textColor="@color/text2"
+            android:textColor="?attr/c_text2"
             android:textSize="20sp" />
     </LinearLayout>
 
@@ -145,7 +145,7 @@
         android:lineSpacingExtra="2dp"
         android:paddingStart="4dp"
         android:paddingEnd="4dp"
-        android:textColor="@color/text2"
+        android:textColor="?attr/c_text2"
         android:textSize="14sp" />
 
     <TextView

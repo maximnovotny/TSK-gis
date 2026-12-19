@@ -13,6 +13,8 @@ final class Prefs {
     static final int THEME_AUTO = 0;
     static final int THEME_SUN = 1;
     static final int THEME_NIGHT = 2;
+    /** Světle zelená na tmavě zelené, jako starý CRT displej. */
+    static final int THEME_CRT = 3;
 
     static final int PHONE_AXIS_LONG = 0;
     static final int PHONE_AXIS_SHORT = 1;
@@ -51,6 +53,15 @@ final class Prefs {
 
     /** Režim displeje: Slunce (výchozí, venku nejčitelnější), Noc, nebo podle telefonu. */
     int themeMode() { return sp.getInt("theme", THEME_SUN); }
+
+    /** Naposledy zvolený tmavý motiv (Noc, nebo CRT): pro přepínač na měření a pro „Podle telefonu“. */
+    int darkTheme() { return sp.getInt("dark_theme", THEME_NIGHT); }
+
+    void setTheme(int mode) {
+        SharedPreferences.Editor e = sp.edit().putInt("theme", mode);
+        if (mode == THEME_NIGHT || mode == THEME_CRT) e.putInt("dark_theme", mode);
+        e.apply();
+    }
     /** Pípnout, když se lať ustálí a jde uložit. */
     boolean beepStable() { return sp.getBoolean("beep_stable", true); }
     /** Říct hlasem uložený sklon. */

@@ -46,41 +46,46 @@ public final class SlopeGauge extends View {
     public SlopeGauge(Context c, AttributeSet a) {
         super(c, a);
         dp = c.getResources().getDisplayMetrics().density;
-        neg = c.getColor(R.color.gauge_neg);
-        pos = c.getColor(R.color.gauge_pos);
-        good = c.getColor(R.color.knob_ok);
-        warn = c.getColor(R.color.knob_wait);
+        neg = Ui.color(c, R.attr.c_gauge_neg);
+        pos = Ui.color(c, R.attr.c_gauge_pos);
+        good = Ui.color(c, R.attr.c_knob_ok);
+        warn = Ui.color(c, R.attr.c_knob_wait);
         track.setStyle(Paint.Style.STROKE);
         track.setStrokeCap(Paint.Cap.ROUND);
         track.setStrokeWidth(10 * dp);
-        track.setColor(c.getColor(R.color.gauge_track));
+        track.setColor(Ui.color(c, R.attr.c_gauge_track));
         fill.setStyle(Paint.Style.STROKE);
         fill.setStrokeCap(Paint.Cap.ROUND);
         fill.setStrokeWidth(10 * dp);
         tick.setStrokeWidth(1.5f * dp);
         tick.setStrokeCap(Paint.Cap.ROUND);
-        tick.setColor(c.getColor(R.color.gauge_tick));
+        tick.setColor(Ui.color(c, R.attr.c_gauge_tick));
         zero.setStrokeWidth(3 * dp);
         zero.setStrokeCap(Paint.Cap.ROUND);
-        zero.setColor(c.getColor(R.color.text));
-        label.setColor(c.getColor(R.color.text2));
+        zero.setColor(Ui.color(c, R.attr.c_text));
+        label.setColor(Ui.color(c, R.attr.c_text2));
         label.setTextAlign(Paint.Align.CENTER);
         label.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         label.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13,
                 c.getResources().getDisplayMetrics()));
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(3.5f * dp);
-        ring.setColor(c.getColor(R.color.surface));
+        ring.setColor(Ui.color(c, R.attr.c_surface));
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(1.5f * dp);
-        edge.setColor(c.getColor(R.color.gauge_tick));
+        edge.setColor(Ui.color(c, R.attr.c_gauge_tick));
         band.setStyle(Paint.Style.STROKE);
         band.setStrokeCap(Paint.Cap.BUTT);
         band.setStrokeWidth(20 * dp);
-        band.setColor(c.getColor(R.color.gauge_band));
+        band.setColor(Ui.color(c, R.attr.c_gauge_band));
         goalMark.setStrokeWidth(4 * dp);
         goalMark.setStrokeCap(Paint.Cap.ROUND);
-        goalMark.setColor(c.getColor(R.color.text));
+        goalMark.setColor(Ui.color(c, R.attr.c_text));
+        if (Ui.crt(c)) {
+            // Zelený displej: stupnice, popisky a ručka září (čáry jen od Androidu 9, text vždy).
+            int glow = Ui.color(c, R.attr.c_glow);
+            for (Paint p : new Paint[]{fill, tick, zero, label, goalMark, edge, knob}) p.setShadowLayer(4 * dp, 0, 0, glow);
+        }
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // hodnotu čte TextView s číslem
     }
 

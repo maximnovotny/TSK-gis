@@ -10,5 +10,6 @@
     <string name="map_center">Ukázat mou polohu</string>
     <string name="theme_night">Noční režim</string>
     <string name="theme_sun">Režim na slunce</string>
+    <string name="theme_crt">Zelený displej (CRT)</string>
     <string name="undo">Smazat poslední bod</string>
 </resources>

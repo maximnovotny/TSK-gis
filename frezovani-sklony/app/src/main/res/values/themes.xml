@@ -1,31 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">@color/accent_text</item>
-        <item name="android:colorControlActivated">@color/accent_text</item>
-        <item name="android:colorPrimary">@color/surface</item>
-        <item name="android:colorPrimaryDark">@color/surface</item>
-        <item name="android:colorBackground">@color/bg</item>
-        <item name="android:colorBackgroundFloating">@color/surface</item>
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/panel</item>
-        <item name="android:navigationBarColor">@color/panel</item>
+        <item name="c_bg">@color/bg</item>
+        <item name="c_canvas">@color/canvas</item>
+        <item name="c_surface">@color/surface</item>
+        <item name="c_text">@color/text</item>
+        <item name="c_text2">@color/text2</item>
+        <item name="c_divider">@color/divider</item>
+        <item name="c_hairline">@color/hairline</item>
+        <item name="c_card_line">@color/card_line</item>
+        <item name="c_accent">@color/accent</item>
+        <item name="c_accent_pressed">@color/accent_pressed</item>
+        <item name="c_on_accent">@color/on_accent</item>
+        <item name="c_accent_text">@color/accent_text</item>
+        <item name="c_panel">@color/panel</item>
+        <item name="c_panel2">@color/panel2</item>
+        <item name="c_panel_pressed">@color/panel_pressed</item>
+        <item name="c_panel_line">@color/panel_line</item>
+        <item name="c_on_panel">@color/on_panel</item>
+        <item name="c_on_panel2">@color/on_panel2</item>
+        <item name="c_sem_good">@color/sem_good</item>
+        <item name="c_on_good">@color/on_good</item>
+        <item name="c_sem_warn">@color/sem_warn</item>
+        <item name="c_on_warn">@color/on_warn</item>
+        <item name="c_sem_bad">@color/sem_bad</item>
+        <item name="c_on_bad">@color/on_bad</item>
+        <item name="c_led_good">@color/led_good</item>
+        <item name="c_led_warn">@color/led_warn</item>
+        <item name="c_gauge_track">@color/gauge_track</item>
+        <item name="c_gauge_tick">@color/gauge_tick</item>
+        <item name="c_gauge_neg">@color/gauge_neg</item>
+        <item name="c_gauge_pos">@color/gauge_pos</item>
+        <item name="c_knob_ok">@color/knob_ok</item>
+        <item name="c_knob_wait">@color/knob_wait</item>
+        <item name="c_tol_band">@color/tol_band</item>
+        <item name="c_gauge_band">@color/gauge_band</item>
+        <item name="c_ok_text">@color/ok_text</item>
+        <item name="c_bad_text">@color/bad_text</item>
+        <item name="c_gauge_mid">@color/gauge_mid</item>
+        <item name="c_chip">@color/chip</item>
+        <item name="c_highlight">@color/highlight</item>
+        <item name="c_series">@color/series</item>
+        <item name="c_grid">@color/grid</item>
+        <item name="c_axis">@color/axis</item>
+        <item name="c_map_bg">@color/map_bg</item>
+        <item name="c_logo_bg">@color/accent</item>
+        <item name="c_logo_fg">@color/panel</item>
+        <item name="c_logo_dot">#FFFFFFFF</item>
+        <item name="c_glow">#00000000</item>
+        <item name="crt">false</item>
+        <item name="android:colorAccent">?attr/c_accent_text</item>
+        <item name="android:colorControlActivated">?attr/c_accent_text</item>
+        <item name="android:colorPrimary">?attr/c_surface</item>
+        <item name="android:colorPrimaryDark">?attr/c_surface</item>
+        <item name="android:colorBackground">?attr/c_bg</item>
+        <item name="android:colorBackgroundFloating">?attr/c_surface</item>
+        <item name="android:windowBackground">?attr/c_bg</item>
+        <item name="android:statusBarColor">?attr/c_panel</item>
+        <item name="android:navigationBarColor">?attr/c_panel</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:textColorPrimary">@color/text</item>
-        <item name="android:textColorSecondary">@color/text2</item>
-        <item name="android:textColorHint">@color/text2</item>
+        <item name="android:textColorPrimary">?attr/c_text</item>
+        <item name="android:textColorSecondary">?attr/c_text2</item>
+        <item name="android:textColorHint">?attr/c_text2</item>
         <item name="android:alertDialogTheme">@style/AppDialog</item>
     </style>
     <!-- Seznamy a nastavení: šedavý podklad, bílé karty. Rodič AppTheme se bere podle režimu (i noční). -->
     <style name="AppTheme.Canvas">
-        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:windowBackground">?attr/c_canvas</item>
     </style>
     <style name="AppDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">@color/accent_text</item>
-        <item name="android:colorControlActivated">@color/accent_text</item>
-        <item name="android:colorBackground">@color/surface</item>
-        <item name="android:textColorPrimary">@color/text</item>
-        <item name="android:textColorSecondary">@color/text2</item>
-        <item name="android:textColorHint">@color/text2</item>
+        <item name="android:colorAccent">?attr/c_accent_text</item>
+        <item name="android:colorControlActivated">?attr/c_accent_text</item>
+        <item name="android:colorBackground">?attr/c_surface</item>
+        <item name="android:textColorPrimary">?attr/c_text</item>
+        <item name="android:textColorSecondary">?attr/c_text2</item>
+        <item name="android:textColorHint">?attr/c_text2</item>
+    </style>
+    <!-- CRT: kladený na noční motiv (ThemedActivity.onApplyThemeResource). -->
+    <style name="Crt">
+        <item name="crt">true</item>
+        <item name="c_bg">@color/crt_bg</item>
+        <item name="c_canvas">@color/crt_canvas</item>
+        <item name="c_surface">@color/crt_surface</item>
+        <item name="c_text">@color/crt_text</item>
+        <item name="c_text2">@color/crt_text2</item>
+        <item name="c_divider">@color/crt_divider</item>
+        <item name="c_hairline">@color/crt_hairline</item>
+        <item name="c_card_line">@color/crt_card_line</item>
+        <item name="c_accent">@color/crt_accent</item>
+        <item name="c_accent_pressed">@color/crt_accent_pressed</item>
+        <item name="c_on_accent">@color/crt_on_accent</item>
+        <item name="c_accent_text">@color/crt_accent_text</item>
+        <item name="c_panel">@color/crt_panel</item>
+        <item name="c_panel2">@color/crt_panel2</item>
+        <item name="c_panel_pressed">@color/crt_panel_pressed</item>
+        <item name="c_panel_line">@color/crt_panel_line</item>
+        <item name="c_on_panel">@color/crt_on_panel</item>
+        <item name="c_on_panel2">@color/crt_on_panel2</item>
+        <item name="c_sem_good">@color/crt_sem_good</item>
+        <item name="c_on_good">@color/crt_on_good</item>
+        <item name="c_sem_warn">@color/crt_sem_warn</item>
+        <item name="c_on_warn">@color/crt_on_warn</item>
+        <item name="c_sem_bad">@color/crt_sem_bad</item>
+        <item name="c_on_bad">@color/crt_on_bad</item>
+        <item name="c_led_good">@color/crt_led_good</item>
+        <item name="c_led_warn">@color/crt_led_warn</item>
+        <item name="c_gauge_track">@color/crt_gauge_track</item>
+        <item name="c_gauge_tick">@color/crt_gauge_tick</item>
+        <item name="c_gauge_neg">@color/crt_gauge_neg</item>
+        <item name="c_gauge_pos">@color/crt_gauge_pos</item>
+        <item name="c_knob_ok">@color/crt_knob_ok</item>
+        <item name="c_knob_wait">@color/crt_knob_wait</item>
+        <item name="c_tol_band">@color/crt_tol_band</item>
+        <item name="c_gauge_band">@color/crt_gauge_band</item>
+        <item name="c_ok_text">@color/crt_ok_text</item>
+        <item name="c_bad_text">@color/crt_bad_text</item>
+        <item name="c_gauge_mid">@color/crt_gauge_mid</item>
+        <item name="c_chip">@color/crt_chip</item>
+        <item name="c_highlight">@color/crt_highlight</item>
+        <item name="c_series">@color/crt_series</item>
+        <item name="c_grid">@color/crt_grid</item>
+        <item name="c_axis">@color/crt_axis</item>
+        <item name="c_map_bg">@color/crt_map_bg</item>
+        <item name="c_logo_bg">@color/crt_logo_bg</item>
+        <item name="c_logo_fg">@color/crt_logo_fg</item>
+        <item name="c_logo_dot">@color/crt_logo_bg</item>
+        <item name="c_glow">@color/crt_glow</item>
+        <item name="android:textViewStyle">@style/CrtText</item>
+        <item name="android:buttonStyle">@style/CrtButton</item>
+    </style>
+    <!-- Písmo na CRT jemně září (velká čísla víc, viz CrtScreen). -->
+    <style name="CrtText" parent="@android:style/Widget.Material.TextView">
+        <item name="android:shadowColor">@color/crt_glow</item>
+        <item name="android:shadowRadius">6</item>
+    </style>
+    <style name="CrtButton" parent="@android:style/Widget.Material.Button">
+        <item name="android:shadowColor">@color/crt_glow</item>
+        <item name="android:shadowRadius">6</item>
     </style>
 </resources>

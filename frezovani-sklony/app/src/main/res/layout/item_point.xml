@@ -30,7 +30,7 @@
             android:layout_height="38dp"
             android:background="@drawable/seq_bg"
             android:gravity="center"
-            android:textColor="@color/text2"
+            android:textColor="?attr/c_text2"
             android:textSize="15sp" />
 
         <LinearLayout
@@ -52,7 +52,7 @@
                 android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/text2"
+                android:textColor="?attr/c_text2"
                 android:textSize="13sp" />
         </LinearLayout>
 

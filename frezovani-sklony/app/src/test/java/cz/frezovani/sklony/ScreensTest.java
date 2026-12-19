@@ -622,6 +622,74 @@ public class ScreensTest {
         prefs.putInt("theme", Prefs.THEME_AUTO);
         SettingsActivity st = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         assertEquals(0xFFFFFFFF, st.getColor(R.color.bg));
+        assertFalse(Ui.crt(st));
+    }
+
+    @Test
+    public void crtTheme() throws Exception {
+        Prefs prefs = new Prefs(app);
+        prefs.setTheme(Prefs.THEME_CRT);
+        assertEquals(Prefs.THEME_CRT, prefs.darkTheme());
+        long id = newProject("CRT");
+        Intent i = new Intent(app, MeasureActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, id);
+        ActivityController<MeasureActivity> c = Robolectric.buildActivity(MeasureActivity.class, i).setup();
+        MeasureActivity a = c.get();
+        // Tmavý motiv Androidu, barvy z palety CRT: světle zelená na tmavě zelené.
+        assertTrue(Ui.night(a));
+        assertTrue(Ui.crt(a));
+        assertEquals(0xFF06210F, Ui.color(a, R.attr.c_bg));
+        assertEquals(0xFF9CFFAD, Ui.color(a, R.attr.c_text));
+        assertEquals(0xFF8CFF9E, Ui.color(a, R.attr.c_accent));
+        // Okno a texty z motivu
+        android.graphics.drawable.Drawable wb = a.getWindow().getDecorView().getBackground();
+        assertTrue(wb instanceof android.graphics.drawable.ColorDrawable);
+        assertEquals(0xFF06210F, ((android.graphics.drawable.ColorDrawable) wb).getColor());
+        TextView slope = a.findViewById(R.id.slope);
+        assertEquals(0xFF9CFFAD, slope.getCurrentTextColor());
+        assertTrue("velké číslo září", slope.getShadowRadius() >= slope.getTextSize() * 0.08f);
+        // Scan-linky přes obsah
+        android.widget.FrameLayout content = a.findViewById(android.R.id.content);
+        assertTrue(content.getForeground() instanceof CrtScreen);
+        android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(content.getWidth(), content.getHeight(),
+                android.graphics.Bitmap.Config.ARGB_8888);
+        content.draw(new Canvas(shot));
+        assertEquals("řádkování přes celou výšku", content.getHeight(), content.getForeground().getBounds().height());
+        run(2500);
+        TextView stable = a.findViewById(R.id.stable);
+        int bg = stable.getBackgroundTintList().getDefaultColor();
+        assertTrue("semafor na CRT: " + Integer.toHexString(bg),
+                bg == 0xFF0D4A22 || bg == 0xFF403200 || bg == 0xFF4A1008);
+        // Tlačítko v hlavičce: CRT → Slunce → zpět na CRT (pamatuje si poslední tmavý motiv)
+        a.findViewById(R.id.theme_toggle).performClick();
+        assertEquals(Prefs.THEME_SUN, prefs.themeMode());
+        shadowOf(Looper.getMainLooper()).idle();
+        MeasureActivity sun = c.get();
+        assertFalse(Ui.crt(sun));
+        assertEquals(0xFFFFFFFF, Ui.color(sun, R.attr.c_bg));
+        assertEquals(getString(sun, R.string.theme_crt), sun.findViewById(R.id.theme_toggle).getContentDescription());
+        sun.findViewById(R.id.theme_toggle).performClick();
+        assertEquals(Prefs.THEME_CRT, prefs.themeMode());
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(Ui.crt(c.get()));
+        c.pause().stop().destroy();
+
+        // Seznam úseků, body a nastavení v CRT se vytvoří (barvy z motivu, dialogy, karty).
+        Robolectric.buildActivity(MainActivity.class).setup().get();
+        Intent pi = new Intent(app, ProjectActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, id);
+        ProjectActivity pa = Robolectric.buildActivity(ProjectActivity.class, pi).setup().get();
+        assertTrue(Ui.crt(pa));
+        SettingsActivity st = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        assertEquals(0xFF041A0B, ((android.graphics.drawable.ColorDrawable)
+                st.getWindow().getDecorView().getBackground()).getColor());
+
+        // Podle telefonu ve světlém režimu = Slunce, i když posledním tmavým byl CRT.
+        prefs.putInt("theme", Prefs.THEME_AUTO);
+        assertEquals(Prefs.THEME_SUN, ThemedActivity.effective(app));
+        prefs.putInt("theme", Prefs.THEME_SUN);
+    }
+
+    private static String getString(Context c, int id) {
+        return c.getString(id);
     }
 
     @Test

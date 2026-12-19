@@ -36,11 +36,12 @@ final class LiveMap {
     private int layer;
 
     @SuppressLint("SetJavaScriptEnabled")
-    LiveMap(Context ctx, FrameLayout holder, int layer, boolean night, String version, Gone gone) throws IOException {
+    /** look: třída stránky – "day", "night", nebo "night crt" (zelený displej). */
+    LiveMap(Context ctx, FrameLayout holder, int layer, String look, String version, Gone gone) throws IOException {
         Context app = ctx.getApplicationContext();
         this.layer = layer;
         String html = LocalAssets.text(app, "live.html").replace("__LAYER__", String.valueOf(layer))
-                .replace("__NIGHT__", night ? "night" : "day");
+                .replace("__NIGHT__", look);
         web = new WebView(ctx); // bez Android System WebView vyhodí výjimku, obrazovka měření pak běží bez mapy
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); // Leaflet
@@ -52,7 +53,7 @@ final class LiveMap {
         s.setUserAgentString(s.getUserAgentString() + " Sklony/" + version);
         web.setFocusable(false); // klávesy (hlasitost, BT spoušť) patří zápisu bodu, ne mapě
         web.setFocusableInTouchMode(false);
-        web.setBackgroundColor(ctx.getColor(R.color.map_bg));
+        web.setBackgroundColor(Ui.color(ctx, R.attr.c_map_bg));
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {

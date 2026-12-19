@@ -57,8 +57,8 @@ public final class ProjectActivity extends ThemedActivity {
         }
         profile = header.findViewById(R.id.profile);
         header.findViewById(R.id.target_row).setOnClickListener(v -> TargetForm.show(this, project, this::reload));
-        okText = getColor(R.color.ok_text);
-        badText = getColor(R.color.bad_text);
+        okText = Ui.color(this, R.attr.c_ok_text);
+        badText = Ui.color(this, R.attr.c_bad_text);
         summary = header.findViewById(R.id.summary);
         list.addHeaderView(header, null, false);
         adapter = new Adapter();
@@ -152,10 +152,10 @@ public final class ProjectActivity extends ThemedActivity {
             if (s.withTarget < s.count) b.append(" · bez cíle ").append(s.count - s.withTarget);
             boolean ok = s.outOfTol == 0;
             badge.setText(Ui.withIcon(this, ok ? R.drawable.ic_check : R.drawable.ic_alert,
-                    getColor(ok ? R.color.on_good : R.color.on_bad), 20, ok ? "OK" : String.valueOf(s.outOfTol)));
+                    Ui.color(this, ok ? R.attr.c_on_good : R.attr.c_on_bad), 20, ok ? "OK" : String.valueOf(s.outOfTol)));
             badge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    getColor(ok ? R.color.sem_good : R.color.sem_bad)));
-            badge.setTextColor(getColor(ok ? R.color.on_good : R.color.on_bad));
+                    Ui.color(this, ok ? R.attr.c_sem_good : R.attr.c_sem_bad)));
+            badge.setTextColor(Ui.color(this, ok ? R.attr.c_on_good : R.attr.c_on_bad));
             badge.setContentDescription(ok ? "Vše v toleranci" : s.outOfTol + " mimo toleranci");
             badge.setVisibility(View.VISIBLE);
         } else {

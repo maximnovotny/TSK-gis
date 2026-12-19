@@ -83,7 +83,7 @@
                 android:gravity="center"
                 android:lineSpacingMultiplier="1.15"
                 android:text="Založte nový úsek, položte lať na vozovku a zapisujte body. Každý bod dostane sklon, polohu GPS a staničení."
-                android:textColor="@color/text2"
+                android:textColor="?attr/c_text2"
                 android:textSize="16sp" />
         </LinearLayout>
     </FrameLayout>
