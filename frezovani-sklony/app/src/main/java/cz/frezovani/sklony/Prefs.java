@@ -10,6 +10,10 @@ final class Prefs {
     static final int SRC_SPP = 2;
     static final int SRC_DEMO = 3;
 
+    static final int THEME_AUTO = 0;
+    static final int THEME_SUN = 1;
+    static final int THEME_NIGHT = 2;
+
     static final int PHONE_AXIS_LONG = 0;
     static final int PHONE_AXIS_SHORT = 1;
 
@@ -44,6 +48,13 @@ final class Prefs {
     boolean csvComma() { return sp.getBoolean("csv_comma", true); }
     /** Vybrané formáty exportu (bitová maska). */
     int exportMask() { return sp.getInt("export_mask", 0b000011); }
+
+    /** Režim displeje: Slunce (výchozí, venku nejčitelnější), Noc, nebo podle telefonu. */
+    int themeMode() { return sp.getInt("theme", THEME_SUN); }
+    /** Pípnout, když se lať ustálí a jde uložit. */
+    boolean beepStable() { return sp.getBoolean("beep_stable", true); }
+    /** Říct hlasem uložený sklon. */
+    boolean voice() { return sp.getBoolean("voice", false); }
 
     /** Mapa s polohou a body na obrazovce měření. */
     boolean mapOn() { return sp.getBoolean("map", true); }

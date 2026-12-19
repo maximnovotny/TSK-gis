@@ -162,7 +162,7 @@ public class ScreensTest {
 
         // Automatický záznam: demo lať se zvedá a pokládá; spacing 0 = bez GPS podmínky.
         prefs.putDouble("auto_spacing", 0);
-        ((android.widget.Switch) a.findViewById(R.id.auto)).setChecked(true);
+        ((android.widget.CompoundButton) a.findViewById(R.id.auto)).setChecked(true);
         run(14000);
         int after = Db.get(app).count(id);
         assertTrue("auto měl zapsat aspoň 1 bod, je " + after, after >= 3);
@@ -276,16 +276,18 @@ public class ScreensTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
     }
 
-    private static final int[] EXTRAS = {R.id.header, R.id.chips, R.id.detail, R.id.info, R.id.note_row, R.id.last_row};
+    private static final int[] EXTRAS = {R.id.header, R.id.chips, R.id.info, R.id.note_row};
 
     private static void assertFocus(MeasureActivity a, boolean focus) {
         for (int id : EXTRAS) {
             assertEquals(a.getResources().getResourceEntryName(id), focus ? View.GONE : View.VISIBLE,
                     a.findViewById(id).getVisibility());
         }
-        for (int id : new int[]{R.id.map_frame, R.id.slope, R.id.record, R.id.focus_toggle}) {
+        for (int id : new int[]{R.id.map_frame, R.id.slope, R.id.stable, R.id.record, R.id.map_focus}) {
             assertEquals(View.VISIBLE, a.findViewById(id).getVisibility()); // mapa, sklon, Uložit zůstanou
         }
+        // GPS semafor na mapě jen při schovaném ovládání (jinak je nahoře)
+        assertEquals(focus ? View.VISIBLE : View.GONE, a.findViewById(R.id.map_gps).getVisibility());
     }
 
     @Test
@@ -359,10 +361,10 @@ public class ScreensTest {
         assertEquals(null, LocalAssets.intercept(app, "https://tile.openstreetmap.org/1/0/0.png"));
 
         // Ručně: jen mapa, sklon a Uložit – a zpátky
-        a.findViewById(R.id.focus_toggle).performClick();
+        a.findViewById(R.id.map_focus).performClick();
         idle(300);
         assertFocus(a, true);
-        a.findViewById(R.id.focus_toggle).performClick();
+        a.findViewById(R.id.map_focus).performClick();
         idle(300);
         assertFocus(a, false);
 
@@ -385,7 +387,7 @@ public class ScreensTest {
         a.findViewById(R.id.record).performClick();
         assertEquals(4, db.count(id));
         String chip = ((TextView) a.findViewById(R.id.stable)).getText().toString();
-        assertTrue(chip, chip.startsWith("✓ Uložen bod č. 4"));
+        assertTrue(chip, chip.startsWith("✓ ULOŽENO: BOD 4 · "));
         assertTrue("nový bod (s polohou) je na mapě", sw.getLastEvaluatedJavascript().contains("Bod č. 4"));
 
         // Zpět ovládání vrátí (Android 13+ přes OnBackInvokedCallback), obrazovku nezavře
@@ -410,9 +412,77 @@ public class ScreensTest {
         c.pause().stop();
         c.start().resume();
         assertEquals(View.GONE, a.findViewById(R.id.map_frame).getVisibility());
+        assertEquals(View.VISIBLE, a.findViewById(R.id.focus_toggle).getVisibility()); // přepínač u sklonu
         assertEquals(null, field(a, "map"));
         assertEquals(1f, ((LinearLayout.LayoutParams) a.findViewById(R.id.value_frame).getLayoutParams()).weight, 0);
         c.pause().stop().destroy();
+    }
+
+    @Test
+    public void sunAndNightModes() throws Exception {
+        // Výchozí je Slunce: bílá a čistě černá, hlavní tlačítko oranžové s černým textem
+        MainActivity m = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertEquals(0xFFFFFFFF, m.getColor(R.color.bg));
+        assertEquals(0xFF000000, m.getColor(R.color.text));
+        assertEquals(0xFF000000, m.getColor(R.color.on_accent));
+
+        // Noc: pravá černá a tlumená červená, i když telefon sám tmavý režim nemá
+        prefs.putInt("theme", Prefs.THEME_NIGHT);
+        long id = newProject("Noc");
+        Intent i = new Intent(app, MeasureActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, id);
+        ActivityController<MeasureActivity> c = Robolectric.buildActivity(MeasureActivity.class, i).setup();
+        MeasureActivity a = c.get();
+        assertEquals(0xFF000000, a.getColor(R.color.bg));
+        assertEquals(0xFFE8673C, a.getColor(R.color.text));
+        run(2500);
+        TextView stable = a.findViewById(R.id.stable);
+        int bg = stable.getBackgroundTintList().getDefaultColor();
+        assertTrue("semafor v noci tlumený: " + Integer.toHexString(bg),
+                bg == 0xFF0B3A10 || bg == 0xFF3A2A00 || bg == 0xFF4A0600);
+        TextView slope = a.findViewById(R.id.slope);
+        assertTrue("místo pro nejširší hodnotu", slope.getMinWidth() > 0);
+        assertEquals(android.view.Gravity.END, slope.getGravity() & android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK);
+
+        // Jedno klepnutí přepne na Slunce
+        a.findViewById(R.id.theme_toggle).performClick();
+        assertEquals(Prefs.THEME_SUN, prefs.themeMode());
+        shadowOf(Looper.getMainLooper()).idle(); // obrazovka se vytvoří znovu v novém režimu
+        MeasureActivity sun = c.get();
+        assertTrue("obrazovka se má vytvořit znovu", sun != a);
+        assertEquals(0xFFFFFFFF, sun.getColor(R.color.bg));
+        c.pause().stop().destroy();
+
+        // Podle telefonu: Robolectric má světlý režim
+        prefs.putInt("theme", Prefs.THEME_AUTO);
+        SettingsActivity st = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        assertEquals(0xFFFFFFFF, st.getColor(R.color.bg));
+    }
+
+    @Test
+    public void voiceAndGpsAccuracy() throws Exception {
+        assertEquals("2 cm", MeasureActivity.accuracy(0.02f));
+        assertEquals("3,2 m", MeasureActivity.accuracy(3.24f));
+        assertEquals("12 m", MeasureActivity.accuracy(12.3f));
+
+        prefs.putBool("voice", true);
+        org.robolectric.shadows.ShadowTextToSpeech.addLanguageAvailability(new java.util.Locale("cs", "CZ"));
+        long id = newProject("Hlas");
+        Intent i = new Intent(app, MeasureActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, id);
+        ActivityController<MeasureActivity> c = Robolectric.buildActivity(MeasureActivity.class, i).setup();
+        MeasureActivity a = c.get();
+        android.speech.tts.TextToSpeech tts =
+                org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance();
+        assertNotNull("hlas se má zapnout", tts);
+        shadowOf(tts).getOnInitListener().onInit(android.speech.tts.TextToSpeech.SUCCESS);
+        run(2500);
+        a.findViewById(R.id.record).performClick();
+        String said = shadowOf(tts).getLastSpokenText();
+        assertNotNull(said);
+        assertTrue(said, said.startsWith("Bod 1. ") && said.contains(" procenta, "));
+        assertFalse("bez šipek: " + said, said.contains("↘") || said.contains("↙"));
+        c.pause().stop();
+        assertTrue("hlas se po odchodu vypne", shadowOf(tts).isShutdown());
+        c.destroy();
     }
 
     @Test

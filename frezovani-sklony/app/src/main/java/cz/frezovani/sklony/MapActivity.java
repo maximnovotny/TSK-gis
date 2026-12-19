@@ -1,7 +1,6 @@
 package cz.frezovani.sklony;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
@@ -13,7 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 /** Protokol úseku s mapou přímo v telefonu (stejný jako HTML export). */
-public final class MapActivity extends Activity {
+public final class MapActivity extends ThemedActivity {
     private WebView web;
 
     @Override

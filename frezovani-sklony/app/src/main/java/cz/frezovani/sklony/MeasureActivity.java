@@ -1,7 +1,6 @@
 package cz.frezovani.sklony;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
@@ -22,6 +21,7 @@ import android.os.VibratorManager;
 import android.provider.Settings;
 import android.transition.AutoTransition;
 import android.transition.TransitionManager;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -30,11 +30,11 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
-import android.widget.Switch;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -44,7 +44,7 @@ import java.util.List;
  * Měření v terénu: živý sklon, mapa s polohou a změřenými body, zápis bodů tlačítkem, hlasitostí,
  * tlačítkem na lati nebo automaticky. Po chvíli bez dotyku zůstane jen mapa, sklon a Uložit.
  */
-public final class MeasureActivity extends Activity implements SensorHub.Listener, Gps.Listener {
+public final class MeasureActivity extends ThemedActivity implements SensorHub.Listener, Gps.Listener {
     static final String EXTRA_PROJECT = "project";
     private static final int REQ_PERMS = 1;
 
@@ -57,9 +57,9 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
     private int count;
 
     private TextView slopeView, directionView, stableView, detailView, sensorView, gpsView;
-    private TextView chainageView, distanceView, countView, lastView;
+    private TextView chainageView, distanceView, countView, mapGps;
     private EditText noteView;
-    private Switch autoSwitch;
+    private CompoundButton autoSwitch;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean refreshPending;
@@ -96,16 +96,25 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
     private LiveMap map;
     private View mapFrame, valueFrame;
     private TextView mapMsg;
-    private ImageButton focusBtn;
+    private ImageButton focusBtn, mapFocusBtn;
     private boolean focus;
     /** Co se při zjednodušení schová. */
-    private static final int[] EXTRAS = {R.id.header, R.id.chips, R.id.detail, R.id.info, R.id.note_row, R.id.last_row};
+    private static final int[] EXTRAS = {R.id.header, R.id.chips, R.id.detail, R.id.info, R.id.note_row};
     private final Runnable autoHide = this::autoHide;
     /** OnBackInvokedCallback (Android 13+), dokud je ovládání schované. */
     private Object backCallback;
     /** Potvrzení po uložení bodu (ukazuje se místo stavu ustálení). */
     private String savedText;
     private long savedUntil;
+
+    // Semafor: zelená = v pořádku, žlutá = pozor/čekej, červená = stop/bez signálu
+    private static final int OK = 0, WARN = 1, BAD = 2;
+    /** Barvy semaforu načtené při vytvoření (pozadí, text) pro OK, WARN, BAD. */
+    private final int[] semBg = new int[3], semFg = new int[3];
+    // Zvuk a vibrace bez dívání na displej
+    private boolean wasStable, hadData;
+    private long lastStableBeep;
+    private Voice voice;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -121,6 +130,12 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         }
         setContentView(R.layout.activity_measure);
         Ui.edgeToEdge(this, findViewById(R.id.root));
+        int[] bg = {R.color.sem_good, R.color.sem_warn, R.color.sem_bad};
+        int[] fg = {R.color.on_good, R.color.on_warn, R.color.on_bad};
+        for (int i = 0; i < 3; i++) {
+            semBg[i] = getColor(bg[i]);
+            semFg[i] = getColor(fg[i]);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         ((TextView) findViewById(R.id.title)).setText(project.name);
@@ -133,26 +148,50 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         chainageView = findViewById(R.id.chainage);
         distanceView = findViewById(R.id.distance);
         countView = findViewById(R.id.count);
-        lastView = findViewById(R.id.last);
         noteView = findViewById(R.id.note);
         autoSwitch = findViewById(R.id.auto);
         mapFrame = findViewById(R.id.map_frame);
         valueFrame = findViewById(R.id.value_frame);
         mapMsg = findViewById(R.id.map_msg);
         focusBtn = findViewById(R.id.focus_toggle);
+        mapFocusBtn = findViewById(R.id.map_focus);
+        mapGps = findViewById(R.id.map_gps);
+        // Místo pro nejširší hodnotu, zarovnání vpravo: desetinná čárka při změnách nestojí jinde.
+        slopeView.setMinWidth((int) Math.ceil(slopeView.getPaint().measureText("−88,88")));
 
         findViewById(R.id.back).setOnClickListener(v -> finish());
         findViewById(R.id.more).setOnClickListener(this::showMenu);
-        findViewById(R.id.record).setOnClickListener(v -> record("ruční"));
+        findViewById(R.id.record).setOnClickListener(v -> {
+            tap(v);
+            record("ruční");
+        });
         findViewById(R.id.undo).setOnClickListener(v -> confirmUndo());
         findViewById(R.id.chainage_box).setOnClickListener(v -> askNextChainage());
         sensorView.setOnClickListener(v -> sensorHelp());
         gpsView.setOnClickListener(v -> gpsHelp());
-        focusBtn.setOnClickListener(v -> setFocus(!focus));
+        View.OnClickListener toggleFocus = v -> {
+            tap(v);
+            setFocus(!focus);
+        };
+        focusBtn.setOnClickListener(toggleFocus);
+        mapFocusBtn.setOnClickListener(toggleFocus);
         findViewById(R.id.map_center).setOnClickListener(v -> {
+            tap(v);
             if (map != null) map.center();
         });
-        findViewById(R.id.map_layers).setOnClickListener(v -> switchLayer());
+        findViewById(R.id.map_layers).setOnClickListener(v -> {
+            tap(v);
+            switchLayer();
+        });
+        ImageButton themeBtn = findViewById(R.id.theme_toggle);
+        boolean night = Ui.night(this);
+        themeBtn.setImageResource(night ? R.drawable.ic_sun : R.drawable.ic_moon);
+        themeBtn.setContentDescription(getString(night ? R.string.theme_sun : R.string.theme_night));
+        themeBtn.setOnClickListener(v -> {
+            tap(v);
+            prefs.putInt("theme", night ? Prefs.THEME_SUN : Prefs.THEME_NIGHT);
+            recreate();
+        });
         noteView.setOnEditorActionListener((v, action, ev) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -163,6 +202,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         });
         autoSwitch.setChecked(prefs.autoRecord());
         autoSwitch.setOnCheckedChangeListener((b, on) -> {
+            tap(b);
             prefs.putBool("auto", on);
             movedSinceRecord = true;
             if (on) {
@@ -172,6 +212,17 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         });
         setupMap();
         reloadPoints();
+        if (state != null) {
+            nextChainage = state.getDouble("next_chainage", Double.NaN);
+            if (state.getBoolean("focus")) setFocus(true);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putDouble("next_chainage", nextChainage); // přežije přepnutí Slunce/Noc
+        out.putBoolean("focus", focus);
     }
 
     @Override
@@ -223,6 +274,13 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
             tone = null;
         }
         askBluetoothIfOff();
+        if (prefs.voice()) {
+            try {
+                voice = new Voice(this);
+            } catch (RuntimeException e) {
+                voice = null;
+            }
+        }
         setupMap(); // nastavení se mohlo změnit
         if (map != null) map.setLayer(prefs.mapLayer());
         reloadPoints(); // body se mohly mezitím upravit v seznamu
@@ -261,6 +319,12 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         hub.removeListener(this);
         hub.release();
         gps.stop();
+        hadData = false;
+        wasStable = false;
+        if (voice != null) {
+            voice.shutdown();
+            voice = null;
+        }
         if (tone != null) {
             tone.release();
             tone = null;
@@ -286,13 +350,9 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         last = db.lastPoint(project.id);
         count = db.count(project.id);
         countView.setText(String.valueOf(count));
-        if (last == null) {
-            lastView.setText("Zatím žádný bod. Položte lať a zapište první bod.");
-        } else {
-            lastView.setText("Poslední: č. " + last.seq + " · km " + Units.chainage(last.chainage)
-                    + " · " + Units.pct(last.slope) + " %" + (last.hasPos() ? "" : " · bez GPS"));
-        }
-        findViewById(R.id.undo).setEnabled(last != null);
+        View undo = findViewById(R.id.undo);
+        undo.setEnabled(last != null);
+        undo.setAlpha(last != null ? 1f : 0.35f);
         if (map != null) map.setPoints(db.points(project.id));
         refreshGps();
     }
@@ -340,7 +400,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
             if (d < spacing) {
                 if (now - lastAutoHint > 4000) {
                     lastAutoHint = now;
-                    stableView.setText("Ještě " + Units.num(spacing - d, 0, true) + " m k dalšímu bodu");
+                    sem(stableView, "JEŠTĚ " + Units.num(spacing - d, 0, true) + " M K DALŠÍMU BODU", WARN);
                 }
                 return;
             }
@@ -353,6 +413,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
     private void record(String how) {
         if (!hub.fresh()) {
             errorFeedback();
+            say("Sklonoměr neposílá data");
             Ui.longToast(this, "Senzor neposílá data. Zkontrolujte sklonoměr, nebo zadejte sklon ručně (nabídka ⋮).");
             return;
         }
@@ -393,8 +454,10 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         movedSinceRecord = false;
         lastRecordTime = System.currentTimeMillis();
         okFeedback();
-        savedText = "✓ Uložen bod č. " + p.seq + " · " + Units.pct(p.slope) + " %";
+        savedText = "✓ ULOŽENO: BOD " + p.seq + " · " + shown(p.slope) + " %";
         savedUntil = lastRecordTime + 2500;
+        say("Bod " + p.seq + ". " + Units.pct(Math.abs(p.slope)) + " procenta, "
+                + Units.direction(p.slope).replaceAll("[↘↙]", "").trim());
         reloadPoints();
         refreshLive();
     }
@@ -428,6 +491,30 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         vibrate(300);
     }
 
+    /** Krátké pípnutí: lať leží a hodnota je ustálená, jde uložit (není třeba koukat na displej). */
+    private void stableFeedback() {
+        if (tone != null) tone.startTone(ToneGenerator.TONE_PROP_ACK, 120);
+        vibrate(40);
+    }
+
+    private void say(String text) {
+        if (voice != null) voice.say(text);
+    }
+
+    private static void tap(View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    /** Sklon pro displej se skutečným znaménkem minus. */
+    private static String shown(double pct) {
+        return Units.pct(pct).replace('-', '−');
+    }
+
+    /** Přesnost GPS: pod metr v centimetrech (RTK přijímač), jinak v metrech. */
+    static String accuracy(float a) {
+        return a < 1 ? Math.round(a * 100) + " cm" : Units.num(a, a < 10 ? 1 : 0, true) + " m";
+    }
+
     @SuppressWarnings("deprecation")
     private void vibrate(long ms) {
         Vibrator v;
@@ -447,24 +534,40 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
     private void refreshLive() {
         if (slopeView == null) return;
         long win = prefs.windowMs();
-        if (!hub.fresh()) {
+        long now = System.currentTimeMillis();
+        boolean fresh = hub.fresh();
+        if (hadData && !fresh && started) {
+            // Výpadek sklonoměru uprostřed měření: ozvat se, i když se nikdo nedívá.
+            errorFeedback();
+            say("Sklonoměr neposílá data");
+        }
+        hadData = fresh;
+        if (!fresh) {
             slopeView.setText("–");
             directionView.setText("");
-            chip(stableView, hub.isRunning() ? "Čekám na data ze sklonoměru" : "Senzor vypnutý", R.color.chip_bad, R.color.bad);
+            sem(stableView, hub.isRunning() ? "BEZ DAT ZE SKLONOMĚRU" : "SKLONOMĚR VYPNUTÝ", BAD);
+            wasStable = false;
         } else {
             Stability.Stats quick = hub.stats(500);
-            double shown = quick.count > 0 ? quick.mean : hub.lastPct();
-            slopeView.setText(Units.pct(shown));
-            directionView.setText(Units.direction(shown));
+            double value = quick.count > 0 ? quick.mean : hub.lastPct();
+            slopeView.setText(shown(value));
+            directionView.setText(Units.direction(value));
             Stability.Stats s = hub.stats(win);
-            if (System.currentTimeMillis() < savedUntil) {
-                chip(stableView, savedText, R.color.chip_good, R.color.good);
-            } else if (Stability.isStable(s, win, prefs.stableSpread())) {
-                if (System.currentTimeMillis() - lastAutoHint > 4000 || !autoSwitch.isChecked()) {
-                    chip(stableView, "Ustáleno – uložte bod", R.color.chip_good, R.color.good);
+            boolean stable = Stability.isStable(s, win, prefs.stableSpread());
+            if (stable && !wasStable && started && prefs.beepStable() && !autoSwitch.isChecked()
+                    && now - lastStableBeep > 2000 && now - lastRecordTime > win) {
+                lastStableBeep = now;
+                stableFeedback();
+            }
+            wasStable = stable;
+            if (now < savedUntil) {
+                sem(stableView, savedText, OK);
+            } else if (stable) {
+                if (now - lastAutoHint > 4000 || !autoSwitch.isChecked()) {
+                    sem(stableView, autoSwitch.isChecked() ? "USTÁLENO – UKLÁDÁM" : "USTÁLENO – ULOŽ BOD", OK);
                 }
             } else {
-                chip(stableView, "Lať se hýbe…", R.color.chip_warn, R.color.warn);
+                sem(stableView, "LAŤ SE HÝBE – POČKEJ", WARN);
             }
         }
         StringBuilder det = new StringBuilder();
@@ -479,6 +582,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
             det.append("Znaménko obráceno");
         }
         detailView.setText(det);
+        detailView.setVisibility(focus || det.length() == 0 ? View.GONE : View.VISIBLE);
         refreshChainage();
         refreshState();
     }
@@ -487,37 +591,48 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         if (sensorView == null) return;
         int st = hub.state;
         if (st == SlopeSource.ST_RUNNING && hub.fresh()) {
-            chip(sensorView, "● " + hub.stateText, R.color.chip_good, R.color.good);
+            sem(sensorView, hub.stateText, OK);
         } else if (st == SlopeSource.ST_RUNNING) {
-            chip(sensorView, "● Senzor neposílá data", R.color.chip_warn, R.color.warn);
+            sem(sensorView, "Sklonoměr neposílá data", BAD);
         } else if (st == SlopeSource.ST_CONNECTING) {
-            chip(sensorView, "● " + hub.stateText, R.color.chip_warn, R.color.warn);
+            sem(sensorView, hub.stateText, WARN);
         } else {
-            chip(sensorView, "● " + hub.stateText, R.color.chip_bad, R.color.bad);
+            sem(sensorView, hub.stateText, BAD);
         }
     }
 
     private void refreshGps() {
         if (gpsView == null) return;
+        String text, shortText;
+        int level;
         if (!gps.hasPermission()) {
-            chip(gpsView, "GPS: chybí oprávnění", R.color.chip_bad, R.color.bad);
+            text = "GPS: chybí oprávnění";
+            shortText = "BEZ GPS";
+            level = BAD;
         } else if (!gps.enabled()) {
-            chip(gpsView, "GPS vypnuté – klepněte", R.color.chip_bad, R.color.bad);
+            text = "GPS vypnuté – klepněte";
+            shortText = "GPS VYPNUTÉ";
+            level = BAD;
         } else {
             Location loc = gps.fresh();
             String sats = gps.satsUsed >= 0 ? " · " + gps.satsUsed + " sat" : "";
             if (loc == null) {
-                chip(gpsView, "Hledám GPS…" + sats, R.color.chip_warn, R.color.warn);
+                text = "Hledám GPS…" + sats;
+                shortText = "BEZ GPS";
+                level = BAD;
             } else if (!loc.hasAccuracy()) {
-                chip(gpsView, "GPS" + sats, R.color.chip_warn, R.color.warn);
+                text = "GPS" + sats;
+                shortText = "GPS";
+                level = WARN;
             } else {
                 float a = loc.getAccuracy();
-                String t = "GPS ±" + Units.num(a, a < 10 ? 1 : 0, true) + " m" + sats;
-                if (a <= 5) chip(gpsView, t, R.color.chip_good, R.color.good);
-                else if (a <= 15) chip(gpsView, t, R.color.chip_warn, R.color.warn);
-                else chip(gpsView, t, R.color.chip_bad, R.color.bad);
+                shortText = "GPS ±" + accuracy(a);
+                text = shortText + sats;
+                level = a <= 5 ? OK : a <= 15 ? WARN : BAD;
             }
         }
+        sem(gpsView, text, level);
+        sem(mapGps, shortText, level);
         refreshChainage();
         updateMap();
     }
@@ -527,6 +642,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
     private void setupMap() {
         boolean on = prefs.mapOn();
         mapFrame.setVisibility(on ? View.VISIBLE : View.GONE);
+        focusBtn.setVisibility(on ? View.GONE : View.VISIBLE);
         // Bez mapy dostane volné místo sklon (jako dřív).
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) valueFrame.getLayoutParams();
         lp.height = on ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
@@ -538,7 +654,7 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         }
         if (map != null) return;
         try {
-            map = new LiveMap(this, findViewById(R.id.map_holder), prefs.mapLayer(),
+            map = new LiveMap(this, findViewById(R.id.map_holder), prefs.mapLayer(), Ui.night(this),
                     ExportActions.version(this), this::onMapGone);
             mapMsg.setVisibility(View.GONE);
         } catch (Exception e) {
@@ -591,8 +707,12 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         ViewGroup root = findViewById(R.id.root);
         TransitionManager.beginDelayedTransition(root, new AutoTransition().setDuration(180));
         for (int id : EXTRAS) findViewById(id).setVisibility(on ? View.GONE : View.VISIBLE);
-        focusBtn.setImageResource(on ? R.drawable.ic_unfocus : R.drawable.ic_focus);
-        focusBtn.setContentDescription(getString(on ? R.string.show_all : R.string.focus));
+        if (!on && detailView.getText().length() == 0) detailView.setVisibility(View.GONE);
+        mapGps.setVisibility(on ? View.VISIBLE : View.GONE); // GPS semafor zůstane vidět na mapě
+        for (ImageButton b : new ImageButton[]{focusBtn, mapFocusBtn}) {
+            b.setImageResource(on ? R.drawable.ic_unfocus : R.drawable.ic_focus);
+            b.setContentDescription(getString(on ? R.string.show_all : R.string.focus));
+        }
         updateBackCallback();
         if (on) main.removeCallbacks(autoHide);
         else poke();
@@ -667,10 +787,11 @@ public final class MeasureActivity extends Activity implements SensorHub.Listene
         }
     }
 
-    private void chip(TextView v, String text, int bg, int fg) {
+    /** Semafor: plná barva a krátký text (OK zelená, WARN žlutá, BAD červená). */
+    private void sem(TextView v, String text, int level) {
         v.setText(text);
-        v.setBackgroundTintList(ColorStateList.valueOf(getColor(bg)));
-        v.setTextColor(getColor(fg));
+        v.setBackgroundTintList(ColorStateList.valueOf(semBg[level]));
+        v.setTextColor(semFg[level]);
     }
 
     // ------------------------------------------------------------------ nabídka a dialogy

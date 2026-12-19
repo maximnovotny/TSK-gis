@@ -1,7 +1,6 @@
 package cz.frezovani.sklony;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Nastavení: zdroj sklonu, záznam, export. Sestavené v kódu (bez knihoven). */
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends ThemedActivity {
     private static final int REQ_SCAN = 3;
 
     private static final String[] SOURCES = {
@@ -32,6 +31,11 @@ public final class SettingsActivity extends Activity {
             "WitMotion (binární)",
     };
 
+    private static final String[] THEMES = {
+            "Podle telefonu",
+            "Slunce – bílá a černá, nejčitelnější venku",
+            "Noc – černá a tlumená červená, neoslňuje",
+    };
     private static final int[] HIDE_S = {0, 5, 10, 20};
     private static final String[] HIDE_LABELS = {
             "Jen ručně (tlačítko vedle sklonu)",
@@ -121,9 +125,20 @@ public final class SettingsActivity extends Activity {
                 "stable_spread", null);
         number("Automatický záznam: nejmenší vzdálenost bodů", "m", prefs.autoSpacing(), 0, 500,
                 "auto_spacing", "Auto zapíše bod, když lať položíte a jste aspoň tak daleko od posledního bodu.");
-        toggle("Pípnout a zavibrovat po zápisu", null, prefs.beep(), on -> prefs.putBool("beep", on));
         toggle("Zapisovat tlačítkem hlasitosti", "Funguje i levná Bluetooth spoušť na selfie připevněná na lať",
                 prefs.volumeKeys(), on -> prefs.putBool("volume_keys", on));
+
+        section("Displej a zvuk");
+        choice("Režim displeje", THEMES, prefs.themeMode(), i -> {
+            prefs.putInt("theme", i);
+            recreate();
+        });
+        toggle("Pípnout, když se lať ustálí", "Pak stačí stisknout Uložit, není třeba koukat na displej.",
+                prefs.beepStable(), on -> prefs.putBool("beep_stable", on));
+        toggle("Pípnout a zavibrovat po uložení a při výpadku sklonoměru", null, prefs.beep(),
+                on -> prefs.putBool("beep", on));
+        toggle("Říct uložený sklon nahlas", "Česky, převodem textu na řeč v telefonu.",
+                prefs.voice(), on -> prefs.putBool("voice", on));
 
         section("Obrazovka měření");
         toggle("Mapa s mou polohou a změřenými body", "Podklad mapy se stahuje z internetu (pár MB na kilometr).",
@@ -164,7 +179,7 @@ public final class SettingsActivity extends Activity {
         t.setText(title);
         t.setTextSize(14);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setTextColor(getColor(R.color.accent));
+        t.setTextColor(getColor(R.color.accent_text));
         t.setPadding(Ui.dp(this, 16), Ui.dp(this, 24), Ui.dp(this, 16), Ui.dp(this, 4));
         content.addView(t);
     }

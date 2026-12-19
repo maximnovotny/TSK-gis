@@ -1,21 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Režim SLUNCE: bílé pozadí, čistě černý text, signální oranžová. Na přímém slunci čitelnější než tmavý displej. -->
 <resources>
-    <color name="bg">#FFF2F3F5</color>
+    <color name="bg">#FFFFFFFF</color>
     <color name="surface">#FFFFFFFF</color>
-    <color name="text">#FF16191D</color>
-    <color name="text2">#FF5F6670</color>
-    <color name="divider">#FFDDE1E6</color>
-    <color name="accent">#FFD84A05</color>
-    <color name="accent_pressed">#FFB03A00</color>
-    <color name="on_accent">#FFFFFFFF</color>
-    <color name="good">#FF0A7D1C</color>
-    <color name="warn">#FF9A5B00</color>
-    <color name="bad">#FFC62828</color>
-    <color name="series">#FF257DE0</color>
-    <color name="grid">#FFE6E6E6</color>
-    <color name="axis">#FF8A8F96</color>
-    <color name="chip_good">#FFE2F4E5</color>
-    <color name="chip_warn">#FFFFF0D4</color>
-    <color name="chip_bad">#FFFDE3E3</color>
+    <color name="text">#FF000000</color>
+    <color name="text2">#FF2E2E2E</color>
+    <color name="divider">#FF8C8C8C</color>
+    <color name="border">#FF111111</color>
+    <!-- Hlavní akce: signální oranžová s černým textem (kontrast 7:1). -->
+    <color name="accent">#FFFF6A00</color>
+    <color name="accent_pressed">#FFD95A00</color>
+    <color name="on_accent">#FF000000</color>
+    <!-- Oranžová pro text na bílé (tlačítka v dialozích, nadpisy). -->
+    <color name="accent_text">#FFB34700</color>
+    <!-- Semafor: plné barvy, čitelné na metr. -->
+    <color name="sem_good">#FF00843A</color>
+    <color name="on_good">#FFFFFFFF</color>
+    <color name="sem_warn">#FFFFC400</color>
+    <color name="on_warn">#FF000000</color>
+    <color name="sem_bad">#FFD50000</color>
+    <color name="on_bad">#FFFFFFFF</color>
+    <color name="highlight">#FFFFE082</color>
+    <color name="series">#FF0057C8</color>
+    <color name="grid">#FFCFCFCF</color>
+    <color name="axis">#FF000000</color>
     <color name="map_bg">#FFD9DDE1</color>
 </resources>

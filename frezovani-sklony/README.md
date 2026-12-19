@@ -30,15 +30,40 @@ Android 7 a novější.
      (reproduktorem) k pravému okraji vozovky. Pro první zkoušky to stačí.
    - **Bluetooth LE / klasický**: sklonoměr na lati (viz níže).
 3. Před měřením udělejte **kalibraci** (⋮ → Kalibrace lati).
-4. Položte lať a počkejte na zelené **Ustáleno**. Pak zapíšete bod jedním z těchto
+4. Položte lať a počkejte, až semafor pod číslem zezelená (**USTÁLENO – ULOŽ BOD**,
+   telefon krátce pípne). Pak uložíte bod jedním z těchto
    způsobů:
    - tlačítkem **ULOŽIT BOD**,
    - tlačítkem hlasitosti,
    - levnou Bluetooth spouští na selfie připevněnou na lať,
    - tlačítkem na lati (sklonoměr pošle `BTN`).
-5. **Auto**: bod se zapíše sám, když lať položíte, hodnota se ustálí a jste
+5. **AUTO** (tlačítko vlevo dole): bod se zapíše sám, když lať položíte, hodnota se ustálí a jste
    nejméně 10 m (nastavitelné) od posledního bodu.
 6. **Body, graf a odeslání**: profil sklonu, úpravy bodů a odeslání do počítače.
+
+## Displej do terénu
+
+- **Slunce** (výchozí): bílé pozadí, čistě černý text, signální oranžová tlačítka
+  s černým písmem. Na poledním slunci je světlý displej čitelnější než tmavý,
+  ten se leskne jako zrcadlo.
+- **Noc**: pravá černá a tlumená červená, mapa ztlumená. Neoslňuje a nekazí oči
+  přivyklé tmě, třeba při nočních uzavírkách.
+- Přepíná se ikonou slunce/měsíce v záhlaví měření, jedním klepnutím. V nastavení
+  jde zvolit i „podle telefonu“.
+- **Semafory** místo vět: zelená = v pořádku (lať ustálená, sklonoměr posílá data,
+  GPS do 5 m), žlutá = pozor/čekej (lať se hýbe, GPS 5–15 m, připojuje se),
+  červená = stop (bez dat ze sklonoměru, bez GPS nebo horší než 15 m). Přesnost
+  pod metr (RTK přijímač) se ukazuje v centimetrech.
+- **Do rukavic**: hlavní tlačítko ULOŽIT BOD je 96 dp vysoké, ostatní ovládání
+  nejméně 56–64 dp. Všechno, co se mačká, je v dolní třetině obrazovky, nahoře se
+  jen čte. Mezi Uložit a ostatním ovládáním je mezera, smazání bodu se navíc
+  potvrzuje.
+- **Číslo sklonu se nehýbe**: číslice mají stejnou šířku a hodnota je zarovnaná
+  vpravo, takže desetinná čárka stojí pořád na stejném místě, i se znaménkem minus.
+- **Bez koukání na displej**: krátké pípnutí, když se lať ustálí; pípnutí a
+  vibrace po uložení; dlouhý tón a vibrace, když sklonoměr přestane posílat data.
+  Volitelně telefon řekne uložený sklon nahlas („Bod 15. 2,11 procenta, klesá
+  vpravo“; potřebuje českou syntézu řeči v telefonu).
 
 ## Mapa při měření
 
@@ -52,8 +77,8 @@ Android 7 a novější.
   tlačítko ◎ ho vrátí. Tlačítko s vrstvami přepíná letecký snímek a mapu OSM.
 - **Jen to nejdůležitější**: po 10 s bez dotyku (nastavitelné: nikdy, 5, 10,
   20 s) se schová záhlaví, stavové štítky, staničení, poznámka i poslední bod.
-  Zůstane mapa, sklon a tlačítko **ULOŽIT BOD**. Vrátí se tlačítkem vedle sklonu
-  nebo tlačítkem Zpět. Při psaní poznámky nebo v otevřeném dialogu se nic
+  Zůstane mapa, sklon se semaforem a tlačítko **ULOŽIT BOD**, na mapě navíc
+  semafor GPS. Vrátí se tlačítkem se čtyřmi rohy na mapě nebo tlačítkem Zpět. Při psaní poznámky nebo v otevřeném dialogu se nic
   neschová. Zápis hlasitostí, spouští a Auto funguje dál.
 - Podklad mapy se stahuje z internetu, řádově pár MB na kilometr. Bez signálu
   zůstane pozadí šedé, poloha a body se kreslí dál. Knihovna mapy (Leaflet) je
@@ -228,7 +253,8 @@ Testy pokrývají:
 - dekodéry protokolů (text i WitMotion),
 - kalibraci, staničení a exporty,
 - obrazovky v Robolectricu: měření s demo latí, automatický zápis, úpravy bodů,
-  odeslání souborů, mapa (data bodů, poloha) a schovávání ovládání,
+  odeslání souborů, mapa (data bodů, poloha), schovávání ovládání, režimy
+  Slunce/Noc a hlasové hlášení,
 - Bluetooth LE přes simulovaný GATT.
 
 Na skutečném telefonu se sklonoměrem aplikace zatím nebyla vyzkoušená.

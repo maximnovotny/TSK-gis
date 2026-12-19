@@ -20,9 +20,18 @@ body,.leaflet-container{background:#d9dde1;font:13px/1.35 system-ui,Roboto,sans-
 #msg{position:absolute;left:8px;right:68px;top:8px;z-index:1000;background:rgba(25,25,25,.84);color:#fff;
   border-radius:6px;padding:6px 10px;font-size:14px}
 #msg[hidden]{display:none}
+/* Noc: ztlumený podklad a tlumeně červené popisky, aby mapa neoslňovala. */
+.night,.night .leaflet-container{background:#000}
+.night .leaflet-tile-pane{filter:brightness(.42) saturate(.55)}
+.night .leaflet-overlay-pane,.night .leaflet-marker-pane{opacity:.85}
+.night .leaflet-tooltip.lbl{background:rgba(26,6,0,.92);color:#e8673c;box-shadow:none}
+.night #msg{background:rgba(40,8,0,.92);color:#e8673c}
+.night .leaflet-control-attribution{background:rgba(0,0,0,.7);color:#7a2e18}
+.night .leaflet-control-attribution a{color:#a8462a}
+.night .leaflet-popup-content-wrapper,.night .leaflet-popup-tip{background:#1a0600;color:#e8673c}
 </style>
 </head>
-<body>
+<body class="__NIGHT__">
 <div id="map"></div>
 <div id="msg" hidden></div>
 <script src="leaflet/leaflet.js"></script>

@@ -36,10 +36,11 @@ final class LiveMap {
     private int layer;
 
     @SuppressLint("SetJavaScriptEnabled")
-    LiveMap(Context ctx, FrameLayout holder, int layer, String version, Gone gone) throws IOException {
+    LiveMap(Context ctx, FrameLayout holder, int layer, boolean night, String version, Gone gone) throws IOException {
         Context app = ctx.getApplicationContext();
         this.layer = layer;
-        String html = LocalAssets.text(app, "live.html").replace("__LAYER__", String.valueOf(layer));
+        String html = LocalAssets.text(app, "live.html").replace("__LAYER__", String.valueOf(layer))
+                .replace("__NIGHT__", night ? "night" : "day");
         web = new WebView(ctx); // bez Android System WebView vyhodí výjimku, obrazovka měření pak běží bez mapy
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); // Leaflet

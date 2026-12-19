@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Obrazovka měření. Prvky s id header, chips, detail, info, note_row a last_row se v režimu
-  „jen to nejdůležitější“ schovají; zůstane mapa, sklon a tlačítko Uložit.
+  Obrazovka měření. Nahoře „budík“ (mapa, sklon, semafor), dole ovládání pro palec v rukavici.
+  Prvky s id header, chips, detail, info a note_row se v režimu „jen to nejdůležitější“ schovají;
+  zůstane mapa, sklon se semaforem a tlačítko Uložit.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
@@ -11,13 +12,18 @@
     android:focusableInTouchMode="true"
     android:orientation="vertical">
 
-    <LinearLayout android:id="@+id/header" style="@style/Header" android:paddingEnd="4dp">
+    <LinearLayout android:id="@+id/header" style="@style/Header" android:paddingEnd="2dp">
         <ImageButton
             android:id="@+id/back"
             style="@style/HeaderIcon"
             android:contentDescription="@string/back"
             android:src="@drawable/ic_back" />
         <TextView android:id="@+id/title" style="@style/HeaderTitle" />
+        <ImageButton
+            android:id="@+id/theme_toggle"
+            style="@style/HeaderIcon"
+            android:contentDescription="@string/theme_night"
+            android:src="@drawable/ic_moon" />
         <ImageButton
             android:id="@+id/more"
             style="@style/HeaderIcon"
@@ -36,35 +42,23 @@
 
         <TextView
             android:id="@+id/sensor_state"
+            style="@style/Semaphore"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:background="@drawable/chip_bg"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="6dp"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:minHeight="48dp"
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/gps_state"
+            style="@style/Semaphore"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:background="@drawable/chip_bg"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="6dp"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:minHeight="48dp"
+            android:textSize="15sp" />
     </LinearLayout>
 
     <FrameLayout
@@ -87,26 +81,50 @@
             android:gravity="center"
             android:padding="24dp"
             android:textColor="@color/text2"
-            android:textSize="15sp"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <!-- GPS semafor nad mapou, jen když je ostatní schované. -->
+        <TextView
+            android:id="@+id/map_gps"
+            style="@style/Semaphore"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_gravity="top|start"
+            android:layout_margin="12dp"
+            android:elevation="3dp"
+            android:textSize="17sp"
             android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/map_layers"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:layout_gravity="top|end"
-            android:layout_margin="10dp"
+            android:layout_margin="12dp"
             android:background="@drawable/map_btn"
             android:contentDescription="@string/map_layers"
             android:elevation="3dp"
             android:src="@drawable/ic_layers" />
 
         <ImageButton
+            android:id="@+id/map_focus"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="84dp"
+            android:background="@drawable/map_btn"
+            android:contentDescription="@string/focus"
+            android:elevation="3dp"
+            android:src="@drawable/ic_focus" />
+
+        <ImageButton
             android:id="@+id/map_center"
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:layout_gravity="bottom|end"
-            android:layout_margin="10dp"
+            android:layout_margin="12dp"
             android:background="@drawable/map_btn"
             android:contentDescription="@string/map_center"
             android:elevation="3dp"
@@ -125,10 +143,10 @@
             android:layout_gravity="center"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingStart="48dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="48dp"
-            android:paddingBottom="6dp">
+            android:paddingStart="12dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -136,25 +154,28 @@
                 android:gravity="bottom"
                 android:orientation="horizontal">
 
+                <!-- Šířka pevná a zarovnání vpravo: desetinná čárka stojí na místě, čísla neskáčou. -->
                 <TextView
                     android:id="@+id/slope"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFeatureSettings="tnum"
+                    android:gravity="end"
                     android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text="–"
                     android:textColor="@color/text"
-                    android:textSize="80sp"
+                    android:textSize="88sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:layout_marginBottom="10dp"
                     android:text="%"
-                    android:textColor="@color/text2"
-                    android:textSize="32sp"
+                    android:textColor="@color/text"
+                    android:textSize="34sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -163,21 +184,17 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/text"
-                android:textSize="22sp" />
+                android:textSize="24sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/stable"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/chip_bg"
-                android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="6dp"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                style="@style/Semaphore"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="8dp"
+                android:maxLines="1"
+                android:textSize="21sp" />
 
             <TextView
                 android:id="@+id/detail"
@@ -189,14 +206,14 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- Jen když je mapa vypnutá (jinak je přepínač na mapě). -->
         <ImageButton
             android:id="@+id/focus_toggle"
             style="@style/HeaderIcon"
             android:layout_gravity="top|end"
-            android:layout_marginTop="4dp"
-            android:layout_marginEnd="4dp"
             android:contentDescription="@string/focus"
-            android:src="@drawable/ic_focus" />
+            android:src="@drawable/ic_focus"
+            android:visibility="gone" />
     </FrameLayout>
 
     <LinearLayout
@@ -204,12 +221,13 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
         android:layout_marginEnd="12dp"
         android:background="@drawable/card_bg"
         android:baselineAligned="false"
         android:orientation="horizontal"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
         <LinearLayout
             android:id="@+id/chainage_box"
@@ -217,8 +235,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1.3"
             android:background="?android:attr/selectableItemBackground"
+            android:minHeight="48dp"
             android:orientation="vertical">
-            <TextView style="@style/InfoLabel" android:text="Staničení bodu [km]" />
+            <TextView style="@style/InfoLabel" android:text="Staničení [km] ✎" />
             <TextView android:id="@+id/chainage" style="@style/InfoValue" />
         </LinearLayout>
 
@@ -241,77 +260,63 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Dolní třetina: všechno ovládání na dosah palce. -->
     <LinearLayout
         android:id="@+id/note_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
-        android:paddingTop="4dp"
+        android:paddingTop="12dp"
         android:paddingEnd="12dp">
 
-        <Switch
+        <ToggleButton
             android:id="@+id/auto"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginEnd="12dp"
-            android:text="Auto"
-            android:textColor="@color/text"
-            android:textSize="16sp"
+            android:layout_width="104dp"
+            android:layout_height="64dp"
+            android:background="@drawable/btn_toggle"
+            android:stateListAnimator="@null"
+            android:textColor="@color/btn_toggle_text"
+            android:textOff="AUTO"
+            android:textOn="AUTO ✓"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <EditText
             android:id="@+id/note"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="64dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
             android:layout_weight="1"
-            android:hint="Poznámka k bodu (kanál, spára…)"
+            android:hint="Poznámka k bodu"
             android:imeOptions="actionDone"
             android:importantForAutofill="no"
             android:inputType="textCapSentences"
             android:maxLength="200"
             android:singleLine="true"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
+
+        <ImageButton
+            android:id="@+id/undo"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/btn_secondary"
+            android:contentDescription="@string/undo"
+            android:src="@drawable/ic_undo" />
     </LinearLayout>
 
     <Button
         android:id="@+id/record"
         style="@style/BtnPrimary"
         android:layout_width="match_parent"
-        android:layout_height="84dp"
+        android:layout_height="96dp"
         android:layout_marginStart="12dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="16dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="12dp"
         android:text="ULOŽIT BOD"
-        android:textSize="26sp" />
-
-    <LinearLayout
-        android:id="@+id/last_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp">
-
-        <TextView
-            android:id="@+id/last"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fontFeatureSettings="tnum"
-            android:maxLines="2"
-            android:textColor="@color/text2"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/undo"
-            style="@style/BtnSecondary"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:text="Smazat poslední" />
-    </LinearLayout>
+        android:textSize="30sp" />
 </LinearLayout>

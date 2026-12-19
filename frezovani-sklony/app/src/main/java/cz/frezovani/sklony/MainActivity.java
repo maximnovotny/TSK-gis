@@ -1,6 +1,5 @@
 package cz.frezovani.sklony;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -17,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Seznam měřených úseků. */
-public final class MainActivity extends Activity {
+public final class MainActivity extends ThemedActivity {
     private final List<Project> projects = new ArrayList<>();
     private Adapter adapter;
     private TextView empty;

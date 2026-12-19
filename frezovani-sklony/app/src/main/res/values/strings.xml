@@ -8,4 +8,7 @@
     <string name="show_all">Zobrazit vše</string>
     <string name="map_layers">Přepnout podklad mapy</string>
     <string name="map_center">Ukázat mou polohu</string>
+    <string name="theme_night">Noční režim</string>
+    <string name="theme_sun">Režim na slunce</string>
+    <string name="undo">Smazat poslední bod</string>
 </resources>

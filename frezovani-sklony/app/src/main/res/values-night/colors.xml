@@ -1,21 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Režim NOC: pravá černá a tlumená červená, neoslňuje a nekazí oči přivyklé tmě. -->
 <resources>
-    <color name="bg">#FF121417</color>
-    <color name="surface">#FF1E2125</color>
-    <color name="text">#FFE9ECEF</color>
-    <color name="text2">#FFA0A7B0</color>
-    <color name="divider">#FF33373D</color>
-    <color name="accent">#FFFF8A3D</color>
-    <color name="accent_pressed">#FFFFA466</color>
-    <color name="on_accent">#FF1A0A00</color>
-    <color name="good">#FF3DD05A</color>
-    <color name="warn">#FFFFB74D</color>
-    <color name="bad">#FFFF6B6B</color>
-    <color name="series">#FF338CED</color>
-    <color name="grid">#FF2E2E2E</color>
-    <color name="axis">#FF777C83</color>
-    <color name="chip_good">#FF14361B</color>
-    <color name="chip_warn">#FF3D2B0B</color>
-    <color name="chip_bad">#FF431818</color>
-    <color name="map_bg">#FF2B2F33</color>
+    <color name="bg">#FF000000</color>
+    <color name="surface">#FF000000</color>
+    <color name="text">#FFE8673C</color>
+    <color name="text2">#FFA8462A</color>
+    <color name="divider">#FF3A1208</color>
+    <color name="border">#FF6E2410</color>
+    <color name="accent">#FF5A1406</color>
+    <color name="accent_pressed">#FF7A1E0A</color>
+    <color name="on_accent">#FFFF8A5C</color>
+    <color name="accent_text">#FFE8673C</color>
+    <color name="sem_good">#FF0B3A10</color>
+    <color name="on_good">#FF4FB35A</color>
+    <color name="sem_warn">#FF3A2A00</color>
+    <color name="on_warn">#FFE0A820</color>
+    <color name="sem_bad">#FF4A0600</color>
+    <color name="on_bad">#FFFF5A48</color>
+    <color name="highlight">#FF2A0E00</color>
+    <color name="series">#FFE8673C</color>
+    <color name="grid">#FF2A0E06</color>
+    <color name="axis">#FF7A2E18</color>
+    <color name="map_bg">#FF000000</color>
 </resources>

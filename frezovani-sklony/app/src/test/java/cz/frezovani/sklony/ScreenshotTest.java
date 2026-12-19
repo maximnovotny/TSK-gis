@@ -132,10 +132,25 @@ public class ScreenshotTest {
         new File("build/screens/rects.txt").delete();
         save(measure, "2_mereni");
         rect(measure, "2_mereni");
-        measure.findViewById(R.id.focus_toggle).performClick();
+        measure.findViewById(R.id.map_focus).performClick();
         run(600);
         save(measure, "2b_mereni_mapa");
         rect(measure, "2b_mereni_mapa");
+
+        // Noční režim
+        prefs.putInt("theme", Prefs.THEME_NIGHT);
+        Activity night = Robolectric.buildActivity(MeasureActivity.class, mi).setup().get();
+        run(2300);
+        loc.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        shadowOf(lm).simulateLocation(loc);
+        run(200);
+        save(night, "2c_noc");
+        rect(night, "2c_noc");
+        night.findViewById(R.id.map_focus).performClick();
+        run(600);
+        save(night, "2d_noc_mapa");
+        rect(night, "2d_noc_mapa");
+        prefs.putInt("theme", Prefs.THEME_SUN);
 
         Intent pi = new Intent(app, ProjectActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, p.id);
         Activity project = Robolectric.buildActivity(ProjectActivity.class, pi).setup().get();

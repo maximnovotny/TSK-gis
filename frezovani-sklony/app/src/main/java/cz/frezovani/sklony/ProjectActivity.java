@@ -1,6 +1,5 @@
 package cz.frezovani.sklony;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -23,7 +22,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Body úseku: profil sklonu, souhrn, seznam s úpravami a odeslání. */
-public final class ProjectActivity extends Activity {
+public final class ProjectActivity extends ThemedActivity {
     static final String EXTRA_FROM_MEASURE = "from_measure";
     private Db db;
     private Project project;
@@ -287,7 +286,7 @@ public final class ProjectActivity extends Activity {
             ((TextView) v.findViewById(R.id.info)).setText(info);
             ((TextView) v.findViewById(R.id.slope)).setText(Units.pct(p.slope) + " %");
             if (highlighted != null && highlighted.id == p.id) {
-                v.setBackgroundColor(getColor(R.color.chip_warn));
+                v.setBackgroundColor(getColor(R.color.highlight));
             } else {
                 if (ripple < 0) {
                     android.util.TypedValue tv = new android.util.TypedValue();
