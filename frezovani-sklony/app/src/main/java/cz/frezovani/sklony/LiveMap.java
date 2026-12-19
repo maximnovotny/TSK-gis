@@ -102,11 +102,14 @@ final class LiveMap {
             max = Math.max(max, Math.abs(p.slope));
             String popup = "Bod č. " + p.seq + " · km " + Units.chainage(p.chainage) + "\n"
                     + Units.pct(p.slope) + " % · " + Units.direction(p.slope)
+                    + (p.hasTarget() ? "\nOdchylka od cíle " + Units.signedPct(p.deviation()) + " %"
+                    + (p.inTolerance() ? "" : " · MIMO TOLERANCI") : "")
                     + (p.note.isEmpty() ? "" : "\n" + p.note);
             b.append('[').append(coord(p.lat)).append(',').append(coord(p.lon)).append(',')
                     .append(Units.num(p.slope, 2, false)).append(',')
                     .append(Export.js(Export.html(popup).replace("\n", "<br>"))).append(',')
-                    .append(Export.js(Units.pct(p.slope) + " %")).append(']');
+                    .append(Export.js(Units.pct(p.slope) + " %")).append(',')
+                    .append(p.inTolerance() ? '0' : '1').append(']');
         }
         b.append("],").append(Units.num(max, 2, false)).append(')');
         pointsJs = b.toString();

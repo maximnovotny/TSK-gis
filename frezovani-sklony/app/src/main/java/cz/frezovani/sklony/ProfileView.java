@@ -26,6 +26,11 @@ public final class ProfileView extends View {
     private final Paint zero = new Paint();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint goal = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint miss = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path bandPath = new Path();
+    private final Path goalPath = new Path();
     private final Path path = new Path();
     private final Path fill = new Path();
     private final int posArea, negArea;
@@ -62,6 +67,14 @@ public final class ProfileView extends View {
         text.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD));
         text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12,
                 getResources().getDisplayMetrics()));
+        band.setColor(c.getColor(R.color.tol_band));
+        goal.setColor(c.getColor(R.color.ok_text));
+        goal.setStyle(Paint.Style.STROKE);
+        goal.setStrokeWidth(1.5f * density);
+        goal.setPathEffect(new android.graphics.DashPathEffect(new float[]{6 * density, 4 * density}, 0));
+        miss.setColor(c.getColor(R.color.bad_text));
+        miss.setStyle(Paint.Style.STROKE);
+        miss.setStrokeWidth(2.5f * density);
         // Plocha mezi čarou a nulou: nad nulou červeně (klesá vpravo), pod nulou modře.
         posArea = (c.getColor(R.color.gauge_pos) & 0x00FFFFFF) | 0x2E000000;
         negArea = (c.getColor(R.color.gauge_neg) & 0x00FFFFFF) | 0x2E000000;
@@ -114,6 +127,11 @@ public final class ProfileView extends View {
         for (Point p : pts) {
             y0 = Math.min(y0, p.slope);
             y1 = Math.max(y1, p.slope);
+            if (p.hasTarget()) { // pás tolerance musí být celý vidět
+                double tol = Double.isNaN(p.tol) ? 0 : p.tol;
+                y0 = Math.min(y0, p.target - tol);
+                y1 = Math.max(y1, p.target + tol);
+            }
         }
         if (compact) {
             double m = Math.max(1, Math.max(-y0, y1));
@@ -163,6 +181,7 @@ public final class ProfileView extends View {
         c.drawPath(fill, area);
         c.restore();
         c.drawLine(l, pz, r, pz, zero);
+        drawTarget(c);
         c.drawPath(path, line);
         if (compact) return;
 
@@ -174,8 +193,57 @@ public final class ProfileView extends View {
             dot.setColor(Ui.night(getContext()) ? line.getColor() : Ui.slopeColor(getContext(), p.slope, maxAbs));
             c.drawCircle(x, y, rr, dot);
             c.drawCircle(x, y, rr, ring);
-            if (on) c.drawCircle(x, y, rr + 4 * density, sel);
+            if (!p.inTolerance()) c.drawCircle(x, y, rr + 3 * density, miss);
+            if (on) c.drawCircle(x, y, rr + (p.inTolerance() ? 4 : 7) * density, sel);
         }
+    }
+
+    /**
+     * Pás cíl ± tolerance a čárkovaná čára cíle. Každý bod nese svůj cíl (cíl se může
+     * měnit v průběhu úseku, např. v oblouku); kde body cíl nemají, pás se přeruší.
+     */
+    private void drawTarget(Canvas c) {
+        int i = 0;
+        while (i < pts.size()) {
+            if (!pts.get(i).hasTarget()) {
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j + 1 < pts.size() && pts.get(j + 1).hasTarget()) j++;
+            bandPath.reset();
+            goalPath.reset();
+            float half = (i == j) ? 6 * density : 0; // osamělý bod: krátký kousek pásu
+            for (int k = i; k <= j; k++) {
+                Point p = pts.get(k);
+                float x = px(p.chainage) + (k == i ? -half : 0);
+                if (k == i) {
+                    bandPath.moveTo(x, py(p.target + tolOf(p)));
+                    goalPath.moveTo(x, py(p.target));
+                } else {
+                    bandPath.lineTo(x, py(p.target + tolOf(p)));
+                    goalPath.lineTo(x, py(p.target));
+                }
+            }
+            if (half > 0) {
+                Point p = pts.get(i);
+                bandPath.lineTo(px(p.chainage) + half, py(p.target + tolOf(p)));
+                goalPath.lineTo(px(p.chainage) + half, py(p.target));
+                bandPath.lineTo(px(p.chainage) + half, py(p.target - tolOf(p)));
+            }
+            for (int k = j; k >= i; k--) {
+                Point p = pts.get(k);
+                bandPath.lineTo(px(p.chainage) + (k == i ? -half : 0), py(p.target - tolOf(p)));
+            }
+            bandPath.close();
+            c.drawPath(bandPath, band);
+            c.drawPath(goalPath, goal);
+            i = j + 1;
+        }
+    }
+
+    private static double tolOf(Point p) {
+        return Double.isNaN(p.tol) ? 0 : p.tol;
     }
 
     private float px(double x) {

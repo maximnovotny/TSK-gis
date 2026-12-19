@@ -19,7 +19,7 @@ final class Db extends SQLiteOpenHelper {
     }
 
     private Db(Context c) {
-        super(c, "sklony.db", null, 1);
+        super(c, "sklony.db", null, 2);
     }
 
     @Override
@@ -33,18 +33,25 @@ final class Db extends SQLiteOpenHelper {
                 + " road TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',"
                 + " start_ch REAL NOT NULL DEFAULT 0, ch_mode INTEGER NOT NULL DEFAULT 0,"
                 + " step REAL NOT NULL DEFAULT 10, descending INTEGER NOT NULL DEFAULT 0,"
-                + " created INTEGER NOT NULL)");
+                + " created INTEGER NOT NULL, target REAL, tol REAL NOT NULL DEFAULT 0.5)");
         db.execSQL("CREATE TABLE point(id INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + " project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,"
                 + " seq INTEGER NOT NULL, time INTEGER NOT NULL, slope REAL NOT NULL, raw REAL,"
                 + " spread REAL, lat REAL, lon REAL, alt REAL, acc REAL, sats INTEGER,"
-                + " chainage REAL NOT NULL, note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '')");
+                + " chainage REAL NOT NULL, note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',"
+                + " target REAL, tol REAL)");
         db.execSQL("CREATE INDEX point_project ON point(project_id, seq)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Zatím jediná verze.
+        if (oldVersion < 2) {
+            // 1.4: cílový sklon a tolerance (úsek i každý bod).
+            db.execSQL("ALTER TABLE project ADD COLUMN target REAL");
+            db.execSQL("ALTER TABLE project ADD COLUMN tol REAL NOT NULL DEFAULT 0.5");
+            db.execSQL("ALTER TABLE point ADD COLUMN target REAL");
+            db.execSQL("ALTER TABLE point ADD COLUMN tol REAL");
+        }
     }
 
     // ------------------------------------------------------------------ úseky
@@ -107,6 +114,8 @@ final class Db extends SQLiteOpenHelper {
         v.put("step", p.step);
         v.put("descending", p.descending ? 1 : 0);
         v.put("created", p.created);
+        putNum(v, "target", p.target);
+        v.put("tol", p.tol);
         return v;
     }
 
@@ -121,6 +130,8 @@ final class Db extends SQLiteOpenHelper {
         p.step = c.getDouble(c.getColumnIndexOrThrow("step"));
         p.descending = c.getInt(c.getColumnIndexOrThrow("descending")) != 0;
         p.created = c.getLong(c.getColumnIndexOrThrow("created"));
+        p.target = num(c, "target");
+        p.tol = c.getDouble(c.getColumnIndexOrThrow("tol"));
         return p;
     }
 
@@ -182,6 +193,12 @@ final class Db extends SQLiteOpenHelper {
         getWritableDatabase().delete("point", "id = ?", new String[]{String.valueOf(id)});
     }
 
+    /** Cíl a toleranci dostanou všechny body úseku (cíl zadaný až po měření). */
+    void setTargetAll(long projectId, double target, double tol) {
+        getWritableDatabase().execSQL("UPDATE point SET target = ?, tol = ? WHERE project_id = ?",
+                new Object[]{Double.isNaN(target) ? null : target, Double.isNaN(target) ? null : tol, projectId});
+    }
+
     /** Posune staničení všech bodů za daným pořadím (posun po opravě u známého staničníku). */
     void shiftChainage(long projectId, int afterSeq, double delta) {
         getWritableDatabase().execSQL(
@@ -206,6 +223,8 @@ final class Db extends SQLiteOpenHelper {
         v.put("chainage", p.chainage);
         v.put("note", p.note == null ? "" : p.note);
         v.put("source", p.source == null ? "" : p.source);
+        putNum(v, "target", p.target);
+        putNum(v, "tol", p.tol);
         return v;
     }
 
@@ -232,6 +251,8 @@ final class Db extends SQLiteOpenHelper {
         p.chainage = c.getDouble(c.getColumnIndexOrThrow("chainage"));
         p.note = str(c, "note");
         p.source = str(c, "source");
+        p.target = num(c, "target");
+        p.tol = num(c, "tol");
         return p;
     }
 

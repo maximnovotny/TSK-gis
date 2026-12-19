@@ -34,6 +34,12 @@
     <!-- Ručka stupnice: ustáleno / hýbe se. -->
     <color name="knob_ok">#FF4FB35A</color>
     <color name="knob_wait">#FFE0A820</color>
+    <!-- Pásmo tolerance kolem cílového sklonu (průsvitná zelená). -->
+    <color name="tol_band">#3D4FB35A</color>
+    <color name="gauge_band">#994FB35A</color>
+    <!-- Odchylka jako text: v toleranci / mimo. -->
+    <color name="ok_text">#FF4FB35A</color>
+    <color name="bad_text">#FFFF5A48</color>
     <color name="gauge_mid">#FF160604</color>
     <!-- Štítek na kartě (počet bodů, délka). -->
     <color name="chip">#FF160604</color>

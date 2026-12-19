@@ -54,6 +54,13 @@ final class ProjectDialog {
         desc.setText("Jdu proti staničení (staničení klesá)");
         desc.setChecked(p.descending);
         f.addView(desc);
+        TargetForm target = new TargetForm(f, p);
+        if (!isNew) {
+            boolean anyTarget = false;
+            for (Point q : Db.get(c).points(p.id)) anyTarget |= q.hasTarget();
+            // Cíl doplněný až po měření platí i pro změřené body; změna existujícího cíle jen dál.
+            target.addApplyAll(f, Db.get(c).count(p.id), !anyTarget);
+        }
         EditText note = Ui.field(f, "Poznámka (nepovinné)", p.note, InputType.TYPE_TEXT_FLAG_MULTI_LINE);
 
         ScrollView sv = new ScrollView(c);
@@ -76,6 +83,7 @@ final class ProjectDialog {
                 stepField.setError("Krok 0,1 až 1000 m");
                 return;
             }
+            if (!target.read(p)) return;
             String n = name.getText().toString().trim();
             p.name = n.isEmpty() ? "Úsek" : n;
             p.road = road.getText().toString().trim();
@@ -87,6 +95,7 @@ final class ProjectDialog {
             Db db = Db.get(c);
             if (isNew) db.insertProject(p);
             else db.updateProject(p);
+            if (target.applyAll()) db.setTargetAll(p.id, p.target, p.tol);
             d.dismiss();
             done.onSaved(p);
         }));

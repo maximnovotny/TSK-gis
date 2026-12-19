@@ -153,4 +153,15 @@ final class Ui {
     static AlertDialog.Builder dialog(Context c) {
         return new AlertDialog.Builder(c);
     }
+
+    /** Text s malou ikonou na začátku (✓ / !) v barvě textu: barva není jediný signál. */
+    static CharSequence withIcon(Context c, int icon, int color, float sizeDp, String text) {
+        android.graphics.drawable.Drawable d = c.getDrawable(icon).mutate();
+        d.setTint(color);
+        int px = dp(c, sizeDp);
+        d.setBounds(0, 0, px, px);
+        android.text.SpannableString t = new android.text.SpannableString("\uFFFC" + text);
+        t.setSpan(new IconSpan(d, dp(c, 4)), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return t;
+    }
 }

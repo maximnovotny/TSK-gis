@@ -17,11 +17,19 @@ public final class Project {
     public double step = 10;
     /** Staničení během měření klesá (jde se proti směru staničení). */
     public boolean descending;
+    /** Cílový sklon v % pro další body (kladný = klesá vpravo); NaN = bez cíle. */
+    public double target = Double.NaN;
+    /** Tolerance ± v %. */
+    public double tol = 0.5;
     public long created;
 
     // Jen pro seznam úseků.
     public int count;
     public long lastTime;
+
+    public boolean hasTarget() {
+        return !Double.isNaN(target);
+    }
 
     public int direction() {
         return descending ? -1 : 1;

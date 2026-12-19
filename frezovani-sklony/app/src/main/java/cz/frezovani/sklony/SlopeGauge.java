@@ -12,7 +12,8 @@ import android.view.View;
 /**
  * Oblouková stupnice sklonu jako na přístroji: vlevo záporné (klesá vlevo, modře), vpravo kladné
  * (klesá vpravo, červeně). Od nuly k hodnotě se oblouk vybarví, ručka (kolečko) má barvu stavu
- * latě: zelená ustáleno, žlutá hýbe se. Číslo samo kreslí TextView nad stupnicí.
+ * latě: zelená ustáleno, žlutá hýbe se. Je-li zadaný cílový sklon, je na oblouku zelené pásmo
+ * tolerance a cíl vyznačený příčnou čárkou. Číslo samo kreslí TextView nad stupnicí.
  */
 public final class SlopeGauge extends View {
     static final int NONE = 0, OK = 1, WARN = 2;
@@ -28,11 +29,16 @@ public final class SlopeGauge extends View {
     private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint goalMark = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF oval = new RectF();
     private final float dp;
     private final int neg, pos, good, warn;
 
-    private double target = Double.NaN, shown = Double.NaN;
+    /** Hodnota, ke které ručka jede, a kde právě je. */
+    private double value = Double.NaN, shown = Double.NaN;
+    /** Cílový sklon a tolerance (NaN = bez cíle). */
+    private double goal = Double.NaN, tol = Double.NaN;
     private int state = NONE;
     private int range = 6;
     private long lastDraw;
@@ -68,30 +74,70 @@ public final class SlopeGauge extends View {
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(1.5f * dp);
         edge.setColor(c.getColor(R.color.gauge_tick));
+        band.setStyle(Paint.Style.STROKE);
+        band.setStrokeCap(Paint.Cap.BUTT);
+        band.setStrokeWidth(20 * dp);
+        band.setColor(c.getColor(R.color.gauge_band));
+        goalMark.setStrokeWidth(4 * dp);
+        goalMark.setStrokeCap(Paint.Cap.ROUND);
+        goalMark.setColor(c.getColor(R.color.text));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); // hodnotu čte TextView s číslem
     }
 
     /** Nová hodnota sklonu v % a stav latě (OK ustáleno, WARN hýbe se). Ručka k ní dojede plynule. */
     void set(double pct, int st) {
         if (Double.isNaN(shown)) shown = pct;
-        target = pct;
+        value = pct;
         state = st;
-        double a = Math.abs(pct);
-        // Rozsah stupnice: běžný příčný sklon do ±6 %, dostředné sklony v oblouku víc.
-        range = a <= 5.6 ? 6 : a <= 9.5 ? 10 : 20;
+        updateRange();
         postInvalidateOnAnimation();
     }
 
-    /** Bez dat: jen prázdná stupnice. */
+    /** Bez dat: jen prázdná stupnice (s pásmem cíle, je-li). */
     void clear() {
-        target = Double.NaN;
+        value = Double.NaN;
         shown = Double.NaN;
         state = NONE;
+        updateRange();
         invalidate();
+    }
+
+    /** Cílový sklon a tolerance v %; NaN = bez cíle. */
+    void setGoal(double target, double tolerance) {
+        goal = target;
+        tol = tolerance;
+        updateRange();
+        invalidate();
+    }
+
+    private void updateRange() {
+        double a = Double.isNaN(value) ? 0 : Math.abs(value);
+        if (!Double.isNaN(goal)) a = Math.max(a, Math.abs(goal) + (Double.isNaN(tol) ? 0 : tol));
+        // Rozsah stupnice: běžný příčný sklon do ±6 %, dostředné sklony v oblouku víc.
+        range = a <= 5.6 ? 6 : a <= 9.5 ? 10 : 20;
     }
 
     int range() {
         return range;
+    }
+
+    /** Cíl: příčná čárka přes pás, se světlým lemem (čitelná i přes vybarvený oblouk). */
+    private void drawGoal(Canvas c, float cx, float cy, float r) {
+        if (Double.isNaN(goal)) return;
+        double ga = Math.toRadians(angle(goal));
+        float gs = (float) Math.sin(ga), gc = (float) Math.cos(ga);
+        float r0 = r - 11 * dp, r1 = r + 11 * dp;
+        goalMark.setColor(ring.getColor());
+        goalMark.setStrokeWidth(8 * dp);
+        c.drawLine(cx + r0 * gs, cy - r0 * gc, cx + r1 * gs, cy - r1 * gc, goalMark);
+        goalMark.setColor(zero.getColor());
+        goalMark.setStrokeWidth(4 * dp);
+        c.drawLine(cx + r0 * gs, cy - r0 * gc, cx + r1 * gs, cy - r1 * gc, goalMark);
+    }
+
+    /** Úhel na stupnici (od svislice, stupně) pro sklon v %. */
+    private float angle(double pct) {
+        return (float) (HALF * Math.max(-1, Math.min(1, pct / range)));
     }
 
     @Override
@@ -106,6 +152,11 @@ public final class SlopeGauge extends View {
         float cx = w / 2, cy = apex + r;
         oval.set(cx - r, cy - r, cx + r, cy + r);
         c.drawArc(oval, -90 - HALF, 2 * HALF, false, track);
+        // Pásmo tolerance přes stupnici (širší než pás: zelené okraje zůstanou vidět i pod ručkou).
+        if (!Double.isNaN(goal) && !Double.isNaN(tol)) {
+            float a0 = angle(goal - tol), a1 = angle(goal + tol);
+            c.drawArc(oval, -90 + a0, a1 - a0, false, band);
+        }
 
         // Dílky: po 1 % (u velkého rozsahu po 2 %), popisky po 2 / 5 / 10 %.
         int minor = range > 10 ? 2 : 1;
@@ -127,18 +178,22 @@ public final class SlopeGauge extends View {
             }
         }
 
-        if (Double.isNaN(target)) return;
+        if (Double.isNaN(value)) {
+            drawGoal(c, cx, cy, r);
+            return;
+        }
         // Plynulý pohyb ručky (bez trhání při každém vzorku), podle času: i pomalý telefon dojede včas.
         long now = android.os.SystemClock.uptimeMillis();
         long dt = Math.max(0, Math.min(1000, now - lastDraw));
         lastDraw = now;
-        double d = target - shown;
+        double d = value - shown;
         shown += d * (1 - Math.exp(-dt / 90.0));
-        if (Math.abs(target - shown) < 0.003) shown = target;
+        if (Math.abs(value - shown) < 0.003) shown = value;
         else postInvalidateOnAnimation();
         float t = (float) Math.max(-1, Math.min(1, shown / range));
         fill.setColor(t < 0 ? neg : pos);
         if (Math.abs(t) > 0.004) c.drawArc(oval, -90, HALF * t, false, fill);
+        drawGoal(c, cx, cy, r);
         double ang = Math.toRadians(HALF * t);
         float kx = cx + r * (float) Math.sin(ang), ky = cy - r * (float) Math.cos(ang);
         knob.setColor(state == OK ? good : state == WARN ? warn : tick.getColor());

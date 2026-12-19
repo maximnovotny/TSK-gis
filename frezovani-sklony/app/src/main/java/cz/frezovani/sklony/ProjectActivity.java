@@ -35,6 +35,7 @@ public final class ProjectActivity extends ThemedActivity {
     private Point highlighted;
     /** Největší |sklon| úseku: plná barva štítku (jako na mapě). */
     private double maxAbs = 1;
+    private int okText, badText;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -55,6 +56,9 @@ public final class ProjectActivity extends ThemedActivity {
             header.findViewById(R.id.legend_pos).setVisibility(View.GONE);
         }
         profile = header.findViewById(R.id.profile);
+        header.findViewById(R.id.target_row).setOnClickListener(v -> TargetForm.show(this, project, this::reload));
+        okText = getColor(R.color.ok_text);
+        badText = getColor(R.color.bad_text);
         summary = header.findViewById(R.id.summary);
         list.addHeaderView(header, null, false);
         adapter = new Adapter();
@@ -126,6 +130,40 @@ public final class ProjectActivity extends ThemedActivity {
                 + Units.num(project.step, 1, true) + " m").append(project.descending ? ", klesá" : "");
         if (s.count > 0 && s.located < s.count) b.append("\nBez polohy GPS: ").append(s.count - s.located);
         summary.setText(b);
+        showTarget(s);
+    }
+
+    /** Pruh s cílem: odznak „vše v toleranci“ / „n mimo“ a souhrn odchylek. */
+    private void showTarget(Export.Summary s) {
+        TextView badge = header.findViewById(R.id.target_badge);
+        TextView title = header.findViewById(R.id.target_title);
+        TextView sub = header.findViewById(R.id.target_sub);
+        StringBuilder b = new StringBuilder();
+        if (project.hasTarget()) {
+            title.setText("Cíl " + Units.pct(Math.abs(project.target)) + " ± " + Units.pct(project.tol) + " %");
+            b.append(Units.direction(project.target));
+        } else {
+            title.setText(s.withTarget > 0 ? "Cíl podle bodů" : "Cílový sklon nenastaven");
+        }
+        if (s.withTarget > 0) {
+            if (b.length() > 0) b.append(" · ");
+            b.append("mimo toleranci ").append(s.outOfTol).append(" z ").append(s.withTarget)
+                    .append(" · max. odchylka ").append(Units.signedPct(s.maxDev)).append(" %");
+            if (s.withTarget < s.count) b.append(" · bez cíle ").append(s.count - s.withTarget);
+            boolean ok = s.outOfTol == 0;
+            badge.setText(Ui.withIcon(this, ok ? R.drawable.ic_check : R.drawable.ic_alert,
+                    getColor(ok ? R.color.on_good : R.color.on_bad), 20, ok ? "OK" : String.valueOf(s.outOfTol)));
+            badge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    getColor(ok ? R.color.sem_good : R.color.sem_bad)));
+            badge.setTextColor(getColor(ok ? R.color.on_good : R.color.on_bad));
+            badge.setContentDescription(ok ? "Vše v toleranci" : s.outOfTol + " mimo toleranci");
+            badge.setVisibility(View.VISIBLE);
+        } else {
+            if (b.length() > 0) b.append(" · ");
+            b.append(project.hasTarget() ? "změřené body cíl nemají" : "klepněte a zadejte, body se pak hlídají");
+            badge.setVisibility(View.GONE);
+        }
+        sub.setText(b);
     }
 
     private void tile(int id, String value) {
@@ -135,6 +173,7 @@ public final class ProjectActivity extends ThemedActivity {
     private void showMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
         m.getMenu().add(0, 1, 0, "Upravit úsek");
+        m.getMenu().add(0, 4, 0, "Cílový sklon a tolerance");
         m.getMenu().add(0, 2, 0, "Přepočítat staničení");
         m.getMenu().add(0, 3, 0, "Smazat úsek");
         m.setOnMenuItemClickListener(item -> {
@@ -144,6 +183,9 @@ public final class ProjectActivity extends ThemedActivity {
                     return true;
                 case 2:
                     confirmRecompute();
+                    return true;
+                case 4:
+                    TargetForm.show(this, project, this::reload);
                     return true;
                 case 3:
                     Ui.dialog(this)
@@ -246,6 +288,11 @@ public final class ProjectActivity extends ThemedActivity {
         StringBuilder b = new StringBuilder();
         b.append(f.format(new Date(p.time)));
         if (!p.source.isEmpty()) b.append(" · ").append(p.source);
+        if (p.hasTarget()) {
+            b.append("\nCíl ").append(TargetForm.describe(p.target, p.tol)).append("\nOdchylka ")
+                    .append(Units.signedPct(p.deviation())).append(" % – ")
+                    .append(p.inTolerance() ? "v toleranci" : "MIMO TOLERANCI");
+        }
         if (!Double.isNaN(p.spread)) b.append("\nRozptyl při měření: ").append(Units.pct(p.spread)).append(" %");
         if (p.hasPos()) {
             b.append("\nGPS: ").append(Units.num(p.lat, 6, false)).append(", ").append(Units.num(p.lon, 6, false));
@@ -302,6 +349,19 @@ public final class ProjectActivity extends ThemedActivity {
             int bg = Ui.slopeColor(ProjectActivity.this, p.slope, maxAbs);
             slope.setBackgroundTintList(android.content.res.ColorStateList.valueOf(bg));
             slope.setTextColor(Ui.onSlopeColor(ProjectActivity.this, bg));
+            TextView dev = v.findViewById(R.id.dev);
+            if (p.hasTarget()) {
+                boolean ok = p.inTolerance();
+                int col = ok ? okText : badText;
+                dev.setText(Ui.withIcon(ProjectActivity.this, ok ? R.drawable.ic_check : R.drawable.ic_alert, col, 15,
+                        Units.signedPct(p.deviation())));
+                dev.setTextColor(col);
+                dev.setContentDescription("Odchylka " + Units.signedPct(p.deviation())
+                        + (ok ? " procenta, v toleranci" : " procenta, mimo toleranci"));
+                dev.setVisibility(View.VISIBLE);
+            } else {
+                dev.setVisibility(View.GONE);
+            }
             boolean hl = highlighted != null && highlighted.id == p.id;
             v.findViewById(R.id.row).setBackgroundResource(hl ? R.drawable.card_hl : R.drawable.row_bg);
             return v;

@@ -145,8 +145,21 @@ public final class MainActivity extends ThemedActivity {
                 chips[k].setText(stats[k]);
                 chips[k].setVisibility(stats[k] == null ? View.GONE : View.VISIBLE);
             }
-            ((TextView) v.findViewById(R.id.sub)).setText(p.count == 0 ? "Zatím bez bodů – klepněte a měřte"
-                    : "Naposledy " + fmt.format(new Date(p.lastTime)));
+            String sub = p.count == 0 ? "Zatím bez bodů – klepněte a měřte"
+                    : "Naposledy " + fmt.format(new Date(p.lastTime));
+            if (s.withTarget > 0) { // stav vůči cílovému sklonu barevně, před datem (důležitější)
+                boolean ok = s.outOfTol == 0;
+                String head = ok ? "Vše v toleranci" : s.outOfTol + " mimo toleranci";
+                android.text.SpannableString t = new android.text.SpannableString(head + " · "
+                        + sub.replace("Naposledy", "naposledy"));
+                t.setSpan(new android.text.style.ForegroundColorSpan(getColor(ok ? R.color.ok_text : R.color.bad_text)),
+                        0, head.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                t.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        0, head.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                ((TextView) v.findViewById(R.id.sub)).setText(t);
+            } else {
+                ((TextView) v.findViewById(R.id.sub)).setText(sub);
+            }
             ProfileView spark = v.findViewById(R.id.spark);
             spark.setCompact(true);
             spark.setPoints(pts);

@@ -25,7 +25,8 @@ public final class Export {
         StringBuilder b = new StringBuilder(BOM);
         row(b, sep, "Bod", "Staničení [km]", "Staničení [m]", "Sklon [%]", "Sklon [°]",
                 "Rozptyl [%]", "Zem. šířka", "Zem. délka", "Výška [m]", "Přesnost GPS [m]",
-                "Satelity", "Čas", "Zdroj", "Poznámka", "Surový úhel [°]");
+                "Satelity", "Čas", "Zdroj", "Poznámka", "Surový úhel [°]",
+                "Cíl [%]", "Tolerance ± [%]", "Odchylka [%]", "V toleranci");
         SimpleDateFormat f = localFormat();
         for (Point pt : pts) {
             row(b, sep,
@@ -43,7 +44,11 @@ public final class Export {
                     f.format(new Date(pt.time)),
                     pt.source,
                     pt.note,
-                    Units.num(pt.raw, 3, comma));
+                    Units.num(pt.raw, 3, comma),
+                    Units.num(pt.target, 2, comma),
+                    pt.hasTarget() ? Units.num(pt.tol, 2, comma) : "",
+                    pt.hasTarget() ? Units.num(pt.deviation(), 2, comma) : "",
+                    pt.hasTarget() ? (pt.inTolerance() ? "ano" : "ne") : "");
         }
         return b.toString();
     }
@@ -53,9 +58,19 @@ public final class Export {
         String sep = comma ? ";" : ",";
         List<Point> sorted = sortedByChainage(pts);
         StringBuilder b = new StringBuilder(BOM);
-        row(b, sep, "Staničení [m]", "Sklon [%]");
+        boolean target = false;
+        for (Point pt : sorted) target |= pt.hasTarget();
+        // Cíl a odchylka jen když je úsek má: jinak zůstanou dva sloupce jako dřív.
+        if (target) row(b, sep, "Staničení [m]", "Sklon [%]", "Cíl [%]", "Odchylka [%]");
+        else row(b, sep, "Staničení [m]", "Sklon [%]");
         for (Point pt : sorted) {
-            row(b, sep, Units.num(pt.chainage, 2, comma), Units.num(pt.slope, 2, comma));
+            if (target) {
+                row(b, sep, Units.num(pt.chainage, 2, comma), Units.num(pt.slope, 2, comma),
+                        Units.num(pt.target, 2, comma),
+                        pt.hasTarget() ? Units.num(pt.deviation(), 2, comma) : "");
+            } else {
+                row(b, sep, Units.num(pt.chainage, 2, comma), Units.num(pt.slope, 2, comma));
+            }
         }
         return b.toString();
     }
@@ -109,6 +124,10 @@ public final class Export {
                     .append(",\"sklon_pct\":").append(Units.num(pt.slope, 2, false))
                     .append(",\"sklon_deg\":").append(Units.num(pt.angle(), 3, false))
                     .append(",\"presnost_m\":").append(jnum(pt.acc, 1))
+                    .append(",\"cil_pct\":").append(jnum(pt.target, 2))
+                    .append(",\"tolerance_pct\":").append(pt.hasTarget() ? jnum(pt.tol, 2) : "null")
+                    .append(",\"odchylka_pct\":").append(pt.hasTarget() ? jnum(pt.deviation(), 2) : "null")
+                    .append(",\"v_toleranci\":").append(pt.hasTarget() ? String.valueOf(pt.inTolerance()) : "null")
                     .append(",\"cas\":").append(js(iso.format(new Date(pt.time))))
                     .append(",\"poznamka\":").append(js(pt.note))
                     .append("},\"geometry\":{\"type\":\"Point\",\"coordinates\":[")
@@ -172,6 +191,10 @@ public final class Export {
     private static String describe(Point pt) {
         String s = "Bod " + pt.seq + ", km " + Units.chainage(pt.chainage)
                 + ", sklon " + Units.num(pt.slope, 2, true) + " % (" + Units.direction(pt.slope) + ")";
+        if (pt.hasTarget()) {
+            s += ", cíl " + Units.num(pt.target, 2, true) + " %, odchylka " + Units.signedPct(pt.deviation())
+                    + " %" + (pt.inTolerance() ? "" : " – MIMO TOLERANCI");
+        }
         if (!Double.isNaN(pt.acc)) s += ", GPS ±" + Units.num(pt.acc, 0, true) + " m";
         if (pt.note != null && !pt.note.isEmpty()) s += ", " + pt.note;
         return s;
@@ -186,6 +209,10 @@ public final class Export {
         public double min = Double.NaN, max = Double.NaN, mean = Double.NaN;
         public double length;
         public long from, to;
+        /** Body s cílovým sklonem, z nich mimo toleranci. */
+        public int withTarget, outOfTol;
+        /** Odchylka s největší absolutní hodnotou (se znaménkem), NaN bez cíle. */
+        public double maxDev = Double.NaN;
     }
 
     public static Summary summary(List<Point> pts) {
@@ -203,6 +230,12 @@ public final class Export {
             s.from = Math.min(s.from, pt.time);
             s.to = Math.max(s.to, pt.time);
             if (pt.hasPos()) s.located++;
+            if (pt.hasTarget()) {
+                s.withTarget++;
+                if (!pt.inTolerance()) s.outOfTol++;
+                double d = pt.deviation();
+                if (Double.isNaN(s.maxDev) || Math.abs(d) > Math.abs(s.maxDev)) s.maxDev = d;
+            }
         }
         s.mean = sum / pts.size();
         s.length = Chainage.length(pts);
@@ -242,9 +275,20 @@ public final class Export {
                 .append(tile("Délka", Units.num(s.length, 0, true) + " m"))
                 .append(tile("Sklon min / max", s.count > 0 ? Units.pct(s.min) + " / "
                         + Units.pct(s.max) + " %" : "–"))
-                .append(tile("Průměr", s.count > 0 ? Units.pct(s.mean) + " %" : "–"))
-                .append("</div>\n");
-        b.append("<p class=\"hint\">Znaménko: kladný sklon = vozovka klesá vpravo ve směru staničení, záporný = klesá vlevo.</p>\n");
+                .append(tile("Průměr", s.count > 0 ? Units.pct(s.mean) + " %" : "–"));
+        if (s.withTarget > 0) {
+            b.append(tile("Cíl", p.hasTarget() ? Units.pct(p.target) + " ± " + Units.pct(p.tol) + " %" : "podle bodů"))
+                    .append(tileClass(s.outOfTol > 0 ? "tile bad" : "tile ok", "Mimo toleranci",
+                            s.outOfTol + " z " + s.withTarget))
+                    .append(tile("Největší odchylka", Units.signedPct(s.maxDev) + " %"));
+        }
+        b.append("</div>\n");
+        b.append("<p class=\"hint\">Znaménko: kladný sklon = vozovka klesá vpravo ve směru staničení, záporný = klesá vlevo.");
+        if (s.withTarget > 0) {
+            b.append(" Odchylka = naměřený sklon − cíl: kladná znamená, že vozovka klesá vpravo víc"
+                    + " (vlevo méně) než podle cíle.");
+        }
+        b.append("</p>\n");
 
         // Mapa
         b.append("<h2>Mapa</h2>\n");
@@ -265,12 +309,21 @@ public final class Export {
                 .append(profileSvg(sorted)).append("<div class=\"tip\" id=\"tip\" hidden></div></div>\n");
 
         // Tabulka
+        boolean target = s.withTarget > 0;
         b.append("<h2>Body</h2>\n<table><thead><tr><th>Bod</th><th>Staničení [km]</th><th>Sklon [%]</th>")
+                .append(target ? "<th>Cíl [%]</th><th>Odchylka [%]</th>" : "")
                 .append("<th>Směr</th><th>Rozptyl [%]</th><th>GPS ± [m]</th><th>Čas</th><th>Poznámka</th></tr></thead><tbody>\n");
         for (Point pt : sorted) {
-            b.append("<tr><td>").append(pt.seq).append("</td><td>").append(Units.chainage(pt.chainage))
-                    .append("</td><td class=\"num\">").append(Units.pct(pt.slope))
-                    .append("</td><td>").append(html(Units.direction(pt.slope)))
+            b.append(pt.inTolerance() ? "<tr><td>" : "<tr class=\"out\"><td>").append(pt.seq)
+                    .append("</td><td>").append(Units.chainage(pt.chainage))
+                    .append("</td><td class=\"num\">").append(Units.pct(pt.slope));
+            if (target) {
+                b.append("</td><td class=\"num\">").append(pt.hasTarget() ? Units.pct(pt.target) : "")
+                        .append("</td><td class=\"num dev\">")
+                        .append(pt.hasTarget() ? html(Units.signedPct(pt.deviation())) : "")
+                        .append(pt.inTolerance() ? "" : " ⚠");
+            }
+            b.append("</td><td>").append(html(Units.direction(pt.slope)))
                     .append("</td><td class=\"num\">").append(Units.num(pt.spread, 2, true))
                     .append("</td><td class=\"num\">").append(pt.hasPos() ? Units.num(pt.acc, 0, true) : "bez polohy")
                     .append("</td><td>").append(html(f.format(new Date(pt.time)).substring(11)))
@@ -290,7 +343,10 @@ public final class Export {
                     .append(Units.num(pt.slope, 2, false)).append(',')
                     // Leaflet vkládá popis jako HTML: poznámku proto napřed escapovat.
                     .append(js(html("#" + pt.seq + " · km " + Units.chainage(pt.chainage) + " · "
-                            + Units.pct(pt.slope) + " %" + (pt.note.isEmpty() ? "" : " · " + pt.note))))
+                            + Units.pct(pt.slope) + " %"
+                            + (pt.hasTarget() ? " · odchylka " + Units.signedPct(pt.deviation()) + " %"
+                            + (pt.inTolerance() ? "" : " (mimo toleranci)") : "")
+                            + (pt.note.isEmpty() ? "" : " · " + pt.note))))
                     .append(',').append(js(Units.pct(pt.slope))).append(']');
         }
         b.append("];var M=").append(Units.num(legendMax(s), 2, false)).append(";</script>\n");
@@ -316,7 +372,11 @@ public final class Export {
     }
 
     private static String tile(String label, String value) {
-        return "<div class=\"tile\"><div class=\"tl\">" + html(label) + "</div><div class=\"tv\">"
+        return tileClass("tile", label, value);
+    }
+
+    private static String tileClass(String cls, String label, String value) {
+        return "<div class=\"" + cls + "\"><div class=\"tl\">" + html(label) + "</div><div class=\"tv\">"
                 + html(value) + "</div></div>";
     }
 
@@ -340,6 +400,11 @@ public final class Export {
         for (Point pt : sorted) {
             y0 = Math.min(y0, pt.slope);
             y1 = Math.max(y1, pt.slope);
+            if (pt.hasTarget()) {
+                double tol = Double.isNaN(pt.tol) ? 0 : pt.tol;
+                y0 = Math.min(y0, pt.target - tol);
+                y1 = Math.max(y1, pt.target + tol);
+            }
         }
         y0 = Math.floor(y0 - 0.25);
         y1 = Math.ceil(y1 + 0.25);
@@ -362,6 +427,34 @@ public final class Export {
         }
         b.append("<text class=\"ax\" x=\"").append(w - r).append("\" y=\"").append(h - 4)
                 .append("\" text-anchor=\"end\">staničení [km]</text>");
+        // Pás tolerance a čára cíle: po souvislých úsecích bodů s cílem.
+        int i = 0;
+        while (i < sorted.size()) {
+            if (!sorted.get(i).hasTarget()) {
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j + 1 < sorted.size() && sorted.get(j + 1).hasTarget()) j++;
+            double half = i == j ? 6 : 0;
+            StringBuilder up = new StringBuilder(), down = new StringBuilder(), mid = new StringBuilder();
+            for (int k = i; k <= j; k++) {
+                Point pt = sorted.get(k);
+                double px = l + (pt.chainage - x0) / (x1 - x0) * pw;
+                double tol = Double.isNaN(pt.tol) ? 0 : pt.tol;
+                double hi = t + ph - (pt.target + tol - y0) / (y1 - y0) * ph;
+                double lo = t + ph - (pt.target - tol - y0) / (y1 - y0) * ph;
+                double ct = t + ph - (pt.target - y0) / (y1 - y0) * ph;
+                for (double dx : half > 0 ? new double[]{-half, half} : new double[]{0}) {
+                    up.append(f1(px + dx)).append(',').append(f1(hi)).append(' ');
+                    down.insert(0, f1(px + dx) + "," + f1(lo) + " ");
+                    mid.append(f1(px + dx)).append(',').append(f1(ct)).append(' ');
+                }
+            }
+            b.append("<polygon class=\"band\" points=\"").append(up).append(down).append("\"/>")
+                    .append("<polyline class=\"goal\" points=\"").append(mid).append("\"/>");
+            i = j + 1;
+        }
         // Čára a body
         b.append("<polyline class=\"line\" points=\"");
         StringBuilder dots = new StringBuilder();
@@ -369,9 +462,11 @@ public final class Export {
             double px = l + (pt.chainage - x0) / (x1 - x0) * pw;
             double py = t + ph - (pt.slope - y0) / (y1 - y0) * ph;
             b.append(f1(px)).append(',').append(f1(py)).append(' ');
-            dots.append("<circle class=\"dot\" cx=\"").append(f1(px)).append("\" cy=\"").append(f1(py))
+            dots.append(pt.inTolerance() ? "<circle class=\"dot\" cx=\"" : "<circle class=\"dot out\" cx=\"")
+                    .append(f1(px)).append("\" cy=\"").append(f1(py))
                     .append("\" r=\"4\" data-t=\"").append(html("Bod " + pt.seq + " · km "
-                            + Units.chainage(pt.chainage) + " · " + Units.pct(pt.slope) + " %"))
+                            + Units.chainage(pt.chainage) + " · " + Units.pct(pt.slope) + " %"
+                            + (pt.hasTarget() ? " · odchylka " + Units.signedPct(pt.deviation()) + " %" : "")))
                     .append("\"/>");
         }
         b.append("\"/>").append(dots).append("</svg>");
@@ -428,10 +523,12 @@ public final class Export {
     private static final String CSS =
             ".viz-root{--surface-1:#fff;--text-primary:#191919;--text-secondary:#666;--grid:#e6e6e6;"
             + "--axis:#999;--series-1:#257de0;--neg:#1b64be;--mid:#efefef;--pos:#c62f30;"
+            + "--good:#00843a;--bad:#c40000;--band:rgba(0,168,70,.16);--bad-bg:rgba(196,0,0,.07);"
             + "font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--text-primary);"
             + "background:var(--surface-1);max-width:1000px;margin:0 auto;padding:16px}"
             + "@media (prefers-color-scheme:dark){.viz-root{--surface-1:#191919;--text-primary:#efefef;"
-            + "--text-secondary:#9c9c9c;--grid:#2e2e2e;--axis:#777;--series-1:#338ced;--mid:#383838}"
+            + "--text-secondary:#9c9c9c;--grid:#2e2e2e;--axis:#777;--series-1:#338ced;--mid:#383838;"
+            + "--good:#4fb35a;--bad:#ff5a48;--band:rgba(79,179,90,.2);--bad-bg:rgba(255,90,72,.1)}"
             + "html,body{background:#191919}}"
             + "body{margin:0}h1{font-size:24px;margin:8px 0 2px}h2{font-size:18px;margin:28px 0 8px}"
             + ".meta,.hint,.foot{color:var(--text-secondary)}.hint{font-size:13px}.note{white-space:pre-wrap}"
@@ -448,6 +545,10 @@ public final class Export {
             + ".ax{fill:var(--text-secondary);font-size:12px;font-variant-numeric:tabular-nums}"
             + ".line{fill:none;stroke:var(--series-1);stroke-width:2;stroke-linejoin:round}"
             + ".dot{fill:var(--series-1);stroke:var(--surface-1);stroke-width:2}"
+            + ".tile.ok .tv{color:var(--good)}.tile.bad{border-color:var(--bad)}.tile.bad .tv{color:var(--bad)}"
+            + ".band{fill:var(--band);stroke:none}.goal{fill:none;stroke:var(--good);stroke-width:1.5;stroke-dasharray:6 4}"
+            + ".dot.out{stroke:var(--bad);stroke-width:2.5}"
+            + "tr.out td{background:var(--bad-bg)}tr.out .dev{color:var(--bad);font-weight:700}"
             + ".dot.on{r:6}.tdot{stroke:var(--text-secondary);stroke-width:1}.tl{font-size:11px;fill:var(--text-primary)}"
             + ".tip{position:absolute;pointer-events:none;background:var(--surface-1);color:var(--text-primary);"
             + "border:1px solid var(--grid);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;"

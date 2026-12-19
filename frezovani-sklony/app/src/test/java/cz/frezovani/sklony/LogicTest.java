@@ -162,6 +162,95 @@ public class LogicTest {
         assertTrue(html.contains("var P=["));
     }
 
+    @Test
+    public void targetAndTolerance() {
+        // Porovnání na setiny, jak se odchylka zobrazuje: 0,50 je ještě v toleranci ±0,5.
+        assertTrue(Units.inTolerance(0.5, 0.5));
+        assertTrue(Units.inTolerance(-0.504, 0.5));
+        assertFalse(Units.inTolerance(0.506, 0.5));
+        assertFalse(Units.inTolerance(-0.51, 0.5));
+        assertTrue(Units.inTolerance(Double.NaN, 0.5));
+        assertFalse(Units.inTolerance(0.1, Double.NaN));
+        // 2,3 − 2,8 v plovoucí čárce není přesně −0,5: hranice se nesmí rozbít na zaokrouhlení.
+        assertTrue(Units.inTolerance(2.3 - 2.8, 0.5));
+
+        assertEquals("+0,32", Units.signedPct(0.32));
+        assertEquals("\u22120,15", Units.signedPct(-0.15));
+        assertEquals("0,00", Units.signedPct(-0.001));
+        assertEquals("", Units.signedPct(Double.NaN));
+
+        Point p = pt(1, 50, 14.4, 3.1);
+        assertFalse(p.hasTarget());
+        assertTrue("bez cíle je bod vždy v pořádku", p.inTolerance());
+        p.target = 2.5;
+        p.tol = 0.5;
+        assertEquals(0.6, p.deviation(), 1e-9);
+        assertFalse(p.inTolerance());
+        p.slope = 2.1;
+        assertTrue(p.inTolerance());
+        p.target = -2.5; // klesá vlevo
+        p.slope = -2.95;
+        assertEquals(-0.45, p.deviation(), 1e-9);
+        assertTrue(p.inTolerance());
+
+        assertEquals("2,50 ± 0,50 % klesá vpravo", TargetForm.describe(2.5, 0.5));
+        assertEquals("1,00 ± 0,25 % klesá vlevo", TargetForm.describe(-1, 0.25));
+        assertEquals("bez cíle", TargetForm.describe(Double.NaN, 0.5));
+    }
+
+    @Test
+    public void targetInExports() {
+        Project pr = new Project();
+        pr.name = "Cíl";
+        pr.target = 2.5;
+        pr.tol = 0.5;
+        Point a = pt(1, 50.0, 14.4, 2.62);
+        a.chainage = 0;
+        a.target = 2.5;
+        a.tol = 0.5;
+        Point b = pt(2, 50.0, 14.40014, 3.30);
+        b.chainage = 10;
+        b.target = 2.5;
+        b.tol = 0.5;
+        Point c = pt(3, 50.0, 14.40028, 1.0); // změřen dřív, cíl nemá
+        c.chainage = 20;
+        List<Point> pts = Arrays.asList(a, b, c);
+
+        String csv = Export.csv(pr, pts, true);
+        String[] lines = csv.split("\r\n");
+        assertTrue(lines[0].endsWith(";Cíl [%];Tolerance ± [%];Odchylka [%];V toleranci"));
+        assertTrue(lines[1], lines[1].endsWith(";2,50;0,50;0,12;ano"));
+        assertTrue(lines[2], lines[2].endsWith(";2,50;0,50;0,80;ne"));
+        assertTrue(lines[3], lines[3].endsWith(";;;;"));
+        assertEquals("stejný počet sloupců v každém řádku",
+                lines[0].split(";", -1).length, lines[3].split(";", -1).length);
+
+        String mill = Export.millingCsv(pr, pts, true);
+        assertTrue(mill.contains("Staničení [m];Sklon [%];Cíl [%];Odchylka [%]\r\n"));
+        assertTrue(mill.contains("10,00;3,30;2,50;0,80\r\n"));
+        a.target = b.target = Double.NaN;
+        assertTrue("bez cíle zůstanou dva sloupce", Export.millingCsv(pr, pts, true)
+                .startsWith(Export.BOM + "Staničení [m];Sklon [%]\r\n"));
+        a.target = b.target = 2.5;
+
+        String geo = Export.geojson(pr, pts);
+        assertTrue(geo.contains("\"cil_pct\":2.50,\"tolerance_pct\":0.50,\"odchylka_pct\":0.80,\"v_toleranci\":false"));
+        assertTrue(geo.contains("\"cil_pct\":null,\"tolerance_pct\":null,\"odchylka_pct\":null,\"v_toleranci\":null"));
+        assertTrue(Export.kml(pr, pts).contains("odchylka +0,80 % – MIMO TOLERANCI"));
+
+        Export.Summary s = Export.summary(pts);
+        assertEquals(2, s.withTarget);
+        assertEquals(1, s.outOfTol);
+        assertEquals(0.8, s.maxDev, 1e-9);
+
+        String html = Export.html(pr, pts, "1.4");
+        assertTrue(html.contains("Mimo toleranci"));
+        assertTrue(html.contains("1 z 2"));
+        assertTrue(html.contains("<tr class=\"out\">"));
+        assertTrue(html.contains("class=\"band\""));
+        assertTrue(html.contains("class=\"dot out\""));
+    }
+
     static Point pt(int seq, double lat, double lon, double slope) {
         Point p = new Point();
         p.seq = seq;

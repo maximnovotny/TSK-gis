@@ -81,6 +81,21 @@ public final class Units {
         }
     }
 
+    /** Odchylka v toleranci ±tol, porovnaná na setiny procenta (jak se zobrazuje). */
+    public static boolean inTolerance(double dev, double tol) {
+        if (Double.isNaN(dev)) return true;
+        if (Double.isNaN(tol)) return false;
+        return Math.round(Math.abs(dev) * 100) <= Math.round(Math.abs(tol) * 100);
+    }
+
+    /** Odchylka se znaménkem pro displej: „+0,32“, „−0,15“, „0,00“. */
+    public static String signedPct(double v) {
+        String s = pct(v);
+        if (s.isEmpty()) return s;
+        if (s.startsWith("-")) return "\u2212" + s.substring(1);
+        return isZero(s) ? s : "+" + s;
+    }
+
     /** Směr spádu pro displej podle znaménka (kladný = klesá vpravo). */
     public static String direction(double pct) {
         if (Double.isNaN(pct)) return "";

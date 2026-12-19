@@ -61,7 +61,10 @@ public class ScreenshotTest {
     }
 
     private static void save(Activity a, String name) throws Exception {
-        View v = a.getWindow().getDecorView();
+        save(a.getWindow().getDecorView(), name);
+    }
+
+    private static void save(View v, String name) throws Exception {
         Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(b));
         File dir = new File("build/screens");
@@ -93,6 +96,8 @@ public class ScreenshotTest {
         p.name = "II/101 Kamenice – pravý pruh";
         p.road = "II/101, km 12,350–12,830";
         p.startChainage = 12350;
+        p.target = 2.8; // cíl 2,80 ± 0,50 % klesá vpravo
+        p.tol = 0.5;
         db.insertProject(p);
         double[] slopes = {2.85, 3.12, 3.08, 3.07, 2.74, 2.72, 2.33, 3.30, 3.26, 3.37, 0.32, 0.25, 0.49, 0.74, 2.11};
         for (int k = 0; k < slopes.length; k++) {
@@ -107,6 +112,8 @@ public class ScreenshotTest {
             q.spread = 0.04;
             q.source = "DEMO · ruční";
             if (k == 6) q.note = "kanálová vpusť";
+            q.target = p.target;
+            q.tol = p.tol;
             db.insertPoint(q);
         }
         Project p2 = new Project();
@@ -156,6 +163,11 @@ public class ScreenshotTest {
         Activity project = Robolectric.buildActivity(ProjectActivity.class, pi).setup().get();
         shadowOf(Looper.getMainLooper()).idle();
         save(project, "3_body");
+        project.findViewById(R.id.target_row).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        save(d.getWindow().getDecorView(), "3b_cil");
+        d.dismiss();
 
         prefs.putInt("source", Prefs.SRC_BLE);
         prefs.setDevice("C4:5B:BE:12:34:56", "WT901BLE68");

@@ -111,6 +111,28 @@ Android 7 a novější.
   sklonoměr má svou korekci. Kalibraci zopakujte po každém přimontování a občas
   pro kontrolu.
 
+## Cílový sklon a tolerance
+
+Projektovaný příčný sklon úseku, např. 2,5 % klesá vpravo, s tolerancí ±0,5 %
+(výchozí). Zadává se při založení úseku, klepnutím na *Cíl* na pultu měření, v nabídce
+⋮ nebo na pruhu s cílem v seznamu bodů. Sklon se píše kladně a směr spádu se vybere.
+
+- **Stupnice**: zelené pásmo = cíl ± tolerance, příčná čárka = cíl.
+- **Odchylka** = naměřený sklon − cíl. Kladná znamená, že vozovka klesá vpravo víc
+  (nebo vlevo méně), než má. Štítek *ODCHYLKA* je zelený v toleranci, červený mimo ni.
+  Porovnává se na setiny procenta, tak jak se zobrazuje: odchylka 0,50 při toleranci
+  ±0,5 je ještě v pořádku.
+- **Uložení bodu mimo toleranci**: dvojité pípnutí, delší vibrace, hlášení
+  *ULOŽENO · BOD n · MIMO TOLERANCI* a hlas řekne odchylku.
+- Každý bod si cíl pamatuje. Změna cíle v půlce úseku (oblouk, přechodnice) platí
+  jen pro další body. Pro dodatečné nastavení i u změřených bodů zaškrtněte *Použít
+  i na už změřené body*. Je to předvolené, když zatím žádný bod cíl nemá.
+- V seznamu bodů je u každého bodu odchylka (✓ / !). Profil ukazuje pás tolerance,
+  body mimo toleranci mají červený kroužek. Na mapě mají červený kruh a popisek.
+  Karta úseku hlásí *Vše v toleranci* nebo *n mimo toleranci*.
+- *Bez cíle* cíl úseku zruší. Změřené body si svůj cíl nechají, pokud není zaškrtnuté
+  *Použít i na už změřené body*.
+
 ## Staničení
 
 - **Podle GPS**: k předchozímu bodu se přičte vzdálenost mezi body. Bez GPS se
@@ -133,10 +155,10 @@ kabelem z počítače).
 
 | Soubor | K čemu |
 | --- | --- |
-| CSV (Excel) | všechny údaje; středník a desetinná čárka pro český Excel (lze přepnout) |
-| HTML protokol | souhrn, mapa s body (letecký snímek / OSM), profil sklonu, tabulka; otevře se v prohlížeči, bez internetu se místo mapy ukáže náčrt trasy |
-| Tabulka pro frézu | jen `staničení [m]; sklon [%]`, seřazeno podle staničení |
-| GeoJSON | GIS (QGIS a další) |
+| CSV (Excel) | všechny údaje; středník a desetinná čárka pro český Excel (lze přepnout); na konci sloupce Cíl, Tolerance, Odchylka, V toleranci (ano/ne) |
+| HTML protokol | souhrn, mapa s body (letecký snímek / OSM), profil sklonu s pásem tolerance, tabulka (body mimo toleranci zvýrazněné); otevře se v prohlížeči, bez internetu se místo mapy ukáže náčrt trasy |
+| Tabulka pro frézu | jen `staničení [m]; sklon [%]`, seřazeno podle staničení; s cílem navíc `cíl [%]; odchylka [%]` |
+| GeoJSON | GIS (QGIS a další); vlastnosti `cil_pct`, `tolerance_pct`, `odchylka_pct`, `v_toleranci` |
 | KML | Google Earth |
 | GPX | navigace, GPS přístroje |
 

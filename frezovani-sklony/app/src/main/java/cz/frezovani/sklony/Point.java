@@ -25,9 +25,27 @@ public final class Point {
     public double chainage;
     public String note = "";
     public String source = "";
+    /** Cílový (projektovaný) sklon v % platný při měření bodu; NaN = bez cíle. */
+    public double target = Double.NaN;
+    /** Povolená odchylka od cíle ± v %. */
+    public double tol = Double.NaN;
 
     public boolean hasPos() {
         return !Double.isNaN(lat) && !Double.isNaN(lon);
+    }
+
+    public boolean hasTarget() {
+        return !Double.isNaN(target);
+    }
+
+    /** Odchylka od cíle v % (kladná = víc klesá vpravo, než má); NaN bez cíle. */
+    public double deviation() {
+        return slope - target;
+    }
+
+    /** V toleranci (bez cíle vždy). Porovnává se na setiny, jak se odchylka zobrazuje. */
+    public boolean inTolerance() {
+        return !hasTarget() || Units.inTolerance(deviation(), tol);
     }
 
     /** Sklon ve stupních. */

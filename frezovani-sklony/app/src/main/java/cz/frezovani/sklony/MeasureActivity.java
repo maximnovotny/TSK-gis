@@ -63,6 +63,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
     private TextView slopeView, directionView, stableView, detailView, sensorView, gpsView;
     private SlopeGauge gauge;
     private TextView chainageView, distanceView, countView, mapGps;
+    private TextView targetView, targetLabel, deviationView;
     private EditText noteView;
     private CompoundButton autoSwitch;
 
@@ -110,6 +111,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
     private Object backCallback;
     /** Potvrzení po uložení bodu (ukazuje se místo stavu ustálení). */
     private String savedText;
+    private boolean savedOk = true;
     private long savedUntil;
 
     // Semafor: zelená = v pořádku, žlutá = pozor/čekej, červená = stop/bez signálu
@@ -146,6 +148,9 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
                 ? "Začátek km " + Units.chainage(project.startChainage) : project.road);
         slopeView = findViewById(R.id.slope);
         gauge = findViewById(R.id.gauge);
+        targetView = findViewById(R.id.target);
+        targetLabel = findViewById(R.id.target_label);
+        deviationView = findViewById(R.id.deviation);
         directionView = findViewById(R.id.direction);
         stableView = findViewById(R.id.stable);
         detailView = findViewById(R.id.detail);
@@ -173,6 +178,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         });
         findViewById(R.id.undo).setOnClickListener(v -> confirmUndo());
         findViewById(R.id.chainage_box).setOnClickListener(v -> askNextChainage());
+        findViewById(R.id.target_box).setOnClickListener(v -> askTarget());
         sensorView.setOnClickListener(v -> sensorHelp());
         gpsView.setOnClickListener(v -> gpsHelp());
         View.OnClickListener toggleFocus = v -> {
@@ -218,6 +224,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         });
         setupMap();
         reloadPoints();
+        refreshTarget();
         if (state != null) {
             nextChainage = state.getDouble("next_chainage", Double.NaN);
             if (state.getBoolean("focus")) setFocus(true);
@@ -289,6 +296,9 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         }
         setupMap(); // nastavení se mohlo změnit
         if (map != null) map.setLayer(prefs.mapLayer());
+        Project fresh = db.project(project.id); // cíl se mohl změnit v seznamu bodů
+        if (fresh != null) project = fresh;
+        refreshTarget();
         reloadPoints(); // body se mohly mezitím upravit v seznamu
         main.post(tick);
         refreshState();
@@ -455,15 +465,28 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             p.chainage = Chainage.next(project, last, p.lat, p.lon);
         }
         p.note = noteView.getText().toString().trim();
+        if (project.hasTarget()) {
+            p.target = project.target;
+            p.tol = project.tol;
+        }
         db.insertPoint(p);
         noteView.setText("");
         movedSinceRecord = false;
         lastRecordTime = System.currentTimeMillis();
-        okFeedback();
-        savedText = "ULOŽENO · BOD " + p.seq + " · " + shown(p.slope) + " %";
+        boolean inTol = p.inTolerance();
+        okFeedback(inTol);
+        savedOk = inTol;
+        savedText = inTol ? "ULOŽENO · BOD " + p.seq + " · " + shown(p.slope) + " %"
+                : "ULOŽENO · BOD " + p.seq + " · MIMO TOLERANCI";
         savedUntil = lastRecordTime + 2500;
-        say("Bod " + p.seq + ". " + Units.pct(Math.abs(p.slope)) + " procenta, "
-                + Units.direction(p.slope).replaceAll("[↘↙]", "").trim());
+        String spoken = "Bod " + p.seq + ". " + Units.pct(Math.abs(p.slope)) + " procenta, "
+                + Units.direction(p.slope).replaceAll("[↘↙]", "").trim();
+        if (p.hasTarget()) {
+            double dev = p.deviation();
+            spoken += inTol ? ". V toleranci." : ". Mimo toleranci, odchylka "
+                    + (dev > 0 ? "plus " : "minus ") + Units.pct(Math.abs(dev)) + ".";
+        }
+        say(spoken);
         reloadPoints();
         refreshLive();
     }
@@ -485,10 +508,14 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
                 .show();
     }
 
-    private void okFeedback() {
+    /** Po uložení: jedno pípnutí; mimo toleranci dvojité a delší vibrace. */
+    private void okFeedback(boolean inTolerance) {
         if (!prefs.beep()) return;
-        if (tone != null) tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
-        vibrate(80);
+        if (tone != null) {
+            tone.startTone(inTolerance ? ToneGenerator.TONE_PROP_BEEP : ToneGenerator.TONE_PROP_BEEP2,
+                    inTolerance ? 150 : 400);
+        }
+        vibrate(inTolerance ? 80 : 250);
     }
 
     private void errorFeedback() {
@@ -551,6 +578,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         if (!fresh) {
             slopeView.setText("–");
             directionView.setText("");
+            deviationView.setVisibility(View.GONE);
             gauge.clear();
             sem(stableView, hub.isRunning() ? "BEZ DAT ZE SKLONOMĚRU" : "SKLONOMĚR VYPNUTÝ", BAD);
             wasStable = false;
@@ -563,6 +591,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             Stability.Stats s = hub.stats(win);
             boolean stable = Stability.isStable(s, win, prefs.stableSpread());
             gauge.set(value, stable ? SlopeGauge.OK : SlopeGauge.WARN);
+            showDeviation(value);
             if (stable && !wasStable && started && prefs.beepStable() && !autoSwitch.isChecked()
                     && now - lastStableBeep > 2000 && now - lastRecordTime > win) {
                 lastStableBeep = now;
@@ -570,7 +599,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             }
             wasStable = stable;
             if (now < savedUntil) {
-                sem(stableView, savedText, OK);
+                sem(stableView, savedText, savedOk ? OK : WARN);
             } else if (stable) {
                 if (now - lastAutoHint > 4000 || !autoSwitch.isChecked()) {
                     sem(stableView, autoSwitch.isChecked() ? "USTÁLENO – UKLÁDÁM" : "USTÁLENO – ULOŽ BOD", OK);
@@ -851,6 +880,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         m.getMenu().add(0, 1, 0, "Kalibrace lati (otočení o 180°)");
         m.getMenu().add(0, 2, 0, "Zadat sklon ručně");
         m.getMenu().add(0, 3, 0, "Staničení příštího bodu");
+        m.getMenu().add(0, 7, 0, "Cílový sklon a tolerance");
         m.getMenu().add(0, 4, 0, "Body, graf a odeslání");
         m.getMenu().add(0, 5, 0, "Připojit sklonoměr znovu");
         m.getMenu().add(0, 6, 0, "Nastavení");
@@ -865,10 +895,59 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
                     return true;
                 case 5: hub.restart(); refreshState(); return true;
                 case 6: startActivity(new Intent(this, SettingsActivity.class)); return true;
+                case 7: askTarget(); return true;
                 default: return false;
             }
         });
         m.show();
+    }
+
+    // ------------------------------------------------------------------ cílový sklon
+
+    private void askTarget() {
+        TargetForm.show(this, project, () -> {
+            refreshTarget();
+            reloadPoints(); // cíl mohl dostat i změřené body
+            refreshLive();
+        });
+    }
+
+    /** Cíl na stupnici a na pultu. */
+    private void refreshTarget() {
+        gauge.setGoal(project.target, project.tol);
+        if (project.hasTarget()) {
+            targetView.setText(shown(project.target));
+            targetLabel.setText("Cíl ±" + tolText(project.tol) + " ✎");
+        } else {
+            targetView.setText("–");
+            targetLabel.setText("Cíl ✎");
+            deviationView.setVisibility(View.GONE);
+        }
+    }
+
+    /** Tolerance bez zbytečné nuly: „0,5“, „0,25“. */
+    static String tolText(double tol) {
+        double t10 = tol * 10;
+        return Units.num(tol, Math.abs(t10 - Math.rint(t10)) < 1e-9 ? 1 : 2, true);
+    }
+
+    /** Odchylka živé hodnoty od cíle: zelený štítek v toleranci, červený mimo. */
+    private void showDeviation(double value) {
+        if (!project.hasTarget()) {
+            deviationView.setVisibility(View.GONE);
+            return;
+        }
+        double dev = value - project.target;
+        boolean ok = Units.inTolerance(dev, project.tol);
+        String text = "ODCHYLKA " + Units.signedPct(dev) + " %";
+        String key = (ok ? "1" : "0") + text;
+        if (!key.equals(deviationView.getTag())) {
+            deviationView.setTag(key);
+            deviationView.setText(text);
+            deviationView.setBackgroundTintList(ColorStateList.valueOf(semBg[ok ? OK : BAD]));
+            deviationView.setTextColor(semFg[ok ? OK : BAD]);
+        }
+        deviationView.setVisibility(View.VISIBLE);
     }
 
     private void manualEntry() {

@@ -259,6 +259,171 @@ public class ScreensTest {
         c.pause().stop().destroy();
     }
 
+    /** Všechny pohledy daného typu v dialogu, v pořadí formuláře. */
+    private static <T extends View> List<T> inDialog(AlertDialog d, Class<T> type) {
+        List<T> out = new ArrayList<>();
+        collect(d.getWindow().getDecorView(), type, out);
+        return out;
+    }
+
+    private static <T extends View> void collect(View v, Class<T> type, List<T> out) {
+        if (type.isInstance(v)) out.add(type.cast(v));
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int k = 0; k < g.getChildCount(); k++) collect(g.getChildAt(k), type, out);
+        }
+    }
+
+    @Test
+    public void targetSlopeAndTolerance() throws Exception {
+        long id = newProject("Cíl");
+        Db db = Db.get(app);
+        Intent i = new Intent(app, MeasureActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, id);
+        ActivityController<MeasureActivity> c = Robolectric.buildActivity(MeasureActivity.class, i).setup();
+        MeasureActivity a = c.get();
+        run(3000);
+        TextView dev = a.findViewById(R.id.deviation);
+        TextView target = a.findViewById(R.id.target);
+        TextView label = a.findViewById(R.id.target_label);
+        assertEquals("bez cíle se odchylka neukazuje", View.GONE, dev.getVisibility());
+        assertEquals("–", target.getText().toString());
+        a.findViewById(R.id.record).performClick(); // bod 1 ještě bez cíle
+        run(200);
+        assertTrue(Double.isNaN(db.points(id).get(0).target));
+
+        // Cíl 2,5 ± 0,5 % klesá vpravo, dodatečně i pro změřený bod (výchozí zaškrtnutí)
+        a.findViewById(R.id.target_box).performClick();
+        AlertDialog d = lastDialog();
+        List<EditText> f = inDialog(d, EditText.class);
+        assertEquals(2, f.size());
+        assertEquals("0,50", f.get(1).getText().toString());
+        f.get(0).setText("abc");
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        assertNotNull("neplatný cíl se neuloží", f.get(0).getError());
+        assertTrue(d.isShowing());
+        f.get(0).setText("2,5");
+        List<android.widget.CheckBox> all = inDialog(d, android.widget.CheckBox.class);
+        assertEquals(1, all.size());
+        assertTrue("první cíl platí i pro změřené body", all.get(0).isChecked());
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(2.5, db.project(id).target, 1e-9);
+        assertEquals(0.5, db.project(id).tol, 1e-9);
+        assertEquals(2.5, db.points(id).get(0).target, 1e-9);
+        assertEquals("2,50", target.getText().toString());
+        assertEquals("Cíl ±0,5 ✎", label.getText().toString());
+        run(400);
+        assertEquals(View.VISIBLE, dev.getVisibility());
+        assertTrue(dev.getText().toString(), dev.getText().toString().matches("ODCHYLKA ([+\u2212]\\d+|0),\\d\\d %"));
+
+        // Oblouk: nový cíl 15 % klesá vlevo jen pro další body; bod 2 je mimo toleranci
+        a.findViewById(R.id.target_box).performClick();
+        d = lastDialog();
+        f = inDialog(d, EditText.class);
+        assertEquals("2,50", f.get(0).getText().toString());
+        f.get(0).setText("15");
+        f.get(1).setText("0,25");
+        inDialog(d, android.widget.RadioButton.class).get(1).setChecked(true);
+        all = inDialog(d, android.widget.CheckBox.class);
+        assertFalse("změna cíle v půlce úseku: jen další body", all.get(0).isChecked());
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(-15, db.project(id).target, 1e-9);
+        assertEquals("\u221215,00", target.getText().toString());
+        assertEquals("Cíl ±0,25 ✎", label.getText().toString());
+        a.findViewById(R.id.record).performClick();
+        run(200);
+        List<Point> pts = db.points(id);
+        assertEquals(2.5, pts.get(0).target, 1e-9);
+        assertEquals(-15, pts.get(1).target, 1e-9);
+        assertEquals(0.25, pts.get(1).tol, 1e-9);
+        assertFalse(pts.get(1).inTolerance());
+        String chip = ((TextView) a.findViewById(R.id.stable)).getText().toString();
+        assertTrue(chip, chip.contains("ULOŽENO · BOD 2 · MIMO TOLERANCI"));
+
+        // Bez cíle: změřené body si cíl nechají
+        a.findViewById(R.id.target_box).performClick();
+        d = lastDialog();
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(Double.isNaN(db.project(id).target));
+        assertEquals(-15, db.points(id).get(1).target, 1e-9);
+        assertEquals("–", target.getText().toString());
+        run(300);
+        assertEquals(View.GONE, dev.getVisibility());
+        c.pause().stop().destroy();
+
+        // Body úseku: pruh s cílem, odznak „1 mimo“ a odchylky u bodů
+        Intent pi = new Intent(app, ProjectActivity.class).putExtra(MeasureActivity.EXTRA_PROJECT, id);
+        ActivityController<ProjectActivity> pc = Robolectric.buildActivity(ProjectActivity.class, pi).setup();
+        ProjectActivity p = pc.get();
+        ListView list = p.findViewById(R.id.list);
+        list.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.EXACTLY));
+        list.layout(0, 0, 1080, 4000);
+        TextView badge = p.findViewById(R.id.target_badge);
+        assertEquals(View.VISIBLE, badge.getVisibility());
+        assertTrue(badge.getText().toString(), badge.getText().toString().endsWith("1"));
+        String sub = ((TextView) p.findViewById(R.id.target_sub)).getText().toString();
+        assertTrue(sub, sub.contains("mimo toleranci 1 z 2"));
+        assertEquals("Cíl podle bodů", ((TextView) p.findViewById(R.id.target_title)).getText().toString());
+        View row2 = list.getAdapter().getView(2, null, list);
+        TextView dev2 = row2.findViewById(R.id.dev);
+        assertEquals(View.VISIBLE, dev2.getVisibility());
+        assertTrue(dev2.getContentDescription().toString().endsWith("mimo toleranci"));
+        ProfileView pv = p.findViewById(R.id.profile);
+        pv.layout(0, 0, 900, 500);
+        pv.draw(new Canvas(Bitmap.createBitmap(900, 500, Bitmap.Config.ARGB_8888)));
+
+        // Cíl z obrazovky bodů, rovnou na všechny body
+        p.findViewById(R.id.target_row).performClick();
+        d = lastDialog();
+        f = inDialog(d, EditText.class);
+        f.get(0).setText("2,8");
+        all = inDialog(d, android.widget.CheckBox.class);
+        all.get(0).setChecked(true);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        for (Point q : db.points(id)) assertEquals(2.8, q.target, 1e-9);
+        assertTrue(((TextView) p.findViewById(R.id.target_title)).getText().toString().startsWith("Cíl 2,80 ± "));
+        pc.pause().stop().destroy();
+    }
+
+    @Test
+    public void databaseUpgradeFromVersion1() {
+        // Databáze z verze 1.3 (bez cíle) se při spuštění 1.4 doplní, body zůstanou.
+        java.io.File file = app.getDatabasePath("sklony.db");
+        file.getParentFile().mkdirs();
+        android.database.sqlite.SQLiteDatabase old = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null);
+        old.execSQL("CREATE TABLE project(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,"
+                + " road TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',"
+                + " start_ch REAL NOT NULL DEFAULT 0, ch_mode INTEGER NOT NULL DEFAULT 0,"
+                + " step REAL NOT NULL DEFAULT 10, descending INTEGER NOT NULL DEFAULT 0,"
+                + " created INTEGER NOT NULL)");
+        old.execSQL("CREATE TABLE point(id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + " project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,"
+                + " seq INTEGER NOT NULL, time INTEGER NOT NULL, slope REAL NOT NULL, raw REAL,"
+                + " spread REAL, lat REAL, lon REAL, alt REAL, acc REAL, sats INTEGER,"
+                + " chainage REAL NOT NULL, note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '')");
+        old.execSQL("CREATE INDEX point_project ON point(project_id, seq)");
+        old.execSQL("INSERT INTO project(name, created) VALUES('Starý', 1)");
+        old.execSQL("INSERT INTO point(project_id, seq, time, slope, chainage) VALUES(1, 1, 1, 2.4, 0)");
+        old.setVersion(1);
+        old.close();
+
+        Db db = Db.get(app);
+        Project p = db.project(1);
+        assertEquals("Starý", p.name);
+        assertTrue(Double.isNaN(p.target));
+        assertEquals(0.5, p.tol, 1e-9);
+        Point q = db.points(1).get(0);
+        assertEquals(2.4, q.slope, 1e-9);
+        assertTrue(Double.isNaN(q.target));
+        p.target = 3;
+        db.updateProject(p);
+        assertEquals(3, db.project(1).target, 1e-9);
+    }
+
     @SuppressWarnings("unchecked")
     private static <T> T field(Object o, String name) throws Exception {
         java.lang.reflect.Field f = o.getClass().getDeclaredField(name);
