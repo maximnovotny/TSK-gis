@@ -8,7 +8,7 @@ a ke každému triku krátká historie, kdo a proč ho vymyslel.
 
 ## Instalace
 
-Stáhni [`NeuroPocty-2.1.apk`](NeuroPocty-2.1.apk) do telefonu a otevři ho.
+Stáhni [`NeuroPocty-2.2.apk`](NeuroPocty-2.2.apk) do telefonu a otevři ho.
 Android se zeptá na povolení instalace z neznámého zdroje (pro prohlížeč nebo
 správce souborů, ze kterého APK otevíráš). Funguje od Androidu 7.0.
 Nainstaluje se přes předchozí verze (i přes původní Bleskové počty 1.0) a převezme jejich statistiky.
@@ -22,12 +22,18 @@ Nainstaluje se přes předchozí verze (i přes původní Bleskové počty 1.0) 
 - **Neuronová mapa:** každý trik je jeden neuron, který se tréninkem rozsvěcuje.
 - **Rozbor chyby:** když dvakrát chybuješ nebo dáš „Nevím“, ukáže se postup krok za krokem.
 
-## Triky (44 dovedností v 6 skupinách)
+## Triky (53 dovedností v 7 skupinách)
 
 - **Základy:** sčítání zleva, odčítání po částech, násobení rozkladem, dělení přes násobení,
   druhé mocniny.
 - **Procenta a peníze:** procenta stavebnicí, prohoď procenta (8 % z 50 = 50 % z 8),
   slevy, zdražení a DPH, pravidlo 72, sleva na slevu, dělení v poměru (3 : 7 → 30 % a 70 %).
+- **Ze života:** účet a dělení (vracení, spropitné, kdo komu kolik pošle), cena za kilo
+  a porovnání balení, mzda a hodinovka (přesčasy, přidání), cesta a čas (km/h ↔ m/s, tempo běhu,
+  měřítko mapy), sklon a spád (%, 1 : n, rampy, stupně), auto a palivo (litry, dojezd, cena cesty,
+  spotřeba z tankování, elektroauto), byt a materiál (stěny, podlaha s prořezem, barva, beton,
+  cena za m²), půjčky a splátky (přeplatek, „0 %“ splátky, kreditka, RPSN), hypotéka (úrok za měsíc,
+  kolik jde na dluh, přeplatek, odhad splátky: 1 milion na 30 let při 5 % ≈ 5 400 Kč).
 - **Rychlé triky:** × 5, × 9 a 99, × 11, × 25 a 125, zaokrouhli a oprav, zdvojuj a půl,
   kompenzace, doplněk do 100 a 1000, čtverec čísla s pětkou, násobení kolem stovky,
   zámek 10 (63 × 67 = 42 | 21), rozdíl čtverců, zkouška devítkou, poslední číslice (i vyřazování
@@ -38,7 +44,7 @@ Nainstaluje se přes předchozí verze (i přes původní Bleskové počty 1.0) 
   čísla, porovnání zlomků (rozdíl od 1, polovina, do kříže), odmocnina odhadem, mocniny dvojky, míle a kilometry (přes Fibonacciho čísla),
   stupně Fahrenheita.
 - Každý trik má lekci: postup, živou ukázku s rozpisem a historii (Babylon, Fibonacci,
-  Pacioli, Trachtenberg, soroban, Conway…).
+  Pacioli, Trachtenberg, soroban, Conway, římské akvadukty, Chammurapi…).
 
 ## Mozkové hry
 

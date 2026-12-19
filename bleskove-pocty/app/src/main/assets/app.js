@@ -556,6 +556,7 @@
     el.cap.textContent = p.cap || '';
     el.cap.classList.toggle('approx', !!p.approx);
     el.cap.classList.toggle('big', !!p.capBig);
+    el.cap.classList.toggle('ctx', def.cat === 'life');
     renderHud();
     if (p.seq) { playSeq(); return; }
     setText(p.q);
@@ -569,7 +570,7 @@
     S.input = '';
     S.wrong = false;
     el.comma.classList.add('off');
-    el.cap.classList.remove('approx');
+    el.cap.classList.remove('approx', 'ctx');
     el.card.className = 'problem big';
     let cur;
     do { cur = rnd(1, 9); } while (cur === S.prev);
@@ -875,7 +876,7 @@
     $('#exAnswer').textContent = shownAnswer(p) + (p.unit ? ' ' + p.unit : '');
     $('#exGiven').innerHTML = v == null ? 'Přeskočeno, tady je postup:' : 'Tvoje odpověď: <b>' + esc(fmt(v)) + '</b>' + (p.approx ? ' (odchylka ' + esc(devText(p, v)) + ')' : '');
     const tr = $('#exTrick');
-    tr.textContent = (p.seq ? '' : 'Trik: ') + def.title + ' · ' + p.q;
+    tr.textContent = (p.seq ? '' : 'Trik: ') + def.title + ' · ' + p.q + (def.cat === 'life' && p.cap ? ' · ' + p.cap : '');
     tr.setAttribute('style', catVars(def.cat));
     $('#exSteps').innerHTML = p.steps.map((s) => '<li>' + esc(s) + '</li>').join('');
     el.feedback.innerHTML = '';
@@ -1043,7 +1044,7 @@
       html += '<div class="list-title">Na tyhle si dej pozor</div><div class="list">';
       html += trouble.slice(0, 10).map((h) => {
         const note = h.status === 'skip' ? 'přeskočeno' : h.status === 'fail' ? (h.given != null ? 'tvoje ' + fmt(h.given) : 'čas vypršel') : h.mist + '× chyba';
-        return '<div class="item"><span class="l">' + esc(h.q) + ' = <b class="inl">' + esc(h.shown) + (h.unit ? ' ' + esc(h.unit) : '') + '</b><span class="sub">' + esc(BY_ID[h.skill].title) +
+        return '<div class="item"><span class="l">' + esc(h.q) + ' = <b class="inl">' + esc(h.shown) + (h.unit ? ' ' + esc(h.unit) : '') + '</b><span class="sub">' + esc(BY_ID[h.skill].title + (BY_ID[h.skill].cat === 'life' && h.cap ? ' · ' + h.cap : '')) +
           '</span></span><span class="r"><span class="bad">' + esc(note) + '</span></span></div>';
       }).join('');
       html += '</div>';

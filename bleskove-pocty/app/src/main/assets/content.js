@@ -1309,6 +1309,567 @@
     return { q: a + ' × ' + b, cap: 'poslední číslice výsledku?', answer: ld, steps: ['Stačí poslední číslice: ' + d(a) + ' × ' + d(b) + ' = ' + d(a) * d(b), 'Končí na ' + ld + ' (' + a + ' × ' + b + ' = ' + fmt(full) + ')'] };
   }
 
+  // ======================================================================= ZE ŽIVOTA
+
+  const kc = (n) => fmt(n) + ' Kč';
+  const mil = (n) => fmt(n / 1e6) + ' mil. Kč';
+  const isInt = (x) => Math.abs(x - Math.round(x)) < 1e-9;
+  // Generuj, dokud podmínka neplatí (s pojistkou proti nekonečné smyčce).
+  function until(make, ok) {
+    let v, i = 0;
+    do { v = make(); } while (!ok(v) && ++i < 1000);
+    return v;
+  }
+  const mkm = (m) => (m >= 1000 ? fmt(m / 1000) + ' km' : fmt(m) + ' m');
+  const lidi = (n) => (n <= 4 ? 'lidi' : 'lidí');
+
+  // Sklon a spád: procenta, poměr 1 : n, rampy, stupně.
+  const SLOPE_L = [['drain', 'h'], ['h', 'pct', 'drain'], ['ratio', 'ramp', 'h'], ['pct', 'ramp', 'ratio', 'drain'], ['h', 'pct', 'ramp', 'ratio'],
+    ['deg', 'pct', 'ramp', 'h'], ['deg', 'pct', 'ratio', 'ramp'], ['deg', 'h', 'pct', 'ramp'], ['deg', 'pct', 'h', 'ratio'], ['deg', 'pct', 'h', 'ramp']];
+  function genSlope(L) {
+    const kind = pick(lv(L, SLOPE_L));
+    const big = L >= 5;
+    if (kind === 'drain') {
+      const v = until(() => ({ p: pick(big ? [1, 1.5, 2, 2.5, 3] : [1, 2, 3]), m: big ? rnd(3, 24) / 2 : rnd(2, 12) }), (o) => isInt(o.p * o.m));
+      const ans = Math.round(v.p * v.m);
+      return {
+        q: 'spád ' + fmt(v.p) + ' % na ' + fmt(v.m) + ' m', cap: 'o kolik cm klesne odpad?', unit: 'cm', answer: ans,
+        steps: [fmt(v.p) + ' % = ' + fmt(v.p) + ' cm na každý metr délky', fmt(v.p) + ' cm × ' + fmt(v.m) + ' = ' + ans + ' cm'],
+      };
+    }
+    if (kind === 'h') {
+      const p = rnd(big ? 3 : 4, big ? 18 : 12);
+      const len = until(() => (big ? rnd(3, 60) * 50 : rnd(2, 30) * 100), (x) => isInt((p * x) / 100));
+      const ans = Math.round((p * len) / 100), hund = len / 100;
+      return {
+        q: 'stoupání ' + p + ' % na ' + mkm(len), cap: 'o kolik metrů vystoupáš?', unit: 'm', answer: ans,
+        steps: [p + ' % = ' + p + ' m výšky na každých 100 m', mkm(len) + (len >= 1000 ? ' = ' + fmt(len) + ' m' : '') + ' = ' + fmt(hund) + ' × 100 m',
+          fmt(hund) + ' × ' + p + ' = ' + ans + ' m'],
+      };
+    }
+    if (kind === 'pct') {
+      const p = rnd(2, big ? 25 : 12);
+      const len = until(() => (big ? rnd(2, 40) * 50 : rnd(2, 10) * 100), (x) => isInt((p * x) / 100));
+      const rise = Math.round((p * len) / 100);
+      return {
+        q: '+' + rise + ' m na ' + mkm(len), cap: 'jaký je sklon v %?', unit: '%', answer: p,
+        steps: ['Sklon = kolik metrů výšky připadá na 100 m délky', mkm(len) + ' = ' + fmt(len / 100) + ' × 100 m', rise + ' ÷ ' + fmt(len / 100) + ' = ' + p + ' → ' + p + ' %'],
+      };
+    }
+    if (kind === 'ratio') {
+      const n = pick([2, 4, 5, 10, 20, 25, 50]), p = 100 / n;
+      if (Math.random() < 0.5) {
+        return {
+          q: 'sklon 1 : ' + n, cap: 'kolik je to procent?', unit: '%', answer: p,
+          steps: ['1 : ' + n + ' = 1 m výšky na ' + n + ' m délky', 'Na 100 m: 100 ÷ ' + n + ' = ' + p + ' m → ' + p + ' %'],
+        };
+      }
+      return {
+        q: 'sklon ' + p + ' %', cap: 'jako poměr 1 : ?', answer: n,
+        steps: [p + ' % = ' + p + ' m výšky na 100 m délky', '1 m výšky tedy na 100 ÷ ' + p + ' = ' + n + ' m → 1 : ' + n],
+      };
+    }
+    if (kind === 'ramp') {
+      const n = pick(big ? [8, 10, 12, 15, 16, 20] : [10, 12, 20]);
+      const h = pick(big ? [12, 15, 18, 20, 25, 30, 35, 40, 45, 60, 75] : [10, 15, 20, 25, 30, 40, 50]);
+      const ans = h * n;
+      return {
+        q: 'rampa 1 : ' + n + ', výška ' + h + ' cm', cap: 'jak dlouhá musí být? (cm)', unit: 'cm', answer: ans,
+        steps: ['1 : ' + n + ' = na každý centimetr výšky ' + n + ' cm délky', h + ' × ' + n + ' = ' + fmt(ans) + ' cm' + (ans >= 100 ? ' = ' + fmt(ans / 100) + ' m' : '')],
+      };
+    }
+    if (Math.random() < 0.6) {
+      const p = rnd(3, L >= 8 ? 30 : 20), ex = (Math.atan(p / 100) * 180) / Math.PI;
+      return {
+        q: 'sklon ' + p + ' %', cap: '≈ kolik stupňů? (±6 %)', unit: '°', answer: ex, approx: true, tol: 0.06, dec: true,
+        steps: ['U mírných sklonů platí: stupně ≈ procenta × 0,57 (něco přes polovinu)', p + ' × 0,57 ≈ ' + fmt(p * 0.57, 1) + '°', 'Přesně ' + fmt(ex, 2) + '°'],
+      };
+    }
+    const d = rnd(2, 14), ex = Math.tan((d * Math.PI) / 180) * 100;
+    return {
+      q: 'sklon ' + d + '°', cap: '≈ kolik procent? (±6 %)', unit: '%', answer: ex, approx: true, tol: 0.06, dec: true,
+      steps: ['Procenta ≈ stupně × 1,75 (o tři čtvrtiny víc)', d + ' × 1,75 ≈ ' + fmt(d * 1.75, 1) + ' %', 'Přesně ' + fmt(ex, 2) + ' %. Pozor: 45° je 100 %, ne 50 %'],
+    };
+  }
+
+  // Hypotéka: úrok za měsíc, kolik jde na dluh, celkem zaplaceno, přeplatek, odhad splátky.
+  const annuity = (P, r, Y) => { const i = r / 1200, n = Y * 12; return (P * i) / (1 - Math.pow(1 + i, -n)); };
+  const MORT_L = [['int1'], ['int1', 'total'], ['total', 'int1', 'share'], ['pay', 'int1', 'share'], ['pay', 'over', 'share'], ['pay', 'over', 'total', 'share'],
+    ['pay', 'over', 'share', 'int1'], ['pay', 'over', 'total'], ['pay', 'over', 'share'], ['pay', 'over']];
+  const RATES = [3, 3.6, 3.9, 4.2, 4.5, 4.8, 5.1, 5.4, 6, 6.6, 7.2];
+  const pctTxt = (r) => fmt(r) + ' %';
+  const MORT_PER = { 30: 0, 25: 500, 20: 1200 };
+  function genMortgage(L) {
+    const kind = pick(lv(L, MORT_L));
+    if (kind === 'int1' || kind === 'share') {
+      const v = until(() => ({ P: L <= 2 ? rnd(1, 8) * 1e6 : rnd(10, 90) * 1e5, r: pick(L <= 1 ? [3, 3.6, 4.8, 6] : RATES) }), (o) => isInt((o.P * o.r) / 1200));
+      const yr = (v.P * v.r) / 100, mo = Math.round(yr / 12);
+      const steps = ['Roční úrok: ' + pctTxt(v.r) + ' z ' + fmt(v.P) + ' = ' + fmt(yr) + ' Kč', 'Za měsíc: ' + fmt(yr) + ' ÷ 12 = ' + fmt(mo) + ' Kč'];
+      if (kind === 'int1') return { q: mil(v.P) + ' · úrok ' + pctTxt(v.r), cap: 'kolik Kč je úrok za první měsíc?', unit: 'Kč', answer: mo, steps };
+      const S = Math.ceil(annuity(v.P, v.r, pick([20, 25, 30])) / 100) * 100;
+      return {
+        q: mil(v.P) + ' · ' + pctTxt(v.r) + ' · splátka ' + kc(S), cap: 'kolik z první splátky sníží dluh?', unit: 'Kč', answer: S - mo,
+        steps: steps.concat(['Na dluh jde jen zbytek: ' + fmt(S) + ' − ' + fmt(mo) + ' = ' + fmt(S - mo) + ' Kč']),
+      };
+    }
+    if (kind === 'total') {
+      const S = L <= 2 ? rnd(16, 60) * 500 : rnd(80, 400) * 100, Y = pick([15, 20, 25, 30]), y1 = S * 12, ans = y1 * Y;
+      return {
+        q: 'splátka ' + kc(S) + ' · ' + Y + ' let', cap: 'kolik zaplatíš celkem?', unit: 'Kč', answer: ans,
+        steps: ['Za rok: ' + fmt(S) + ' × 12 = ' + fmt(S * 10) + ' + ' + fmt(S * 2) + ' = ' + fmt(y1) + ' Kč', 'Za ' + Y + ' let: ' + fmt(y1) + ' × ' + Y + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    const Y = kind === 'over' ? pick([20, 25, 30]) : L <= 4 ? 30 : pick([20, 25, 30]);
+    const r = pick(L <= 4 ? [4, 5, 6] : L <= 6 ? [3, 4, 5, 6, 7] : [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7]);
+    const P = (L <= 4 ? rnd(2, 8) : rnd(2, 16) / 2) * 1e6;
+    if (kind === 'over') {
+      const S = Math.round(annuity(P, r, Y) / 100) * 100, tot = S * 12 * Y, ans = tot - P;
+      return {
+        q: mil(P) + ' · ' + Y + ' let · splátka ' + kc(S), cap: 'kolik přeplatíš?', unit: 'Kč', answer: ans,
+        steps: ['Celkem: ' + fmt(S) + ' × 12 × ' + Y + ' = ' + fmt(S * 12) + ' × ' + Y + ' = ' + fmt(tot) + ' Kč', 'Přeplatek: ' + fmt(tot) + ' − ' + fmt(P) + ' = ' + fmt(ans) + ' Kč',
+          'Bance vrátíš ' + fmt(tot / P, 2) + '× víc, než kolik je půjčka'],
+      };
+    }
+    const d = (r - 5) * 600, per = 5400 + d + MORT_PER[Y], est = (per * P) / 1e6, ex = annuity(P, r, Y);
+    const chain = fmt(5400) + (d ? (d > 0 ? ' + ' : ' − ') + fmt(Math.abs(d)) : '') + (MORT_PER[Y] ? ' + ' + fmt(MORT_PER[Y]) : '');
+    return {
+      q: mil(P) + ' · ' + Y + ' let · ' + pctTxt(r), cap: '≈ měsíční splátka? (±5 %)', unit: 'Kč', answer: ex, approx: true, tol: 0.05,
+      steps: ['Pomůcka: 1 milion na 30 let při 5 % ≈ ' + fmt(5400) + ' Kč měsíčně', 'Každé procento úroku ± 600 Kč' + (MORT_PER[Y] ? ', na ' + Y + ' let přidej ' + fmt(MORT_PER[Y]) + ' Kč' : ''),
+        'Na milion: ' + (chain === fmt(per) ? fmt(per) + ' Kč, přímo podle pomůcky' : chain + ' = ' + fmt(per) + ' Kč'), '× ' + fmt(P / 1e6) + ' ≈ ' + fmt(est) + ' Kč', 'Přesně (vzorec anuity): ' + fmt(Math.round(ex)) + ' Kč'],
+    };
+  }
+
+  // Půjčky: přeplatek v Kč a v %, úrok z kreditky, měsíční sazba na roční, rychlé půjčky.
+  const LOAN_L = [['over'], ['over', 'card'], ['over', 'overpct', 'card'], ['overpct', 'short', 'card'], ['overpct', 'short', 'cardyear', 'over'],
+    ['cardyear', 'overpct', 'short', 'over'], ['cardyear', 'overpct', 'short', 'card'], ['cardyear', 'overpct', 'over'], ['cardyear', 'overpct', 'short'], ['cardyear', 'overpct', 'card']];
+  function genLoan(L) {
+    const kind = pick(lv(L, LOAN_L));
+    if (kind === 'over') {
+      const step = L <= 2 ? 100 : 10;
+      const v = until(() => {
+        const n = pick(L <= 2 ? [10, 12, 20] : [12, 18, 24, 36, 48]);
+        const P = pick(L <= 2 ? [10000, 20000, 30000, 50000] : [15000, 25000, 40000, 60000, 80000, 120000, 150000]);
+        const S = Math.round((P * (1 + rnd(8, 35) / 100)) / n / step) * step;
+        return { n, P, S };
+      }, (o) => o.S * o.n - o.P >= o.P * 0.03);
+      const tot = v.S * v.n, ans = tot - v.P;
+      return {
+        q: 'půjčka ' + kc(v.P) + ' · ' + v.n + ' × ' + kc(v.S), cap: 'kolik přeplatíš?', unit: 'Kč', answer: ans,
+        steps: ['Zaplatíš: ' + v.n + ' × ' + fmt(v.S) + ' = ' + fmt(tot) + ' Kč', 'Přeplatek: ' + fmt(tot) + ' − ' + fmt(v.P) + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    if (kind === 'overpct') {
+      const v = until(() => {
+        const P = pick([10000, 12000, 20000, 24000, 30000, 40000, 50000, 60000, 100000]), n = pick([6, 10, 12, 18, 20, 24, 36]), k = rnd(L >= 6 ? 3 : 5, 40);
+        return { P, n, k, S: (P * (100 + k)) / 100 / n };
+      }, (o) => isInt(o.S));
+      const tot = v.S * v.n, over = tot - v.P, zero = Math.random() < 0.35;
+      return {
+        q: (zero ? 'zboží ' : 'půjčka ') + kc(v.P) + ' · ' + v.n + ' × ' + kc(v.S), cap: (zero ? 'splátky „bez úroku“ · ' : '') + 'kolik % přeplatíš?', unit: '%', answer: v.k,
+        steps: ['Zaplatíš: ' + v.n + ' × ' + fmt(v.S) + ' = ' + fmt(tot) + ' Kč', 'Přeplatek: ' + fmt(tot) + ' − ' + fmt(v.P) + ' = ' + fmt(over) + ' Kč',
+          '1 % z ' + fmt(v.P) + ' = ' + fmt(v.P / 100) + ' Kč → ' + fmt(over) + ' ÷ ' + fmt(v.P / 100) + ' = ' + v.k + ' %',
+          zero ? 'Úrok je nula, ale poplatky a pojištění dělají ' + v.k + ' %' : 'Pozor: dluh během splácení klesá, skutečná roční sazba (RPSN) je vyšší'],
+      };
+    }
+    if (kind === 'card') {
+      const v = until(() => ({ D: rnd(L <= 2 ? 2 : 5, L <= 2 ? 20 : 80) * 1000 + (L >= 4 ? pick([0, 500]) : 0), m: pick(L <= 2 ? [1, 2, 3] : [1.5, 1.9, 2, 2.2, 2.5, 2.9]) }),
+        (o) => isInt((o.D * o.m) / 100));
+      const ans = Math.round((v.D * v.m) / 100);
+      return {
+        q: 'dluh ' + kc(v.D) + ' · ' + fmt(v.m) + ' % měsíčně', cap: 'kolik Kč úroku za měsíc?', unit: 'Kč', answer: ans,
+        steps: ['1 % z ' + fmt(v.D) + ' = ' + fmt(v.D / 100) + ' Kč', fmt(v.m) + ' × ' + fmt(v.D / 100) + ' = ' + fmt(ans) + ' Kč', 'Za rok by to bylo přes ' + fmt(ans * 12) + ' Kč'],
+      };
+    }
+    if (kind === 'cardyear') {
+      const m = pick([1, 1.2, 1.5, 1.8, 2, 2.5, 3]), ex = (Math.pow(1 + m / 100, 12) - 1) * 100, add = 0.66 * m * m;
+      return {
+        q: fmt(m) + ' % měsíčně', cap: '≈ kolik % ročně i s úrokem z úroku? (±3 %)', unit: '%', answer: ex, approx: true, tol: 0.03, dec: true,
+        steps: ['Bez úroku z úroku: 12 × ' + fmt(m) + ' = ' + fmt(12 * m) + ' %', 'Úrok z úroku přidá zhruba 2/3 × ' + fmt(m) + '² ≈ ' + fmt(add, 1) + ' %',
+          '≈ ' + fmt(12 * m + add, 1) + ' %, přesně ' + fmt(ex, 2) + ' %'],
+      };
+    }
+    const P = pick([2000, 3000, 4000, 5000, 6000, 8000, 10000]), m = pick([5, 10, 15, 20, 25]), R = (P * (100 + m)) / 100;
+    const yr = (Math.pow(1 + m / 100, 12) - 1) * 100;
+    return {
+      q: kc(P) + ' → ' + kc(R) + ' za měsíc', cap: 'rychlá půjčka · kolik % za měsíc?', unit: '%', answer: m,
+      steps: ['Navíc: ' + fmt(R) + ' − ' + fmt(P) + ' = ' + fmt(R - P) + ' Kč', fmt(R - P) + ' z ' + fmt(P) + ' = ' + m + ' %',
+        'Kdyby to tak šlo celý rok, s úrokem z úroku je to ' + fmt(Math.round(yr)) + ' % ročně'],
+    };
+  }
+
+  // Auto: litry na cestu, dojezd, cena cesty, spotřeba z tankování, cena za km, elektroauto.
+  const FUEL_L = [['liters'], ['liters', 'range'], ['range', 'cost', 'liters'], ['cost', 'range', 'ev'], ['cons', 'cost', 'ev', 'range'],
+    ['cons', 'perkm', 'cost', 'range'], ['cons', 'perkm', 'cost', 'ev'], ['cons', 'perkm', 'cost', 'range'], ['cons', 'perkm', 'cost', 'ev'], ['cons', 'perkm', 'cost']];
+  function genFuel(L) {
+    const kind = pick(lv(L, FUEL_L));
+    const C = L <= 3 ? [5, 6, 7, 8] : [4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8];
+    if (kind === 'liters') {
+      const v = until(() => ({ c: pick(C), d: L <= 2 ? rnd(1, 9) * 100 : rnd(4, 30) * 50 }), (o) => isInt((o.c * o.d) / 100));
+      const ans = Math.round((v.c * v.d) / 100);
+      return {
+        q: fmt(v.d) + ' km · ' + fmt(v.c) + ' l/100 km', cap: 'kolik litrů spotřebuješ?', unit: 'l', answer: ans,
+        steps: [fmt(v.d) + ' km = ' + fmt(v.d / 100) + ' × 100 km', fmt(v.d / 100) + ' × ' + fmt(v.c) + ' l = ' + ans + ' l'],
+      };
+    }
+    if (kind === 'range') {
+      const v = until(() => ({ c: pick(C), t: pick([35, 40, 42, 45, 48, 50, 55, 60, 65, 70]) }), (o) => isInt((o.t / o.c) * 10));
+      const k = v.t / v.c, ans = Math.round(k * 100);
+      return {
+        q: 'nádrž ' + v.t + ' l · ' + fmt(v.c) + ' l/100 km', cap: 'kolik km ujedeš?', unit: 'km', answer: ans,
+        steps: ['Na každých 100 km padne ' + fmt(v.c) + ' l', v.t + ' ÷ ' + fmt(v.c) + ' = ' + fmt(k) + ' → ' + fmt(k) + ' × 100 km', 'Dojezd ' + fmt(ans) + ' km'],
+      };
+    }
+    if (kind === 'cost') {
+      const v = until(() => ({ c: pick(C), d: rnd(2, 12) * 50, p: rnd(L <= 4 ? 34 : 30, 42) }), (o) => isInt((o.c * o.d) / 100));
+      const l = Math.round((v.c * v.d) / 100), ans = l * v.p;
+      return {
+        q: fmt(v.d) + ' km · ' + fmt(v.c) + ' l/100 km', cap: 'palivo ' + v.p + ' Kč/l · kolik Kč za cestu?', unit: 'Kč', answer: ans,
+        steps: ['Litry: ' + fmt(v.d / 100) + ' × ' + fmt(v.c) + ' = ' + l + ' l', l + ' × ' + v.p + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    if (kind === 'cons') {
+      const v = until(() => ({ l: rnd(25, 55), d: rnd(30, 90) * 10 }), (o) => o.l / o.d >= 0.04 && o.l / o.d <= 0.095);
+      const ex = (v.l / v.d) * 100, tolAbs = L >= 8 ? 0.1 : 0.2;
+      return {
+        q: 'natankováno ' + v.l + ' l po ' + fmt(v.d) + ' km', cap: '≈ spotřeba na 100 km? (±' + fmt(tolAbs) + ' l)', unit: 'l', answer: ex, approx: true, tolAbs, dec: true,
+        steps: ['Spotřeba = litry ÷ počet stovek km', fmt(v.d) + ' km = ' + fmt(v.d / 100) + ' × 100 km', v.l + ' ÷ ' + fmt(v.d / 100) + ' ≈ ' + fmt(ex, 2) + ' l/100 km'],
+      };
+    }
+    if (kind === 'perkm') {
+      const c = pick(C), p = rnd(30, 42), ex = (c * p) / 100;
+      return {
+        q: fmt(c) + ' l/100 km · ' + p + ' Kč/l', cap: '≈ kolik Kč stojí 1 km? (±0,05)', unit: 'Kč', answer: ex, approx: true, tolAbs: 0.05, dec: true,
+        steps: ['Na 100 km: ' + fmt(c) + ' × ' + p + ' = ' + fmt(c * p) + ' Kč', 'Na 1 km: ÷ 100 = ' + fmt(ex, 2) + ' Kč'],
+      };
+    }
+    const v = until(() => ({ e: pick([14, 15, 16, 17, 18, 20]), d: rnd(1, 8) * 50, p: pick([5, 6, 7, 8, 9, 10, 12]) }), (o) => isInt((o.e * o.d) / 100));
+    const kwh = Math.round((v.e * v.d) / 100);
+    if (Math.random() < 0.5) {
+      return {
+        q: 'elektroauto ' + v.e + ' kWh/100 km · ' + v.d + ' km', cap: 'kolik kWh spotřebuje?', unit: 'kWh', answer: kwh,
+        steps: [v.d + ' km = ' + fmt(v.d / 100) + ' × 100 km', fmt(v.d / 100) + ' × ' + v.e + ' = ' + kwh + ' kWh'],
+      };
+    }
+    return {
+      q: v.e + ' kWh/100 km · ' + v.d + ' km', cap: 'elektřina ' + v.p + ' Kč/kWh · kolik Kč?', unit: 'Kč', answer: kwh * v.p,
+      steps: ['Energie: ' + fmt(v.d / 100) + ' × ' + v.e + ' = ' + kwh + ' kWh', kwh + ' × ' + v.p + ' = ' + fmt(kwh * v.p) + ' Kč'],
+    };
+  }
+
+  // Cesta: čas, průměrná rychlost, vzdálenost, tempo běhu, km/h ↔ m/s, měřítko mapy.
+  const TRAVEL_L = [['time', 'dist'], ['time', 'avg', 'dist'], ['scale', 'time', 'avg'], ['speed', 'scale', 'dist', 'time'], ['pace', 'speed', 'avg', 'time'],
+    ['pace', 'speed', 'scale', 'avg', 'dist'], ['pace', 'speed', 'scale', 'time', 'avg'], ['pace', 'speed', 'scale', 'avg'], ['pace', 'speed', 'time', 'avg'], ['pace', 'speed', 'scale', 'avg']];
+  const SPEEDS = [30, 40, 45, 50, 60, 70, 75, 80, 90, 100, 110, 120, 130];
+  const PACES = [[150, 24], [180, 20], [200, 18], [225, 16], [240, 15], [300, 12], [360, 10], [400, 9], [450, 8]];
+  const mmss = (s) => Math.floor(s / 60) + ':' + pad2(s % 60);
+  function genTravel(L) {
+    const kind = pick(lv(L, TRAVEL_L));
+    if (kind === 'time') {
+      const v = until(() => ({ s: pick(L <= 2 ? [30, 60, 90, 120] : SPEEDS), d: L <= 2 ? rnd(1, 20) * 10 : rnd(2, 80) * 5 }),
+        (o) => isInt((o.d * 60) / o.s) && (o.d * 60) / o.s >= 10 && (o.d * 60) / o.s <= 240);
+      const ans = Math.round((v.d * 60) / v.s);
+      const nice = 60 % v.s === 0 || v.s % 30 === 0;
+      return {
+        q: v.d + ' km rychlostí ' + v.s + ' km/h', cap: 'kolik minut to trvá?', unit: 'min', answer: ans,
+        steps: nice ? [v.s + ' km/h = ' + fmt(v.s / 60) + ' km za minutu', v.d + ' ÷ ' + fmt(v.s / 60) + ' = ' + ans + ' min']
+          : ['Minuty = km × 60 ÷ rychlost', v.d + ' × 60 = ' + fmt(v.d * 60) + ', ÷ ' + v.s + ' = ' + ans + ' min'],
+      };
+    }
+    if (kind === 'avg') {
+      const v = until(() => ({ s: pick(SPEEDS), t: pick(L <= 2 ? [15, 20, 30, 60] : [10, 12, 15, 20, 24, 30, 40, 45, 50, 75, 90]) }), (o) => isInt((o.s * o.t) / 60));
+      const d = Math.round((v.s * v.t) / 60);
+      return {
+        q: d + ' km za ' + v.t + ' min', cap: 'průměrná rychlost v km/h?', unit: 'km/h', answer: v.s,
+        steps: 60 % v.t === 0 ? ['Hodina je ' + 60 / v.t + ' × ' + v.t + ' min', d + ' × ' + 60 / v.t + ' = ' + v.s + ' km/h']
+          : ['km/h = km × 60 ÷ minuty', d + ' × 60 = ' + fmt(d * 60) + ', ÷ ' + v.t + ' = ' + v.s + ' km/h'],
+      };
+    }
+    if (kind === 'dist') {
+      const v = until(() => ({ s: pick(L <= 2 ? [30, 60, 90, 120] : SPEEDS), t: pick([10, 15, 20, 30, 40, 45, 50, 90]) }), (o) => isInt((o.s * o.t) / 60));
+      const d = Math.round((v.s * v.t) / 60);
+      return {
+        q: v.s + ' km/h po dobu ' + v.t + ' min', cap: 'kolik km ujedeš?', unit: 'km', answer: d,
+        steps: v.s % 30 === 0 ? [v.s + ' km/h = ' + fmt(v.s / 60) + ' km za minutu', fmt(v.s / 60) + ' × ' + v.t + ' = ' + d + ' km']
+          : 60 % v.t === 0 ? [v.t + ' min = 1/' + 60 / v.t + ' hodiny', v.s + ' ÷ ' + 60 / v.t + ' = ' + d + ' km']
+            : ['km = rychlost × minuty ÷ 60', v.s + ' × ' + v.t + ' = ' + fmt(v.s * v.t) + ', ÷ 60 = ' + d + ' km'],
+      };
+    }
+    if (kind === 'pace') {
+      if (L >= 7 && Math.random() < 0.5) {
+        const s = rnd(25, 42) * 10, ex = 3600 / s;
+        return {
+          q: 'tempo ' + mmss(s) + ' min/km', cap: '≈ kolik km/h? (±0,2)', unit: 'km/h', answer: ex, approx: true, tolAbs: 0.2, dec: true,
+          steps: ['km/h = 60 ÷ minuty na km', mmss(s) + ' = ' + fmt(s / 60, 2) + ' min', '60 ÷ ' + fmt(s / 60, 2) + ' ≈ ' + fmt(ex, 1) + ' km/h'],
+        };
+      }
+      const [s, kmh] = pick(PACES);
+      if (Math.random() < 0.5) {
+        return {
+          q: 'tempo ' + mmss(s) + ' min/km', cap: 'kolik je to km/h?', unit: 'km/h', answer: kmh,
+          steps: ['km/h = 60 ÷ minuty na km', mmss(s) + ' = ' + fmt(s / 60) + ' min', '60 ÷ ' + fmt(s / 60) + ' = ' + kmh + ' km/h'],
+        };
+      }
+      return {
+        q: kmh + ' km/h', cap: 'kolik sekund trvá 1 km?', unit: 's', answer: s,
+        steps: ['Hodina má 3 600 s', '3 600 ÷ ' + kmh + ' = ' + s + ' s = ' + mmss(s) + ' min na km'],
+      };
+    }
+    if (kind === 'speed') {
+      if (Math.random() < 0.55) {
+        const ms = pick([5, 10, 15, 20, 25, 30, 35, 40]), kmh = Math.round(ms * 3.6);
+        return {
+          q: kmh + ' km/h', cap: 'kolik metrů za sekundu?', unit: 'm/s', answer: ms,
+          steps: ['1 m/s = 3,6 km/h (3 600 s v hodině, 1 000 m v km)', kmh + ' ÷ 3,6 = ' + fmt(kmh * 10) + ' ÷ 36 = ' + ms + ' m/s'],
+        };
+      }
+      const ms = pick([5, 10, 15, 20, 25, 30, 40, 50]), kmh = Math.round(ms * 3.6);
+      return {
+        q: ms + ' m/s', cap: 'kolik km/h?', unit: 'km/h', answer: kmh,
+        steps: ['× 3,6 = × 4 − 10 %: ' + ms + ' × 4 = ' + ms * 4 + ', minus ' + fmt(ms * 0.4) + ' = ' + kmh + ' km/h'],
+      };
+    }
+    const S = pick(L <= 4 ? [10000, 50000, 100000] : [10000, 25000, 50000, 100000]);
+    const cm = L <= 4 ? rnd(1, 12) : rnd(1, 30) / 2, perCm = S / 100, ans = Math.round(cm * perCm);
+    return {
+      q: fmt(cm) + ' cm na mapě 1 : ' + fmt(S), cap: 'kolik metrů ve skutečnosti?', unit: 'm', answer: ans,
+      steps: ['1 : ' + fmt(S) + ' → 1 cm = ' + fmt(S) + ' cm = ' + fmt(perCm) + ' m (škrtni dvě nuly)',
+        fmt(cm) + ' × ' + fmt(perCm) + ' = ' + fmt(ans) + ' m' + (ans >= 1000 ? ' = ' + fmt(ans / 1000) + ' km' : '')],
+    };
+  }
+
+  // Byt a materiál: plocha stěn, podlaha s prořezem, barva, beton, cena za m².
+  const HOME_L = [['walls', 'price'], ['walls', 'floor', 'price'], ['floor', 'paint', 'walls'], ['paint', 'volume', 'price', 'floor'], ['floor', 'paint', 'volume', 'price', 'walls'],
+    ['floor', 'paint', 'volume', 'price', 'walls'], ['floor', 'paint', 'volume', 'price'], ['floor', 'paint', 'volume', 'price', 'walls'], ['floor', 'paint', 'volume', 'price'], ['floor', 'paint', 'volume', 'price']];
+  function genHome(L) {
+    const kind = pick(lv(L, HOME_L));
+    const half = L >= 4;
+    const side = () => (half ? rnd(5, 14) / 2 : rnd(2, 6));
+    if (kind === 'walls') {
+      const v = until(() => ({ a: side(), b: side(), h: pick(L <= 2 ? [2.5, 3] : [2.5, 2.6, 2.7, 3]) }), (o) => o.a !== o.b && isInt(2 * (o.a + o.b) * o.h));
+      const per = 2 * (v.a + v.b), ans = Math.round(per * v.h);
+      return {
+        q: 'pokoj ' + fmt(v.a) + ' × ' + fmt(v.b) + ' m, výška ' + fmt(v.h) + ' m', cap: 'kolik m² mají stěny?', unit: 'm²', answer: ans,
+        steps: ['Obvod: 2 × (' + fmt(v.a) + ' + ' + fmt(v.b) + ') = ' + fmt(per) + ' m', 'Stěny = obvod × výška: ' + fmt(per) + ' × ' + fmt(v.h) + ' = ' + ans + ' m²',
+          'Okna a dveře se často neodečítají, zůstane rezerva'],
+      };
+    }
+    if (kind === 'floor') {
+      const v = until(() => ({ a: side() + 1, b: side() + 1, pack: pick([1.8, 2, 2.2, 2.4, 2.5]) }), (o) => o.a !== o.b);
+      const ar = Math.round(v.a * v.b * 100) / 100, need = Math.round(ar * 1100) / 1000, ans = Math.ceil(need / v.pack - 1e-9);
+      return {
+        q: 'podlaha ' + fmt(v.a) + ' × ' + fmt(v.b) + ' m · balení ' + fmt(v.pack) + ' m²', cap: 'kolik balení (s 10 % na prořez)?', unit: 'bal.', answer: ans,
+        steps: ['Plocha: ' + fmt(v.a) + ' × ' + fmt(v.b) + ' = ' + fmt(ar) + ' m²', '+ 10 %: ' + fmt(ar) + ' + ' + fmt(ar / 10) + ' = ' + fmt(need) + ' m²',
+          fmt(need) + ' ÷ ' + fmt(v.pack) + ' = ' + fmt(need / v.pack, 2) + ' → zaokrouhli nahoru: ' + ans + ' balení'],
+      };
+    }
+    if (kind === 'paint') {
+      const v = until(() => ({ A: rnd(L <= 3 ? 2 : 4, 16) * 5, k: pick([1, 2, 2]), c: pick([5, 6, 7, 8, 10, 12]) }), (o) => isInt((o.A * o.k) / o.c));
+      const tot = v.A * v.k, ans = Math.round(tot / v.c);
+      return {
+        q: v.A + ' m² · ' + (v.k === 1 ? '1 vrstva' : '2 vrstvy') + ' · 1 l na ' + v.c + ' m²', cap: 'kolik litrů barvy?', unit: 'l', answer: ans,
+        steps: (v.k > 1 ? ['Natírá se ' + v.A + ' × 2 = ' + tot + ' m²'] : []).concat([tot + ' ÷ ' + v.c + ' = ' + ans + ' l']),
+      };
+    }
+    if (kind === 'volume') {
+      const v = until(() => ({ a: side() + 1, b: side() + 1, t: pick([10, 12, 15, 20, 25, 30]) }), (o) => isInt((o.a * o.b * o.t) / 100));
+      const ar = v.a * v.b, ans = Math.round((ar * v.t) / 100);
+      return {
+        q: 'deska ' + fmt(v.a) + ' × ' + fmt(v.b) + ' m, tloušťka ' + v.t + ' cm', cap: 'kolik m³ betonu?', unit: 'm³', answer: ans,
+        steps: ['Tloušťka v metrech: ' + v.t + ' cm = ' + fmt(v.t / 100) + ' m', 'Plocha: ' + fmt(v.a) + ' × ' + fmt(v.b) + ' = ' + fmt(ar) + ' m²', fmt(ar) + ' × ' + fmt(v.t / 100) + ' = ' + ans + ' m³'],
+      };
+    }
+    const m = rnd(L <= 3 ? 3 : 25, L <= 3 ? 10 : 120) * (L <= 3 ? 10 : 1), ppm = rnd(L <= 3 ? 6 : 12, L <= 3 ? 15 : 30) * (L <= 3 ? 10000 : 5000), price = m * ppm;
+    if (Math.random() < 0.5) {
+      return {
+        q: 'byt ' + m + ' m² za ' + kc(price), cap: 'kolik Kč stojí 1 m²?', unit: 'Kč', answer: ppm,
+        steps: ['Cena za m² = cena ÷ plocha', fmt(price / 1000) + ' tisíc ÷ ' + m + ' = ' + fmt(ppm / 1000) + ' tisíc', '= ' + fmt(ppm) + ' Kč/m²'],
+      };
+    }
+    return {
+      q: m + ' m² po ' + fmt(ppm) + ' Kč/m²', cap: 'kolik stojí celý byt?', unit: 'Kč', answer: price,
+      steps: ['Počítej v tisících: ' + m + ' × ' + fmt(ppm / 1000) + ' = ' + fmt(price / 1000) + ' tisíc', '= ' + fmt(price) + ' Kč'],
+    };
+  }
+
+  // Účet: vracení, spropitné, dělení útraty, vyrovnání mezi kamarády.
+  const BILL_L = [['change'], ['change', 'tip'], ['tip', 'split', 'change'], ['split', 'settle', 'tip'], ['settle', 'split', 'tip', 'change'],
+    ['settle', 'split', 'tip', 'change'], ['settle3', 'split', 'tip'], ['settle3', 'split', 'tip', 'change'], ['settle3', 'split', 'tip'], ['settle3', 'split', 'settle']];
+  function genBill(L) {
+    const kind = pick(lv(L, BILL_L));
+    if (kind === 'change') {
+      const B = pick(L <= 2 ? [100, 200, 500] : [200, 500, 1000, 2000, 5000]);
+      const c = until(() => rnd(Math.round(B * 0.15), B - 1), (x) => x % 10 !== 0 || L <= 1);
+      const ans = B - c, hops = [];
+      let cur = c;
+      for (const s of [10, 100, 1000]) {
+        const nx = Math.ceil(cur / s) * s;
+        if (nx > cur && nx <= B) { hops.push([cur, nx]); cur = nx; }
+      }
+      if (cur < B) hops.push([cur, B]);
+      return {
+        q: 'útrata ' + kc(c) + ' · platíš ' + fmt(B), cap: 'kolik ti vrátí?', unit: 'Kč', answer: ans,
+        steps: ['Dopočítej od útraty nahoru: ' + [c].concat(hops.map((h) => h[1])).map((x) => fmt(x)).join(' → '), 'Vrátí ' + hops.map(([x, y]) => fmt(y - x)).join(' + ') + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    if (kind === 'tip') {
+      const t = L >= 5 && Math.random() < 0.5 ? 15 : 10;
+      const b = t === 15 ? rnd(8, 120) * 20 : L <= 2 ? rnd(15, 99) * 10 : rnd(15, 250) * 10;
+      const tip = (b * t) / 100, tot = b + tip;
+      return {
+        q: 'účet ' + kc(b) + ' + ' + t + ' %', cap: 'kolik zaplatíš i se spropitným?', unit: 'Kč', answer: tot,
+        steps: ['10 % = posuň čárku: ' + fmt(b / 10) + ' Kč'].concat(t === 15 ? ['5 % je polovina z toho: ' + fmt(b / 20) + ', celkem 15 % = ' + fmt(tip) + ' Kč'] : [])
+          .concat(['Celkem ' + fmt(b) + ' + ' + fmt(tip) + ' = ' + fmt(tot) + ' Kč']),
+      };
+    }
+    if (kind === 'split') {
+      const v = until(() => ({ b: rnd(L <= 3 ? 20 : 30, L <= 3 ? 150 : 400) * 10, n: rnd(2, L <= 3 ? 4 : 6) }), (o) => isInt((o.b * 1.1) / o.n));
+      const T = Math.round(v.b * 1.1), per = T / v.n;
+      return {
+        q: 'účet ' + kc(v.b) + ' + 10 % · ' + v.n + ' ' + lidi(v.n), cap: 'kolik platí každý?', unit: 'Kč', answer: per,
+        steps: ['Se spropitným: ' + fmt(v.b) + ' + ' + fmt(v.b / 10) + ' = ' + fmt(T) + ' Kč', fmt(T) + ' ÷ ' + v.n + ' = ' + fmt(per) + ' Kč na osobu'],
+      };
+    }
+    if (kind === 'settle') {
+      const v = until(() => ({ a: rnd(L <= 4 ? 10 : 30, L <= 4 ? 120 : 300) * 10, b: rnd(0, L <= 4 ? 60 : 150) * 10 }), (o) => o.a > o.b && (o.a - o.b) % 20 === 0);
+      const half = (v.a + v.b) / 2, ans = (v.a - v.b) / 2;
+      return {
+        q: 'ty ' + kc(v.a) + ' · Ema ' + kc(v.b), cap: 'útrata napůl · kolik ti Ema pošle?', unit: 'Kč', answer: ans,
+        steps: ['Celkem ' + fmt(v.a + v.b) + ' Kč, na každého ' + fmt(half) + ' Kč', 'Ema: ' + fmt(v.b) + ' z ' + fmt(half) + ' → doplatí ' + fmt(ans) + ' Kč',
+          'Zkratka: polovina rozdílu, (' + fmt(v.a) + ' − ' + fmt(v.b) + ') ÷ 2 = ' + fmt(ans)],
+      };
+    }
+    const v = until(() => ({ a: rnd(60, 300) * 10, b: rnd(0, 80) * 10, c: rnd(0, 80) * 10 }), (o) => {
+      const s = (o.a + o.b + o.c) / 3;
+      return isInt(s) && o.a > s && o.b < s && o.c < s && o.b !== o.c;
+    });
+    const s = (v.a + v.b + v.c) / 3, who = Math.random() < 0.5 ? ['Ema', v.b] : ['Jan', v.c], ans = s - who[1];
+    return {
+      q: 'ty ' + kc(v.a) + ' · Ema ' + kc(v.b) + ' · Jan ' + kc(v.c), cap: 'útrata na tři · kolik ti pošle ' + who[0] + '?', unit: 'Kč', answer: ans,
+      steps: ['Celkem ' + fmt(v.a + v.b + v.c) + ' Kč, na každého ' + fmt(s) + ' Kč', who[0] + ': ' + fmt(who[1]) + ' z ' + fmt(s) + ' → doplatí ' + fmt(ans) + ' Kč'],
+    };
+  }
+
+  // Mzda: hodinovka na měsíc a zpět, přesčasy, roční mzda, přidání.
+  const WAGE_L = [['month', 'year'], ['month', 'hourly', 'year'], ['hourly', 'overtime', 'month'], ['overtime', 'raise', 'hourly', 'year'], ['overtime', 'raise', 'hourly', 'month'],
+    ['overtime', 'raise', 'hourly', 'month', 'year'], ['overtime', 'raise', 'hourly', 'month'], ['overtime', 'raise', 'hourly', 'year'], ['overtime', 'raise', 'hourly', 'month'], ['overtime', 'raise', 'hourly']];
+  function genWage(L) {
+    const kind = pick(lv(L, WAGE_L));
+    if (kind === 'month') {
+      const h = L <= 2 ? pick([150, 200, 250, 300]) : rnd(16, 60) * 10, d = pick([20, 21, 22]), day = h * 8, ans = day * d;
+      return {
+        q: kc(h) + '/h · ' + d + ' dní po 8 h', cap: 'kolik je to za měsíc (hrubého)?', unit: 'Kč', answer: ans,
+        steps: ['Za den: ' + fmt(h) + ' × 8 = ' + fmt(day) + ' Kč', 'Za měsíc: ' + fmt(day) + ' × ' + d + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    if (kind === 'hourly') {
+      const v = until(() => ({ H: pick([160, 168, 176]), hr: rnd(L <= 3 ? 6 : 30, L <= 3 ? 20 : 100) * (L <= 3 ? 25 : 5) }), (o) => (o.H * o.hr) % (L <= 3 ? 1000 : 100) === 0);
+      const M = v.H * v.hr;
+      return {
+        q: kc(M) + ' za ' + v.H + ' hodin', cap: 'kolik je to na hodinu?', unit: 'Kč', answer: v.hr,
+        steps: [v.H + ' h = ' + v.H / 8 + ' dní po 8 h', 'Za den: ' + fmt(M) + ' ÷ ' + v.H / 8 + ' = ' + fmt(M / (v.H / 8)) + ' Kč', 'Za hodinu: ' + fmt(M / (v.H / 8)) + ' ÷ 8 = ' + fmt(v.hr) + ' Kč'],
+      };
+    }
+    if (kind === 'overtime') {
+      const hr = L <= 3 ? rnd(8, 20) * 20 : rnd(40, 150) * 4, n = rnd(2, L <= 3 ? 10 : 24), r = hr * 1.25, ans = n * r;
+      return {
+        q: n + ' h přesčasu · ' + kc(hr) + '/h', cap: 'kolik i s příplatkem 25 %?', unit: 'Kč', answer: ans,
+        steps: ['+25 % = + čtvrtina: ' + fmt(hr) + ' + ' + fmt(hr / 4) + ' = ' + fmt(r) + ' Kč/h', n + ' × ' + fmt(r) + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    if (kind === 'raise') {
+      const M = rnd(40, 160) * 500, k = pick([2, 3, 4, 5, 6, 7, 8, 10, 12, 15]), add = (M * k) / 100, ans = M + add;
+      return {
+        q: kc(M) + ' + ' + k + ' %', cap: 'jaká bude nová mzda?', unit: 'Kč', answer: ans,
+        steps: ['1 % = ' + fmt(M / 100) + ' Kč', k + ' % = ' + k + ' × ' + fmt(M / 100) + ' = ' + fmt(add) + ' Kč', fmt(M) + ' + ' + fmt(add) + ' = ' + fmt(ans) + ' Kč'],
+      };
+    }
+    const M = L <= 2 ? rnd(20, 60) * 1000 : rnd(40, 160) * 500;
+    if (L >= 4 && Math.random() < 0.5) {
+      const Y = M * 12;
+      return {
+        q: kc(Y) + ' ročně', cap: 'kolik je to měsíčně?', unit: 'Kč', answer: M,
+        steps: ['÷ 12 = ÷ 2 ÷ 6 (nebo ÷ 3 ÷ 4)', fmt(Y) + ' ÷ 2 = ' + fmt(Y / 2) + ', ÷ 6 = ' + fmt(M) + ' Kč'],
+      };
+    }
+    return {
+      q: kc(M) + ' měsíčně', cap: 'kolik je to za rok?', unit: 'Kč', answer: M * 12,
+      steps: ['× 12 = × 10 + × 2', fmt(M * 10) + ' + ' + fmt(M * 2) + ' = ' + fmt(M * 12) + ' Kč'],
+    };
+  }
+
+  // Cena za kilo a litr: přepočet, porovnání balení, multipacky, akce.
+  const UNIT_L = [['per'], ['per', 'pack'], ['per', 'compare', 'multi'], ['compare', 'pack', 'per', 'multi'], ['compare', 'pack', 'multi', 'per'],
+    ['compare', 'bulk', 'pack', 'multi'], ['compare', 'bulk', 'pack', 'per'], ['compare', 'bulk', 'multi'], ['compare', 'bulk', 'pack'], ['compare', 'bulk']];
+  const GRAMS = [100, 125, 200, 250, 400, 500, 750];
+  function perKgSteps(g, price, k, unit) {
+    const big = unit === 'l' ? 'litr' : 'kilo', small = unit === 'l' ? 'ml' : 'g';
+    if (g === 1000) return [big + ' stojí ' + fmt(price) + ' Kč'];
+    if (g === 750) return ['750 ' + small + ' jsou tři čtvrtiny: čtvrtka = ' + fmt(price) + ' ÷ 3 = ' + fmt(price / 3, 2), big + ': × 4 = ' + fmt(k, 1) + ' Kč'];
+    if (g > 1000) return [fmt(g) + ' ' + small + ' = ' + fmt(g / 1000) + ' ' + (unit === 'l' ? 'l' : 'kg'), fmt(price) + ' ÷ ' + fmt(g / 1000) + ' = ' + fmt(k, 1) + ' Kč'];
+    return [big + ' je ' + fmt(1000 / g) + ' × ' + g + ' ' + small, fmt(1000 / g) + ' × ' + fmt(price) + ' = ' + fmt(k, 1) + ' Kč'];
+  }
+  function genUnit(L) {
+    const kind = pick(lv(L, UNIT_L));
+    if (kind === 'per') {
+      const liq = Math.random() < 0.35, u = liq ? 'l' : 'kg';
+      const v = until(() => {
+        const g = pick(liq ? [250, 500, 750, 2000] : L <= 2 ? [100, 200, 250, 500] : GRAMS), k = rnd(L <= 2 ? 5 : 3, 60) * (liq ? 5 : 10);
+        return { g, k, price: (k * g) / 1000 };
+      }, (o) => isInt(o.price) && (o.g !== 750 || isInt(o.price / 3)));
+      return {
+        q: fmt(v.g) + (liq ? ' ml' : ' g') + ' za ' + kc(v.price), cap: 'kolik Kč za ' + (liq ? 'litr' : 'kilo') + '?', unit: 'Kč/' + u, answer: v.k,
+        steps: perKgSteps(v.g, v.price, v.k, u),
+      };
+    }
+    if (kind === 'pack') {
+      const v = until(() => {
+        const [n, size] = pick([[6, 1.5], [6, 0.5], [4, 0.5], [2, 2], [12, 0.5], [4, 1.5], [8, 0.5], [3, 1]]), ppl = rnd(5, 30);
+        return { n, size, ppl, price: n * size * ppl };
+      }, (o) => isInt(o.price));
+      const lit = v.n * v.size;
+      return {
+        q: v.n + ' × ' + fmt(v.size) + ' l za ' + kc(v.price), cap: 'kolik Kč za litr?', unit: 'Kč/l', answer: v.ppl,
+        steps: ['Celkem ' + v.n + ' × ' + fmt(v.size) + ' = ' + fmt(lit) + ' l', fmt(v.price) + ' ÷ ' + fmt(lit) + ' = ' + v.ppl + ' Kč/l'],
+      };
+    }
+    if (kind === 'multi') {
+      const c = rnd(L <= 4 ? 5 : 12, 60) * (L <= 4 ? 5 : 2);
+      if (Math.random() < 0.5) {
+        const n = pick([3, 6, 9]), paid = (n / 3) * 2, ans = paid * c;
+        return {
+          q: 'akce 3 za 2 · kus ' + kc(c), cap: 'kolik zaplatíš za ' + n + (n === 3 ? ' kusy?' : ' kusů?'), unit: 'Kč', answer: ans,
+          steps: [n + (n === 3 ? ' kusy = 1 trojice' : ' kusů = ' + n / 3 + ' trojice') + ', z každé platíš jen 2 kusy', 'Platíš ' + paid + ' × ' + fmt(c) + ' = ' + fmt(ans) + ' Kč (sleva 33 %)'],
+        };
+      }
+      const cc = c % 2 ? c + 1 : c, ans = cc * 1.5;
+      return {
+        q: 'kus ' + kc(cc) + ' · druhý za polovic', cap: 'kolik zaplatíš za 2 kusy?', unit: 'Kč', answer: ans,
+        steps: [fmt(cc) + ' + ' + fmt(cc / 2) + ' = ' + fmt(ans) + ' Kč', 'Na kus ' + fmt(ans / 2) + ' Kč, tedy sleva jen 25 %, ne 50 %'],
+      };
+    }
+    if (kind === 'compare') {
+      const v = until(() => {
+        const g1 = pick(GRAMS.concat([1000])), g2 = pick(GRAMS.concat([1000])), k1 = rnd(8, 40) * 10;
+        const p1 = (k1 * g1) / 1000, p2 = Math.round((k1 * (1 + (Math.random() < 0.5 ? -1 : 1) * rnd(5, 25) / 100) * g2) / 1000);
+        return { g1, g2, p1, p2, k1, k2: (p2 / g2) * 1000 };
+      }, (o) => o.g1 !== o.g2 && isInt(o.p1) && Math.abs(o.k1 - o.k2) / Math.min(o.k1, o.k2) >= 0.04 && (o.g1 !== 750 || isInt(o.p1 / 3)));
+      const ans = v.k1 < v.k2 ? 1 : 2;
+      const gs = (g) => (g === 1000 ? '1 kg' : g + ' g');
+      return {
+        q: gs(v.g1) + ' za ' + kc(v.p1) + ', nebo ' + gs(v.g2) + ' za ' + kc(v.p2), cap: 'co je levnější na kilo? 1 = první, 2 = druhé', answer: ans,
+        steps: ['První: ' + perKgSteps(v.g1, v.p1, v.k1, 'kg').join(', '), 'Druhé: ' + perKgSteps(v.g2, v.p2, v.k2, 'kg').join(', '),
+          'Levnější je ' + (ans === 1 ? 'první' : 'druhé') + ' (' + fmt(Math.min(v.k1, v.k2), 1) + ' Kč/kg) → odpověď ' + ans],
+      };
+    }
+    const g = rnd(15, 95) * 10, price = rnd(19, 149) + pick([0, 0.9, 0.5]), ex = (price / g) * 1000;
+    const priceTxt = price % 1 ? price.toFixed(2).replace('.', ',') : fmt(price);
+    return {
+      q: g + ' g za ' + priceTxt + ' Kč', cap: '≈ kolik Kč za kilo? (±4 %)', unit: 'Kč/kg', answer: ex, approx: true, tol: 0.04, dec: true,
+      steps: ['Kč/kg = cena ÷ kila: ' + g + ' g = ' + fmt(g / 1000) + ' kg'].concat(price % 1 ? ['Zaokrouhli cenu: ' + priceTxt + ' ≈ ' + Math.round(price) + ' Kč'] : [],
+        [Math.round(price) + ' ÷ ' + fmt(g / 1000) + ' ≈ ' + fmt(Math.round(price) / (g / 1000), 0) + ', přesně ' + fmt(ex, 1) + ' Kč/kg']),
+    };
+  }
+
   // ======================================================================= MOZKOVÉ HRY
 
   const chunk3 = (s) => s.match(/.{1,3}/g).join(' · ');
@@ -1377,12 +1938,13 @@
   const CATS = {
     base: { name: 'Základy', color: '#38e1e8' },
     pct: { name: 'Procenta a peníze', color: '#f472b6' },
+    life: { name: 'Ze života', color: '#a3e635' },
     fast: { name: 'Rychlé triky', color: '#a78bfa' },
     feat: { name: 'Kousky mistrů', color: '#fb923c' },
     est: { name: 'Odhady a převody', color: '#fbbf24' },
     mem: { name: 'Mozkové hry', color: '#60a5fa' },
   };
-  const CAT_ORDER = ['base', 'pct', 'fast', 'feat', 'est', 'mem'];
+  const CAT_ORDER = ['base', 'pct', 'life', 'fast', 'feat', 'est', 'mem'];
 
   const SKILLS = [
     {
@@ -1536,6 +2098,142 @@
       history: [
         'Dělení v poměru patří k nejstarším obchodním úlohám. Středověké početnice včetně Fibonacciho Liber Abaci (1202) jsou plné příkladů, jak rozdělit zisk mezi společníky podle toho, kolik kdo vložil.',
         'Dnes se hodí u receptů, míchání malty nebo barev (1 : 3), při dělení účtu i rozpočtu.',
+      ],
+    },
+    {
+      id: 'bill', cat: 'life', t0: 6, gen: genBill,
+      title: 'Účet a dělení', short: 'Vracení, spropitné a kdo komu kolik pošle.',
+      how: [
+        'Vracení: dopočítávej od útraty nahoru jako pokladní. 347 → 350 → 400 → 1 000, vrátí se 3 + 50 + 600 = 653 Kč.',
+        'Spropitné 10 % je posun čárky: účet 680 Kč → 68 Kč → celkem 748 Kč. 15 % = 10 % a k tomu jeho polovina.',
+        'Dělení účtu: přidej spropitné a pak vyděl počtem lidí. 1 840 + 184 = 2 024, na čtyři 506 Kč.',
+        'Vyrovnání: sečti, kolik kdo zaplatil, a vyděl počtem lidí. Kdo dal méně, doplácí rozdíl do svého dílu. Ve dvou stačí polovina rozdílu.',
+      ],
+      history: [
+        'Zvyky se po světě liší. V Česku se nechává kolem 10 %, v USA 15–20 %, protože obsluha tam má velmi nízkou základní mzdu. V Japonsku se spropitné nedává, může působit spíš nezdvořile.',
+        'Aplikace na dělení útraty dělají jen tohle: sečtou, vydělí a spočítají, kdo komu dluží. Kdo to zvládne z hlavy, má vyrovnáno dřív, než se aplikace načte.',
+      ],
+    },
+    {
+      id: 'unit', cat: 'life', t0: 7, gen: genUnit,
+      title: 'Cena za kilo', short: '250 g za 45 Kč = 180 Kč/kg. Které balení je levnější?',
+      how: [
+        'Cena za kilo: zjisti, kolikrát se balení vejde do kila. 250 g × 4 = 1 kg, takže 4 × 45 = 180 Kč/kg.',
+        'Užitečné násobky: 100 g × 10, 125 g × 8, 200 g × 5, 400 g × 2,5, 500 g × 2. 750 g jsou tři čtvrtiny: vyděl třemi a vynásob čtyřmi.',
+        'Dvě balení porovnáš, až když je přepočteš na stejné množství, na kilo nebo třeba na 100 g.',
+        'Akce 3 za 2 je sleva 33 %, ale jen pokud spotřebuješ všechny tři kusy. Druhý kus za polovic je sleva jen 25 %.',
+        'U lichých čísel zaokrouhli: 370 g za 64,90 Kč ≈ 65 ÷ 0,37 ≈ 176 Kč/kg.',
+      ],
+      history: [
+        'Evropská směrnice 98/6/ES ukládá obchodům uvádět u zboží i jednotkovou cenu, tedy cenu za kilogram nebo litr. Na cenovce bývá malým písmem v rohu, a právě ta prozradí, co je výhodnější.',
+        'Výrobci někdy místo zdražení zmenší balení: ve stejném obalu je místo 100 g jen 90 g za stejnou cenu. Tomu se říká shrinkflace a bez ceny za kilo ji skoro nepoznáš.',
+      ],
+    },
+    {
+      id: 'wage', cat: 'life', t0: 7, gen: genWage,
+      title: 'Mzda a hodinovka', short: '250 Kč/h × 8 h × 21 dní = 42 000 Kč měsíčně.',
+      how: [
+        'Měsíční mzda z hodinovky: sazba × 8 hodin × počet pracovních dní. 250 × 8 = 2 000 za den, × 21 = 42 000 Kč.',
+        'Hodinovka z měsíční: vyděl počtem hodin. 168 h je 21 dní po 8 h: 42 000 ÷ 21 = 2 000, ÷ 8 = 250 Kč/h. Průměrný měsíc má kolem 174 pracovních hodin.',
+        'Přesčas s příplatkem 25 %: k sazbě přičti čtvrtinu. 240 Kč/h → 300 Kč/h.',
+        'Roční mzda je × 12 = × 10 + × 2. Zpátky ÷ 12 = ÷ 2 a pak ÷ 6.',
+        'Přidání v procentech: 1 % z 38 000 je 380 Kč, takže 5 % je 1 900 Kč.',
+      ],
+      history: [
+        'Osmihodinový pracovní den prosazovalo dělnické hnutí v 19. století heslem „8 hodin práce, 8 hodin odpočinku, 8 hodin pro sebe“. V Československu ho zákon zavedl už v prosinci 1918.',
+        'Za práci přesčas patří zaměstnanci podle českého zákoníku práce příplatek nejméně 25 % průměrného výdělku, pokud se se zaměstnavatelem nedohodne na náhradním volnu.',
+      ],
+    },
+    {
+      id: 'travel', cat: 'life', t0: 6, gen: genTravel,
+      title: 'Cesta a čas', short: '120 km při 80 km/h = 90 minut. Mapa 1 : 50 000: 1 cm = 500 m.',
+      how: [
+        'Čas = vzdálenost ÷ rychlost. 60 km/h je kilometr za minutu, 90 km/h jeden a půl, 120 km/h dva.',
+        'Obecně: minuty = km × 60 ÷ rychlost. 120 × 60 = 7 200, ÷ 80 = 90 min.',
+        'Průměrná rychlost: 45 km za 30 minut → hodina je 2 × 30 min → 90 km/h.',
+        'km/h na m/s: vyděl 3,6 (72 km/h = 20 m/s). Zpátky × 3,6, tedy × 4 a odečti desetinu.',
+        'Tempo běhu: km/h = 60 ÷ minuty na kilometr. 5:00 min/km = 12 km/h, 4:00 = 15 km/h.',
+        'Měřítko mapy: škrtni dvě nuly a máš metry na centimetr. 1 : 50 000 → 1 cm = 500 m, 1 : 25 000 → 250 m.',
+      ],
+      history: [
+        'Turistické mapy Klubu českých turistů mají měřítko 1 : 50 000, takže 2 cm na mapě je kilometr v terénu. KČT vyznačil první turistickou trasu v roce 1889 a dnes se stará o desítky tisíc kilometrů značených cest.',
+        'Námořníci měřili rychlost logem: prkénkem na laně s uzly v pravidelných vzdálenostech. Kolik uzlů za odměřený čas odběhlo, tolika „uzly“ loď plula. Uzel je dodnes jedna námořní míle za hodinu, 1,852 km/h.',
+      ],
+    },
+    {
+      id: 'slope', cat: 'life', t0: 6, gen: genSlope,
+      title: 'Sklon a spád', short: 'Stoupání 8 % na 2,5 km = 200 m. Spád 2 % = 2 cm na metr.',
+      how: [
+        'Sklon v procentech říká, kolik metrů stoupneš na 100 m. Značka 8 % = 8 m na každých 100 m.',
+        'Výška = délka × procenta ÷ 100. Na 2,5 km je 25 stovek, 25 × 8 = 200 m.',
+        'Sklon = výška ÷ počet stovek metrů. 36 m na 450 m: 36 ÷ 4,5 = 8 %.',
+        'Spád odpadu nebo dlažby: 2 % jsou 2 cm na metr. Odpad dlouhý 4 m klesne o 8 cm.',
+        'Poměr 1 : n převedeš jako 100 ÷ n. 1 : 20 = 5 %, 1 : 12 ≈ 8,3 %. Rampa 1 : 12 potřebuje na každý centimetr výšky 12 cm délky.',
+        'Stupně: u mírných sklonů procenta × 0,57 (8 % ≈ 4,6°), naopak stupně × 1,75. Pozor, 45° je 100 %, ne 50 %.',
+      ],
+      history: [
+        'Římské akvadukty vedly vodu jen samospádem. Akvadukt do Nîmes s mostem Pont du Gard klesá na zhruba 50 km jen asi o 12 metrů, v průměru kolem 25 cm na kilometr. Stavitelé to vyměřovali dlouhou vodováhou chorobates, kterou popsal Vitruvius.',
+        'Na dopravních značkách se sklon v Česku i jinde v Evropě uvádí v procentech, protože řidiče zajímá, kolik výšky nabere na vzdálenosti. Bezbariérové rampy mají mít sklon nejvýš 1 : 12, tedy 8,33 %, delší ještě mírnější.',
+      ],
+    },
+    {
+      id: 'fuel', cat: 'life', t0: 7, gen: genFuel,
+      title: 'Auto a palivo', short: '450 km při 6 l/100 km = 27 l. Nádrž 45 l vystačí na 750 km.',
+      how: [
+        'Litry na cestu = počet stovek km × spotřeba. 450 km = 4,5 stovky, × 6 l = 27 l.',
+        'Dojezd = nádrž ÷ spotřeba, krát 100 km. 45 ÷ 6 = 7,5 → 750 km.',
+        'Spotřeba z tankování: litry ÷ počet stovek km. 38 l po 520 km: 38 ÷ 5,2 ≈ 7,3 l/100 km.',
+        'Cena za kilometr: spotřeba × cena litru ÷ 100. 6 l × 38 Kč = 228 Kč na 100 km, tedy 2,28 Kč/km.',
+        'U elektroauta totéž s kWh: 16 kWh/100 km × 300 km = 48 kWh.',
+      ],
+      history: [
+        'V Evropě se spotřeba udává v litrech na 100 km, v USA naopak v mílích na galon (mpg). Čím vyšší mpg, tím úspornější auto. Převod: 235 ÷ mpg ≈ l/100 km.',
+        'Náhrady za služební cestu vlastním autem se v Česku počítají ze spotřeby v technickém průkazu a z ceny paliva, kterou každý rok vyhlašuje ministerstvo práce. Přesně tenhle výpočet dělají účetní pořád dokola.',
+      ],
+    },
+    {
+      id: 'home', cat: 'life', t0: 8, gen: genHome,
+      title: 'Byt a materiál', short: 'Stěny = obvod × výška. Podlaha +10 % na prořez.',
+      how: [
+        'Plocha stěn = obvod × výška. Pokoj 4 × 3 m, výška 2,5 m: obvod 14 m × 2,5 = 35 m².',
+        'Podlaha: plocha + 10 % na prořez, vyděl plochou balení a zaokrouhli nahoru. 20 m² → 22 m², po 2,2 m² = 10 balení.',
+        'Barva: plocha × počet vrstev ÷ vydatnost. 35 m², 2 vrstvy, 1 l na 7 m² → 70 ÷ 7 = 10 l.',
+        'Beton: délka × šířka × tloušťka v metrech. 4 × 5 m a 15 cm = 20 × 0,15 = 3 m³.',
+        'Cena za m² = cena ÷ plocha. Počítej v tisících: 5 400 tisíc ÷ 60 = 90 tisíc Kč/m².',
+      ],
+      history: [
+        'Slovo geometrie znamená „měření země“. Podle Hérodota vznikla v Egyptě: Nil každý rok zaplavil pole a smyl hranice, a úředníci pak museli plochy znovu vyměřit, aby se správně spočítala daň.',
+        'Řemeslníci počítají s prořezem: u plovoucí podlahy kolem 5–10 %, u dlažby kladené úhlopříčně i 15 %. Kdo nakoupí přesně na metr, často pak shání stejnou šarži znovu.',
+      ],
+    },
+    {
+      id: 'loan', cat: 'life', t0: 7, gen: genLoan,
+      title: 'Půjčky a splátky', short: '12 × 1 950 Kč za půjčku 20 000 = přeplatek 3 400 Kč (17 %).',
+      how: [
+        'Přeplatek = počet splátek × splátka − půjčka. 12 × 1 950 = 23 400, minus 20 000 = 3 400 Kč.',
+        'V procentech: přeplatek ÷ setina půjčky. 3 400 ÷ 200 = 17 %. Pozor, to není roční úrok: dluh během roku klesá, takže skutečná roční sazba je skoro dvojnásobná (asi 30 %).',
+        'Úrok z kreditky za měsíc = dluh × měsíční sazba. 2 % z 15 000 = 300 Kč.',
+        'Měsíční sazba na roční: × 12 a přidej úrok z úroku, zhruba 2/3 × m². 2 % měsíčně ≈ 24 + 2,7 ≈ 26,7 % ročně (přesně 26,8 %).',
+        'Rychlá půjčka 5 000 Kč, za měsíc vrátíš 5 500 Kč: to je 10 % měsíčně a s úrokem z úroku přes 200 % ročně.',
+      ],
+      history: [
+        'Chammurapiho zákoník z Babylonu (asi 1750 př. n. l.) stanovil nejvyšší úrok: 20 % ročně u půjček stříbra a 33⅓ % u obilí. Věřitel, který si řekl o víc, měl přijít o to, co půjčil.',
+        'Aby šly nabídky porovnat, musí věřitelé v EU uvádět RPSN, roční procentní sazbu nákladů. Zahrnuje úroky i všechny poplatky. Nabídka „0 %“ s poplatkem za vyřízení má RPSN vyšší než nula.',
+      ],
+    },
+    {
+      id: 'mortgage', cat: 'life', t0: 9, gen: genMortgage,
+      title: 'Hypotéka', short: '1 milion na 30 let při 5 % ≈ 5 400 Kč měsíčně.',
+      how: [
+        'Úrok za měsíc = dluh × roční sazba ÷ 12. 3 miliony při 4,8 %: 144 000 ÷ 12 = 12 000 Kč.',
+        'Na začátku jde velká část splátky na úrok. Dluh snižuje jen zbytek: splátka − úrok.',
+        'Odhad splátky: 1 milion na 30 let při 5 % ≈ 5 400 Kč. Každé procento úroku ± 600 Kč, na 25 let přidej 500 Kč, na 20 let 1 200 Kč. Pak vynásob počtem milionů. Přesnost je zhruba 3 %.',
+        'Celkem zaplatíš splátka × 12 × roky. Přeplatek = celkem − půjčka. Při 5 % na 30 let vrátíš bance skoro dvojnásobek.',
+        'Rozdíl jednoho procenta v úroku dělá na 30 let asi 600 Kč měsíčně na každý milion, za celou dobu přes 200 000 Kč.',
+      ],
+      history: [
+        'Ve starých Athénách stál na zastaveném pozemku kámen horos s nápisem, komu a za kolik je pozemek zastaven. Řecké hypothéké znamená zástava, doslova něco „položené pod“ dluh.',
+        'Anglické mortgage pochází ze starofrancouzského „mrtvá zástava“. Smlouva „zemře“ dvěma způsoby: buď dluh splatíš, nebo ho nesplatíš a o zástavu přijdeš.',
       ],
     },
     {
@@ -2000,9 +2698,17 @@
   ];
 
   // Doporučené pořadí učení triků.
-  const LEARN_ORDER = ['x5', 'x11', 'teens', 'x9', 'comp', 'compl', 'split', 'pctswap', 'double', 'x25', 'div5', 'sq5', 'sq50', 'sq', 'estmul',
-    'lock10', 'near100', 'pctchange', 'pctchain', 'ratio', 'cross', 'diffsq', 'frac', 'cmpfrac', 'nines', 'lastdig', 'rule72', 'sqrt', 'cube', 'pow2', 'miles',
-    'doomsday', 'fahr'];
+  const LEARN_ORDER = ['x5', 'x11', 'teens', 'x9', 'comp', 'compl', 'bill', 'split', 'pctswap', 'double', 'x25', 'div5', 'unit', 'sq5', 'sq50', 'sq', 'estmul',
+    'travel', 'lock10', 'near100', 'pctchange', 'wage', 'pctchain', 'ratio', 'slope', 'fuel', 'cross', 'diffsq', 'frac', 'cmpfrac', 'home', 'nines', 'lastdig',
+    'rule72', 'loan', 'mortgage', 'sqrt', 'cube', 'pow2', 'miles', 'doomsday', 'fahr'];
+
+  // Praktické úlohy se smí zalomit jen u „·“: čísla drží u jednotek a znamének.
+  const glue = (q) => q.replace(/(\S) (?=(\S+))/g, (m, a, b) =>
+    (a === '·' || b[0] === '·' ? m : /[\d×:→+−%]/.test(a) || /^[\d×:→]|^Kč/.test(b) ? a + '\u00a0' : m));
+  SKILLS.filter((s) => s.cat === 'life').forEach((s) => {
+    const g = s.gen;
+    s.gen = (L) => { const p = g(L); p.q = glue(p.q); if (p.cap) p.cap = glue(p.cap); return p; };
+  });
 
   const BY_ID = {};
   SKILLS.forEach((s) => { BY_ID[s.id] = s; });

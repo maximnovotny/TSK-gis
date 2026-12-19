@@ -346,6 +346,8 @@ button.item:active { background: var(--surface-2); }
 @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
 .problem-cap { font-size: 13px; color: var(--muted); min-height: 17px; margin-bottom: 4px; }
 .problem-cap.approx { color: #fbbf24; }
+.problem-cap.ctx { font-size: 15px; font-weight: 600; }
+.problem-cap.ctx:not(.approx) { color: #d9f99d; }
 .problem-cap.big { font-size: 18px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .problem-text { font-size: clamp(34px, min(11vw, 8vh), 70px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.5px; line-height: 1.15; white-space: nowrap; }
 .problem-text.long { font-size: clamp(26px, min(8vw, 6vh), 50px); white-space: normal; }
