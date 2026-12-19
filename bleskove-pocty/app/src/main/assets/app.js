@@ -555,6 +555,7 @@
     el.comma.classList.toggle('off', !p.dec);
     el.cap.textContent = p.cap || '';
     el.cap.classList.toggle('approx', !!p.approx);
+    el.cap.classList.toggle('big', !!p.capBig);
     renderHud();
     if (p.seq) { playSeq(); return; }
     setText(p.q);

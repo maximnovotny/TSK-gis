@@ -659,6 +659,7 @@
         const x = a - R;
         steps.push(fmt(a) + ' − ' + fmt(R) + ' = ' + fmt(x));
         steps.push(d > 0 ? 'Odečteno o ' + d + ' víc → ' + fmt(x) + ' + ' + d + ' = ' + fmt(x + d) : 'Odečteno o ' + -d + ' míň → ' + fmt(x) + ' − ' + -d + ' = ' + fmt(x + d));
+        steps.push('Nebo posuň obě čísla o ' + (d > 0 ? '+' : '−') + Math.abs(d) + ': ' + fmt(a + d) + ' − ' + fmt(R) + ' = ' + fmt(a - b));
       }
     } else {
       const Rs = terms.map(nearRound), D = Rs.reduce((s, R, i) => s + R - terms[i], 0), sumR = Rs.reduce((s, R) => s + R, 0);
@@ -964,20 +965,25 @@
     };
   }
 
-  // Čtverce kolem 50 (a 500): (50 + n)² = (25 + n) × 100 + n².
-  const SQ50_L = [[51, 55, 50], [51, 59, 50], [41, 49, 50], [41, 59, 50], [41, 59, 50], [35, 65, 50], [30, 70, 50], [491, 509, 500], [481, 519, 500], [470, 530, 500]];
+  // Čtverce kolem 50, 100, 500 a 1000.
+  const SQ50_L = [[[51, 55, 50]], [[41, 59, 50]], [[101, 109, 100]], [[91, 99, 100]], [[41, 59, 50], [91, 109, 100]], [[35, 65, 50], [88, 112, 100]],
+    [[85, 115, 100], [30, 70, 50]], [[491, 509, 500], [85, 115, 100]], [[491, 509, 500], [985, 1015, 1000]], [[470, 530, 500], [975, 1025, 1000]]];
   function genSq50(L) {
-    const [lo, hi, B] = lv(L, SQ50_L);
+    const [lo, hi, B] = pick(lv(L, SQ50_L));
     let x;
     do { x = rnd(lo, hi); } while (x === B);
-    const n = x - B, ans = x * x;
-    const H = B / 2, M = B * 2;
-    const head = (H + n) * M, tail = n * n;
+    const n = x - B, ans = x * x, tail = n * n;
     const sg = n > 0 ? '+ ' + n : '− ' + (-n);
-    return {
-      q: x + '²', answer: ans,
-      steps: [x + ' = ' + B + ' ' + sg, H + ' ' + sg + ' = ' + (H + n) + ', krát ' + fmt(M) + ' = ' + fmt(head), Math.abs(n) + '² = ' + tail, fmt(head) + ' + ' + tail + ' = ' + fmt(ans)],
-    };
+    let head, s2;
+    if (B === 50 || B === 500) {
+      const H = B / 2, M = B * 2;
+      head = (H + n) * M;
+      s2 = H + ' ' + sg + ' = ' + (H + n) + ', krát ' + fmt(M) + ' = ' + fmt(head);
+    } else {
+      head = (B + 2 * n) * B;
+      s2 = fmt(B) + (n > 0 ? ' + ' : ' − ') + Math.abs(2 * n) + ' (dvojnásobek odchylky) = ' + fmt(B + 2 * n) + ', krát ' + fmt(B) + ' = ' + fmt(head);
+    }
+    return { q: x + '²', answer: ans, steps: [x + ' = ' + fmt(B) + ' ' + sg, s2, Math.abs(n) + '² = ' + fmt(tail), fmt(head) + ' + ' + fmt(tail) + ' = ' + fmt(ans)] };
   }
 
   // Sleva na slevu, zdražení na zdražení.
@@ -1135,6 +1141,172 @@
       q: d + '. ' + m + '. ' + y, cap: (label ? label + ' · ' : '') + '1 = po … 7 = ne', answer: dayNum(res), note: DAY[res], steps,
       _check: new Date(Date.UTC(y, m - 1, d)).getUTCDay() === res,
     };
+  }
+
+  // ======================================================================= DOPLNĚNÉ TRIKY
+
+  // Zámek 10: stejné desítky a jednotky dávají 10 (63 × 67), nebo zrcadlově (37 × 77).
+  const LOCK_L = [[1, 4, 0], [1, 9, 0], [1, 9, 0], [10, 19, 0], [1, 19, 0], [1, 9, 1], [1, 9, 0.5], [10, 30, 0], [10, 30, 0.4], [10, 99, 0.3]];
+  function genLock(L) {
+    const [t1, t2, pAlt] = lv(L, LOCK_L);
+    if (Math.random() < pAlt) {
+      const p = rnd(1, 9), u = rnd(1, 9), q = 10 - p;
+      const a = 10 * p + u, b = 10 * q + u, head = p * q + u, ans = a * b;
+      return {
+        q: a + ' × ' + b, answer: ans,
+        steps: ['Desítky ' + p + ' + ' + q + ' = 10, jednotky stejné (' + u + ')', p + ' × ' + q + ' + ' + u + ' = ' + head, u + ' × ' + u + ' = ' + pad2(u * u), 'Slep za sebe: ' + fmt(ans)],
+      };
+    }
+    const t = rnd(t1, t2), u = pick([1, 2, 3, 4, 6, 7, 8, 9]), v = 10 - u;
+    const a = 10 * t + u, b = 10 * t + v, ans = a * b;
+    return {
+      q: fmt(a) + ' × ' + fmt(b), answer: ans,
+      steps: ['Stejné desítky (' + t + '), jednotky ' + u + ' + ' + v + ' = 10', t + ' × ' + (t + 1) + ' = ' + fmt(t * (t + 1)), u + ' × ' + v + ' = ' + pad2(u * v), 'Slep za sebe: ' + fmt(ans)],
+    };
+  }
+
+  // Dělení v poměru, poměr na procenta, dopočet celku.
+  const dilu = (n) => (n === 1 ? 'díl' : n >= 2 && n <= 4 ? 'díly' : 'dílů');
+  const ORD = ['první', 'druhý', 'třetí'];
+  const TRIPLES = [[1, 2, 3], [2, 3, 5], [1, 3, 4], [1, 2, 5], [2, 3, 4], [3, 4, 5], [1, 4, 5], [2, 5, 7], [3, 5, 7], [1, 2, 7]];
+  const RATIO_L = [
+    { k: ['part'], s: [2, 4, 5, 10], m: [1, 10] }, { k: ['part'], s: [4, 5, 10], m: [2, 60] }, { k: ['pct'], s: [4, 5, 10, 20] },
+    { k: ['part'], s: [3, 6, 7, 8, 9], m: [2, 50] }, { k: ['part', 'pct'], s: [5, 10, 20, 25], m: [2, 90] }, { k: ['part3'], m: [2, 40] },
+    { k: ['whole', 'part'], s: [3, 5, 7, 8, 9, 10], m: [3, 60] }, { k: ['part3', 'whole', 'pct'], s: [8, 9, 11, 12, 20, 25], m: [5, 90] },
+    { k: ['part', 'part3', 'whole', 'pct'], s: [7, 11, 12, 13, 15, 25, 50], m: [10, 150] },
+    { k: ['part', 'part3', 'whole', 'pct'], s: [7, 11, 12, 13, 15, 16, 25, 50], m: [20, 400] },
+  ];
+  function pair(s) {
+    let a;
+    do { a = rnd(1, s - 1); } while (gcd(a, s - a) !== 1 && s > 2);
+    return [a, s - a];
+  }
+  function genRatio(L) {
+    const c = lv(L, RATIO_L);
+    const kind = pick(c.k);
+    if (kind === 'pct') {
+      const s = pick(c.s.filter((x) => 100 % x === 0).concat(c.s.every((x) => 100 % x) ? [10] : []));
+      const [a, b] = pair(s), one = 100 / s, ans = a * one;
+      return {
+        q: a + ' : ' + b, cap: 'kolik % je první díl?', unit: '%', answer: ans,
+        steps: [a + ' + ' + b + ' = ' + s + ' ' + dilu(s), '1 díl = 100 % ÷ ' + s + ' = ' + fmt(one) + ' %', a + ' × ' + fmt(one) + ' % = ' + ans + ' % (a druhý ' + (100 - ans) + ' %)'],
+      };
+    }
+    const u = rnd(c.m[0], c.m[1]);
+    if (kind === 'part3') {
+      const t = pick(TRIPLES), s = t[0] + t[1] + t[2], total = s * u, i = rnd(0, 2), ans = t[i] * u;
+      return {
+        q: fmt(total) + ' v poměru ' + t.join(' : '), cap: 'kolik je ' + ORD[i] + ' díl?', answer: ans,
+        steps: [t.join(' + ') + ' = ' + s + ' ' + dilu(s), '1 díl = ' + fmt(total) + ' ÷ ' + s + ' = ' + fmt(u), ORD[i] + ': ' + t[i] + ' × ' + fmt(u) + ' = ' + fmt(ans)],
+      };
+    }
+    const s = pick(c.s), [a, b] = pair(s), total = s * u;
+    if (kind === 'whole') {
+      const i = rnd(0, 1), part = [a, b][i] * u;
+      return {
+        q: a + ' : ' + b + ', ' + ORD[i] + ' díl ' + fmt(part), cap: 'kolik je celek?', answer: total,
+        steps: [fmt(part) + ' odpovídá ' + [a, b][i] + ' ' + ([a, b][i] === 1 ? 'dílu' : 'dílům'), '1 díl = ' + fmt(part) + ' ÷ ' + [a, b][i] + ' = ' + fmt(u), 'Celek má ' + s + ' ' + dilu(s) + ': ' + s + ' × ' + fmt(u) + ' = ' + fmt(total)],
+      };
+    }
+    const i = rnd(0, 1), ans = [a, b][i] * u;
+    return {
+      q: fmt(total) + ' v poměru ' + a + ' : ' + b, cap: 'kolik je ' + ORD[i] + ' díl?', answer: ans,
+      steps: [a + ' + ' + b + ' = ' + s + ' ' + dilu(s), '1 díl = ' + fmt(total) + ' ÷ ' + s + ' = ' + fmt(u), ORD[i] + ': ' + [a, b][i] + ' × ' + fmt(u) + ' = ' + fmt(ans) + ' (druhý ' + fmt(total - ans) + ')'],
+    };
+  }
+
+  // Porovnání zlomků: rozdíl od 1, polovina jako kotva, stejný čitatel, do kříže.
+  const CMP_L = [['one'], ['one', 'num'], ['half', 'one'], ['half', 'num', 'one'], ['one2', 'half'], ['one2', 'cross'], ['cross', 'one2', 'half'], ['cross'], ['cross', 'one2'], ['cross']];
+  function genCmpFrac(L) {
+    const kind = pick(lv(L, CMP_L));
+    const big = L >= 5;
+    let f1, f2, steps;
+    const F = (p, q) => p + '/' + q;
+    if (kind === 'one' || kind === 'one2') {
+      const k = kind === 'one' ? 1 : pick([2, 3]);
+      if (kind === 'one' && Math.random() < 0.2) {
+        const e = rnd(1, 3), n1 = 10 ** e, n2 = 10 ** (e + 1);
+        f1 = [n1 - 1, n1]; f2 = [n2 - 1, n2];
+      } else {
+        let q1, q2;
+        do { q1 = rnd(k + 2, big ? 40 : 15); q2 = rnd(k + 2, big ? 40 : 15); } while (q1 === q2 || gcd(k, q1) !== 1 || gcd(k, q2) !== 1);
+        f1 = [q1 - k, q1]; f2 = [q2 - k, q2];
+      }
+      const [s1, s2] = [f1[1], f2[1]];
+      steps = ['Do jedné chybí: ' + F(f1[0], s1) + ' → ' + F(k, s1) + ', ' + F(f2[0], s2) + ' → ' + F(k, s2),
+        'Menší chybějící kousek = blíž k jedničce: ' + F(k, Math.max(s1, s2)) + ' < ' + F(k, Math.min(s1, s2))];
+    } else if (kind === 'half') {
+      const q = 2 * rnd(3, big ? 15 : 8) + 1, s = 2 * rnd(3, big ? 15 : 8) + 1;
+      f1 = [(q - 1) / 2, q]; f2 = [(s + 1) / 2, s];
+      steps = [F(f1[0], q) + ' je méně než polovina (' + f1[0] + ' < ' + fmt(q / 2) + ')', F(f2[0], s) + ' je víc než polovina (' + f2[0] + ' > ' + fmt(s / 2) + ')'];
+    } else if (kind === 'num') {
+      let a, q1, q2;
+      do { a = rnd(2, 9); q1 = rnd(a + 1, 20); q2 = rnd(a + 1, 20); } while (q1 === q2 || gcd(a, q1) !== 1 || gcd(a, q2) !== 1);
+      f1 = [a, q1]; f2 = [a, q2];
+      steps = ['Stejný čitatel ' + a + ': čím menší jmenovatel, tím větší díly', F(a, Math.min(q1, q2)) + ' > ' + F(a, Math.max(q1, q2))];
+    } else {
+      let tries = 0;
+      do {
+        const q1 = rnd(5, 30), q2 = rnd(5, 30);
+        f1 = [rnd(1, q1 - 1), q1]; f2 = [rnd(1, q2 - 1), q2];
+        tries++;
+      } while (gcd(f1[0], f1[1]) !== 1 || gcd(f2[0], f2[1]) !== 1 || f1[0] * f2[1] === f2[0] * f1[1] || f1[1] === f2[1] ||
+        (Math.abs(f1[0] / f1[1] - f2[0] / f2[1]) > (L >= 9 ? 0.02 : 0.05) && tries < 500));
+      if (Math.random() < 0.5) [f1, f2] = [f2, f1];
+      const x = f1[0] * f2[1], y = f2[0] * f1[1];
+      steps = ['Do kříže: ' + f1[0] + ' × ' + f2[1] + ' = ' + x + ' (první), ' + f2[0] + ' × ' + f1[1] + ' = ' + y + ' (druhý)', (x > y ? 'První' : 'Druhý') + ' součin je větší'];
+    }
+    if (kind !== 'cross' && Math.random() < 0.5) [f1, f2] = [f2, f1];
+    const first = f1[0] * f2[1] > f2[0] * f1[1], ans = first ? 1 : 2;
+    steps.push('Větší je ' + F(...(first ? f1 : f2)) + ' → odpověď ' + ans);
+    return { q: F(...f1) + ' nebo ' + F(...f2), cap: 'který je větší? 1 = první, 2 = druhý', answer: ans, steps };
+  }
+
+  // Poslední číslice: součin, součet, mocniny a vyřazování v kvízu.
+  const CYCLES = { 2: [2, 4, 8, 6], 3: [3, 9, 7, 1], 4: [4, 6], 7: [7, 9, 3, 1], 8: [8, 4, 2, 6], 9: [9, 1] };
+  const LAST_L = [['mul'], ['mul', 'add'], ['mul', 'add', 'sq'], ['mul3', 'add', 'quiz'], ['mul3', 'sq', 'quiz'], ['pow'], ['pow', 'quiz', 'mul3'],
+    ['pow', 'quiz'], ['pow', 'quiz', 'mul3'], ['pow', 'quiz']];
+  function genLastDig(L) {
+    const kind = pick(lv(L, LAST_L));
+    const d = (n) => n % 10;
+    if (kind === 'pow') {
+      const base = pick([2, 3, 4, 7, 8, 9]), cyc = CYCLES[base], e = rnd(5, L >= 9 ? 99 : 40);
+      const r = e % cyc.length, ans = cyc[(r + cyc.length - 1) % cyc.length];
+      return {
+        q: base + sup(e), cap: 'poslední číslice?', answer: ans,
+        steps: ['Poslední číslice mocnin ' + base + ' se opakují: ' + cyc.join(', ') + ' …',
+          e + ' ÷ ' + cyc.length + ' = ' + Math.floor(e / cyc.length) + ', zbytek ' + r + (r === 0 ? ' → poslední v cyklu' : ' → ' + r + '. v cyklu'), 'Končí na ' + ans],
+      };
+    }
+    if (kind === 'add') {
+      const n = rnd(3, 4), xs = [];
+      while (xs.length < n) xs.push(rnd(L >= 3 ? 100 : 10, L >= 3 ? 999 : 99));
+      const ld = xs.map(d), s = ld.reduce((a, b) => a + b, 0), ans = d(s);
+      return { q: xs.map((x) => fmt(x)).join(' + '), cap: 'poslední číslice součtu?', answer: ans, steps: ['Sečti jen poslední číslice: ' + ld.join(' + ') + ' = ' + s, 'Končí na ' + ans + ' (celkem ' + fmt(xs.reduce((a, b) => a + b, 0)) + ')'] };
+    }
+    if (kind === 'sq') {
+      const n = rnd(13, 999), ans = d(d(n) * d(n));
+      return { q: fmt(n) + '²', cap: 'poslední číslice?', answer: ans, steps: ['Rozhoduje jen ' + d(n) + ' × ' + d(n) + ' = ' + d(n) * d(n), 'Končí na ' + ans + ' (' + fmt(n) + '² = ' + fmt(n * n) + ')'] };
+    }
+    if (kind === 'mul3') {
+      const xs = [rnd(12, 99), rnd(12, 99), rnd(3, 19)];
+      const p1 = d(xs[0]) * d(xs[1]), ans = d(d(p1) * d(xs[2]));
+      return {
+        q: xs.join(' × '), cap: 'poslední číslice?', answer: ans,
+        steps: [d(xs[0]) + ' × ' + d(xs[1]) + ' = ' + p1 + ' → ' + d(p1), d(p1) + ' × ' + d(xs[2]) + ' = ' + d(p1) * d(xs[2]) + ' → ' + ans, 'Končí na ' + ans],
+      };
+    }
+    const a = rnd(L >= 5 ? 23 : 12, 99), b = rnd(L >= 5 ? 23 : 12, 99), full = a * b, ld = d(d(a) * d(b));
+    if (kind === 'quiz') {
+      let fake;
+      do { fake = full + pick([-9, -7, -3, -2, -1, 1, 2, 3, 7, 9]); } while (d(fake) === ld);
+      const swap = Math.random() < 0.5, o1 = swap ? fake : full, o2 = swap ? full : fake, ans = swap ? 2 : 1;
+      return {
+        q: a + ' × ' + b, cap: fmt(o1) + ' (1), nebo ' + fmt(o2) + ' (2)?', capBig: true, answer: ans,
+        steps: ['Poslední číslice: ' + d(a) + ' × ' + d(b) + ' = ' + d(a) * d(b) + ' → výsledek končí na ' + ld, fmt(fake) + ' končí na ' + d(fake) + ', to nemůže být', 'Správně je ' + fmt(full) + ' → odpověď ' + ans],
+      };
+    }
+    return { q: a + ' × ' + b, cap: 'poslední číslice výsledku?', answer: ld, steps: ['Stačí poslední číslice: ' + d(a) + ' × ' + d(b) + ' = ' + d(a) * d(b), 'Končí na ' + ld + ' (' + a + ' × ' + b + ' = ' + fmt(full) + ')'] };
   }
 
   // ======================================================================= MOZKOVÉ HRY
@@ -1352,6 +1524,21 @@
       ],
     },
     {
+      id: 'ratio', cat: 'pct', t0: 6, gen: genRatio,
+      title: 'Dělení v poměru', short: '3 : 7 je 30 % a 70 %. 450 v poměru 3 : 7 je 135 a 315.',
+      how: [
+        'Sečti čísla poměru: 3 : 7 má 10 dílů.',
+        'Jeden díl = celek ÷ počet dílů: 450 ÷ 10 = 45.',
+        'Každý podíl je násobek dílu: 3 × 45 = 135 a 7 × 45 = 315.',
+        'Na procenta: 100 % ÷ počet dílů. 3 : 7 → 30 % a 70 %, 1 : 4 → 20 % a 80 %.',
+        'Opačně: když víš, že 3 díly poměru 3 : 5 jsou 120, je jeden díl 40 a celek (8 dílů) 320.',
+      ],
+      history: [
+        'Dělení v poměru patří k nejstarším obchodním úlohám. Středověké početnice včetně Fibonacciho Liber Abaci (1202) jsou plné příkladů, jak rozdělit zisk mezi společníky podle toho, kolik kdo vložil.',
+        'Dnes se hodí u receptů, míchání malty nebo barev (1 : 3), při dělení účtu i rozpočtu.',
+      ],
+    },
+    {
       id: 'x5', cat: 'fast', t0: 3, gen: genX5,
       title: 'Násobení pěti', short: '× 5 = × 10 a půlka.',
       how: [
@@ -1477,6 +1664,21 @@
       ],
     },
     {
+      id: 'lock10', cat: 'fast', t0: 4, gen: genLock,
+      title: 'Zámek 10', short: '63 × 67: 6 × 7 | 3 × 7 → 4 221.',
+      how: [
+        'Funguje, když mají čísla stejné desítky a jednotky dávají dohromady 10: 63 × 67, 41 × 49, 122 × 128.',
+        'Desítky vynásob číslem o jedna větším: 6 × 7 = 42.',
+        'Vynásob jednotky: 3 × 7 = 21. Vždy jako dvojčíslí, 1 × 9 = 09.',
+        'Slep za sebe: 42 | 21 → 4 221.',
+        'Zrcadlová varianta: desítky dají 10 a jednotky jsou stejné. 37 × 77: 3 × 7 + 7 = 28 a 7 × 7 = 49 → 2 849.',
+      ],
+      history: [
+        'Je to zobecnění triku s pětkou na konci (85² = 7 225): i tam mají obě čísla stejné desítky a jednotky dávají 5 + 5 = 10. Kniha Védská matematika (1965) ho řadí mezi nejrychlejší postupy vůbec.',
+        'Proč to funguje: (10t + u) × (10t + 10 − u) = 100 × t × (t + 1) + u × (10 − u). Desítky a jednotky se nepotkají, a tak stačí výsledky slepit za sebe.',
+      ],
+    },
+    {
       id: 'near100', cat: 'fast', t0: 5, gen: genNear,
       title: 'Násobení kolem stovky', short: '97 × 96 → 93 | 12 = 9312.',
       how: [
@@ -1519,6 +1721,20 @@
       ],
     },
     {
+      id: 'lastdig', cat: 'fast', t0: 3, gen: genLastDig,
+      title: 'Poslední číslice', short: '23 × 47 končí na 1, protože 3 × 7 = 21.',
+      how: [
+        'Poslední číslice součinu závisí jen na posledních číslicích činitelů: 23 × 47 → 3 × 7 = 21 → končí na 1.',
+        'U součtu stačí sečíst poslední číslice: 128 + 345 + 67 → 8 + 5 + 7 = 20 → končí na 0.',
+        'Mocniny se opakují v cyklu: 7, 9, 3, 1, 7, 9… Pro 7²³: 23 ÷ 4 = 5, zbytek 3 → třetí v cyklu → končí na 3.',
+        'V kvízu tak hned vyřadíš odpověď, která končí špatně. Spolu se zkouškou devítkou odhalíš většinu chyb.',
+      ],
+      history: [
+        'Kontrola poslední číslice je nejrychlejší test výsledku. Učitelé s ní opravují písemky a soutěžní počtáři si s ní za zlomek sekundy ověřují, jestli se nespletli.',
+        'Cykly posledních číslic mocnin jsou ukázkou modulární aritmetiky, kterou soustavně popsal Carl Friedrich Gauss v knize Disquisitiones Arithmeticae (1801). Na stejném principu dnes stojí šifrování na internetu.',
+      ],
+    },
+    {
       id: 'teens', cat: 'fast', t0: 4, gen: genTeens,
       title: 'Násobení čísel 11–19', short: '13 × 17 = (13 + 7) × 10 + 3 × 7 = 221.',
       how: [
@@ -1548,18 +1764,17 @@
     },
     {
       id: 'sq50', cat: 'fast', t0: 4.5, gen: genSq50,
-      title: 'Čtverce kolem 50', short: '53² = (25 + 3) × 100 + 3² = 2 809.',
+      title: 'Čtverce kolem 50 a 100', short: '53² = 28 | 09 → 2 809. 106² = 112 | 36 → 11 236.',
       how: [
-        'Zjisti, o kolik je číslo větší nebo menší než 50: 53 = 50 + 3.',
-        'Stejný posun přidej k 25 a vynásob stem: (25 + 3) × 100 = 2 800.',
-        'Přičti druhou mocninu posunu: 3² = 9. Výsledek 2 809.',
-        'Pod padesátkou se posun odečítá: 47² = (25 − 3) × 100 + 9 = 2 209. U čísel kolem 500 vezmi 250 a násob tisícem: 503² = 253 009.',
+        'Kolem 50: k 25 přičti odchylku od 50 a vynásob stem. 53 = 50 + 3 → (25 + 3) × 100 = 2 800.',
+        'Přičti druhou mocninu odchylky: 3² = 9. Výsledek 2 809. Pod padesátkou se odchylka odečítá: 47² = 22 × 100 + 9 = 2 209.',
+        'Kolem 100: ke stovce přičti dvojnásobek odchylky a vynásob stem. 106² = 112 × 100 + 36 = 11 236; 97² = 94 × 100 + 9 = 9 409.',
+        'Stejně u 500 (250 ± odchylka, krát 1 000) a 1 000: 503² = 253 009, 1 004² = 1 008 016.',
       ],
       history: [
-        'Vychází z rozepsání (50 + n)² = 2 500 + 100 × n + n². Tabulky čtverců používali k násobení už babylonští písaři.',
-        'Proč zrovna 50: polovina stovky se násobí příjemně, takže zbude jen malý čtverec posunu. Stejný nápad stojí za trikem s čísly končícími na 5 i za násobením kolem stovky.',
-      ],
-    },
+        'Vychází z rozepsání (50 + n)² = 2 500 + 100 × n + n² a (100 + n)² = 10 000 + 200 × n + n². Tabulky čtverců používali k násobení už babylonští písaři.',
+        'Proč zrovna 50 a 100: kulatá čísla se násobí příjemně, takže zbude jen malý čtverec odchylky. Stejný nápad stojí za trikem s čísly končícími na 5 i za násobením kolem stovky.',
+      ],    },
     {
       id: 'cross', cat: 'feat', t0: 7, gen: genCross,
       title: 'Násobení do kříže', short: '23 × 41: 2·4 | 2·1 + 3·4 | 3·1 → 943.',
@@ -1630,6 +1845,21 @@
       history: [
         'Egypťané psali zlomky jen jako součty zlomků s jedničkou nahoře. Rhindův papyrus obsahuje tabulku, jak takto zapsat 2/n. Například 2/5 = 1/3 + 1/15.',
         'Desetinná čísla zpopularizoval v Evropě až vlámský inženýr Simon Stevin brožurkou De Thiende (Desetina) z roku 1585. Slíbil v ní, že s nimi zvládne počítat každý obchodník.',
+      ],
+    },
+    {
+      id: 'cmpfrac', cat: 'est', t0: 5, gen: genCmpFrac,
+      title: 'Porovnání zlomků', short: '999/1000 je víc než 99/100: rozhoduje, kolik chybí do jedné.',
+      how: [
+        'Rozdíl od jedné: 99/100 chybí do celku 1/100, 999/1000 jen 1/1000. Menší chybějící kousek znamená větší zlomek.',
+        'Polovina jako kotva: 5/11 je méně než polovina, 7/13 víc. Hned víš, který je větší.',
+        'Stejný čitatel: 3/7 > 3/8, protože sedminy jsou větší díly než osminy.',
+        'Když nic z toho nepomůže, porovnej do kříže: 13/17 a 16/21 → 13 × 21 = 273 a 16 × 17 = 272, takže 13/17 je větší.',
+        'Odpovídáš 1 (větší je první) nebo 2 (větší je druhý).',
+      ],
+      history: [
+        'Egyptští písaři zapisovali zlomky jako součty kmenných zlomků (třeba 3/4 = 1/2 + 1/4), takže je museli porovnávat úvahou. Desetinná čísla se v Evropě prosadila až po Simonu Stevinovi (1585).',
+        'V obchodě se ptáš pořád: je lepší sleva třetinu, nebo 30 %? Rychlý odhad bez kalkulačky ušetří čas i peníze.',
       ],
     },
     {
@@ -1771,7 +2001,8 @@
 
   // Doporučené pořadí učení triků.
   const LEARN_ORDER = ['x5', 'x11', 'teens', 'x9', 'comp', 'compl', 'split', 'pctswap', 'double', 'x25', 'div5', 'sq5', 'sq50', 'sq', 'estmul',
-    'near100', 'pctchange', 'pctchain', 'cross', 'diffsq', 'frac', 'nines', 'rule72', 'sqrt', 'cube', 'pow2', 'miles', 'doomsday', 'fahr'];
+    'lock10', 'near100', 'pctchange', 'pctchain', 'ratio', 'cross', 'diffsq', 'frac', 'cmpfrac', 'nines', 'lastdig', 'rule72', 'sqrt', 'cube', 'pow2', 'miles',
+    'doomsday', 'fahr'];
 
   const BY_ID = {};
   SKILLS.forEach((s) => { BY_ID[s.id] = s; });
