@@ -161,6 +161,12 @@ public final class ProjectActivity extends BaseActivity {
         arrange.setOnClickListener(v -> startActivity(new Intent(this, FloorActivity.class)
                 .putExtra(FloorActivity.EXTRA_PROJECT, project.id).putExtra(FloorActivity.EXTRA_FLOOR, floor.id)));
         floorChips.addView(arrange);
+        TextView m3d = Ui.chip(this, "3D model");
+        m3d.setOnClickListener(v -> {
+            if (floor.rooms.isEmpty()) Ui.toast(this, "Nejdřív přidejte místnost");
+            else startActivity(Model3DActivity.open(this, project, floor, null));
+        });
+        floorChips.addView(m3d);
 
         overview.set(floor);
 

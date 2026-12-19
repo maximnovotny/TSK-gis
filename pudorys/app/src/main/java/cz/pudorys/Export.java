@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -32,20 +33,21 @@ import java.util.Map;
 final class Export {
     private Export() {}
 
-    static final String[] FORMATS = {"PDF – výkres a výkaz výměr", "DXF – pro CAD (mm)", "CSV – tabulka"};
+    static final String[] FORMATS = {"PDF – výkres, 3D pohled a výkaz výměr", "DXF – pro CAD (mm)", "CSV – tabulka",
+            "OBJ – 3D model (Blender, 3D tisk)"};
 
     static void choose(Activity a, Project p) {
-        boolean[] on = {true, false, false};
+        boolean[] on = {true, false, false, false};
         Ui.dialog(a).setTitle("Export: " + p.name)
                 .setMultiChoiceItems(FORMATS, on, (d, w, v) -> on[w] = v)
                 .setPositiveButton("Sdílet", (d, w) -> {
                     try {
-                        List<File> files = write(a, p, on[0], on[1], on[2]);
+                        List<File> files = write(a, p, on[0], on[1], on[2], on[3]);
                         if (files.isEmpty()) {
                             Ui.toast(a, "Vyberte aspoň jeden formát");
                             return;
                         }
-                        share(a, p, files);
+                        share(a, p, files, "Poslat výkres");
                     } catch (IOException e) {
                         Ui.toast(a, "Export se nepovedl: " + e.getMessage());
                     }
@@ -54,10 +56,12 @@ final class Export {
     }
 
     static List<File> write(Context c, Project p, boolean pdf, boolean dxf, boolean csv) throws IOException {
-        File dir = ExportProvider.dir(c);
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Nelze vytvořit složku");
-        File[] old = dir.listFiles();
-        if (old != null) for (File f : old) f.delete();
+        return write(c, p, pdf, dxf, csv, false);
+    }
+
+    static List<File> write(Context c, Project p, boolean pdf, boolean dxf, boolean csv, boolean obj)
+            throws IOException {
+        File dir = cleanDir(c);
         String base = "Pudorys_" + safe(p.name);
         List<File> out = new ArrayList<>();
         if (pdf) {
@@ -82,10 +86,40 @@ final class Export {
             }
             out.add(f);
         }
+        if (obj) out.addAll(obj(dir, base, p.name, Model3D.project(p)));
         return out;
     }
 
-    private static void share(Activity a, Project p, List<File> files) {
+    /** 3D model (jen zobrazená místnost nebo podlaží) jako OBJ + MTL ke sdílení. */
+    static List<File> write3d(Context c, Project p, List<Model3D> models, String suffix) throws IOException {
+        File dir = cleanDir(c);
+        return obj(dir, "Pudorys_" + safe(p.name) + "_" + suffix, p.name, models);
+    }
+
+    private static File cleanDir(Context c) throws IOException {
+        File dir = ExportProvider.dir(c);
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Nelze vytvořit složku");
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        return dir;
+    }
+
+    private static List<File> obj(File dir, String base, String title, List<Model3D> models) throws IOException {
+        if (models.isEmpty()) throw new IOException("Projekt nemá žádnou zakreslenou místnost");
+        File o = new File(dir, base + ".obj"), m = new File(dir, base + ".mtl");
+        try (OutputStream os = new FileOutputStream(o)) {
+            os.write(Model3D.obj(title, models, m.getName()).getBytes(StandardCharsets.UTF_8));
+        }
+        try (OutputStream os = new FileOutputStream(m)) {
+            os.write(Model3D.mtl().getBytes(StandardCharsets.UTF_8));
+        }
+        List<File> out = new ArrayList<>();
+        out.add(o);
+        out.add(m);
+        return out;
+    }
+
+    static void share(Activity a, Project p, List<File> files, String title) {
         ArrayList<Uri> uris = new ArrayList<>();
         for (File f : files) uris.add(ExportProvider.uriFor(f.getName()));
         Intent i;
@@ -102,7 +136,7 @@ final class Export {
         i.putExtra(Intent.EXTRA_SUBJECT, "Půdorys – " + p.name);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            a.startActivity(Intent.createChooser(i, "Poslat výkres"));
+            a.startActivity(Intent.createChooser(i, title));
         } catch (android.content.ActivityNotFoundException e) {
             Ui.toast(a, "Není aplikace, která by soubor přijala");
         }
@@ -191,6 +225,22 @@ final class Export {
             Floors.draw(d.cv, pp, m, f, sols, PlanPainter.ALL, null, c.getColor(R.color.room), 0);
             scaleBar(d, m, PH - M - 46);
             legend(d, PH - M - 46);
+
+            // 3D pohled na podlaží („domeček“ s odkrytými předními stěnami).
+            Model3D model = Model3D.of(f, sols, null);
+            if (!model.plans.isEmpty()) {
+                d.newPage("3D pohled · " + f.name);
+                Render3D r = new Render3D(c, 0.62f);
+                r.background = Color.WHITE;
+                r.model = model;
+                r.fit();
+                int w = PW - 2 * M, h = (int) (PH - M - 30 - d.y);
+                d.cv.save();
+                d.cv.translate(M, d.y);
+                d.cv.clipRect(0, 0, w, h);
+                r.draw(d.cv, w, h);
+                d.cv.restore();
+            }
         }
 
         // Výkaz výměr.

@@ -32,6 +32,9 @@ public final class ExportProvider extends ContentProvider {
         if (n.endsWith(".pdf")) return "application/pdf";
         if (n.endsWith(".dxf")) return "image/vnd.dxf";
         if (n.endsWith(".csv")) return "text/csv";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".obj")) return "model/obj";
+        if (n.endsWith(".mtl")) return "model/mtl";
         return "application/octet-stream";
     }
 

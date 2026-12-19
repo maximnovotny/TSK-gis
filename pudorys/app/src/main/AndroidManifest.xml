@@ -53,6 +53,7 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".FloorActivity" android:exported="false" />
+        <activity android:name=".Model3DActivity" android:exported="false" />
         <activity android:name=".MapActivity" android:exported="false" />
         <activity
             android:name=".ArActivity"

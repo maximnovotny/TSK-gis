@@ -2,8 +2,8 @@
 
 Zaměření místností laserovým dálkoměrem **Leica DISTO** přes Bluetooth a kreslení
 půdorysů v telefonu. Aplikace sama radí, co změřit dál, dopočítá tvar místnosti,
-pozná nesedící míry, umí obrys nasnímat kamerou (AR), umístí byt na mapu
-s katastrem a pošle výkres jako PDF, DXF nebo CSV.
+pozná nesedící míry, umí obrys nasnímat kamerou (AR), ukáže byt ve 3D, umístí ho
+na mapu s katastrem a pošle výkres jako PDF, DXF, CSV nebo 3D model OBJ.
 
 Android 7 a novější. APK se instaluje zkopírováním do telefonu, otevřením
 a povolením instalace z neznámých zdrojů.
@@ -146,6 +146,43 @@ k přeměření DISTEM. Telefony bez ARCore tuto volbu nenabízejí.
   - plocha stěn bez otvorů (pro malování);
   - délka lišt bez dveří.
 
+## 3D model
+
+Otevírá se tlačítkem **3D model**: v místnosti ikonou krychle v horní liště,
+v projektu čipem vedle podlaží (celé podlaží).
+
+- Ovládání:
+  - jedním prstem otáčení;
+  - dvěma prsty posun a přiblížení;
+  - dvojí ťuknutí nebo ikona rámečku vrátí výchozí pohled;
+  - ťuknutí na podlahu vybere místnost: nahoře se ukáže plocha, výška, objem
+    a počet oken a dveří;
+  - podržení místnost otevře k měření.
+- Stěny:
+  - **Odkrýt přední**: stěny blíž k vám se sníží na 30 cm a je vidět dovnitř.
+    Při otáčení se snižují vždy ty přední;
+  - **Celé stěny**: všechny stěny v plné výšce;
+  - **Řez 1 m**: vodorovný řez v 1 m, jako na půdorysu.
+- **Kóty** ukážou délky stěn. **Shora** přepne na pohled z ptačí perspektivy.
+- Dveře, průchody a okna jsou vyřezané ve stěnách. Dveřní křídlo je otevřené
+  dovnitř, stejně jako na výkresu. Stěny mají tloušťku příček podlaží.
+- Neznámá výška místnosti se bere 2,60 m a v popisu je „~“.
+- **Sdílet**:
+  - **obrázek** aktuálního pohledu (PNG);
+  - **3D model OBJ** zobrazené místnosti nebo podlaží.
+
+### Soubor OBJ
+
+- Otevře ho Blender, online 3D prohlížeče i slicery pro 3D tisk (PrusaSlicer,
+  Cura). Vedle je soubor MTL s barvami (podlaha, stěna, sklo, dveře).
+- Jednotky jsou **metry**, osa Y míří nahoru. Každá místnost má vlastní objekty
+  (`3_NP_Loznice_steny`, `…_podlaha`, `…_okna`, `…_dvere`).
+- Export celého projektu skládá podlaží nad sebe (výška místností + 30 cm strop).
+- Tělesa jsou uzavřená (podlahová deska 10 cm, stěny v plné výšce), takže jdou
+  rovnou tisknout.
+- **3D tisk v měřítku 1:100**: slicer bere čísla jako milimetry, byt 10 m by měl
+  10 mm. Zvětšete model na **1000 %**: 10 m bude 10 cm a příčka 15 cm bude 1,5 mm.
+
 ## Mapa a katastr
 
 - **Mapa** na úvodní obrazovce ukazuje všechny umístěné projekty. Klepnutím
@@ -170,12 +207,14 @@ na mapové dlaždice a hledaná adresa.
 
 - **PDF**: A4.
   - Výkres každého podlaží s kótami, otvory, grafickým měřítkem a legendou.
+  - **3D pohled** na každé podlaží s odkrytými předními stěnami.
   - **Výkaz výměr**: podlaha, obvod, výška, objem, stěny čistě, lišty; součty za
     podlaží a za projekt.
   - Seznam všech měr po místnostech.
 - **DXF**: pro AutoCAD, BricsCAD, ZWCAD a podobné. Jednotky mm, vrstvy MISTNOSTI,
   OTVORY, KOTY a TEXT.
 - **CSV**: tabulka pro Excel (středník, desetinná čárka, UTF-8).
+- **OBJ**: 3D model celého projektu (viz *3D model*).
 
 ## Sestavení
 
@@ -195,7 +234,9 @@ Testy (Robolectric) projdou:
 - AR → místnost;
 - přichytávání místností a otáčení v podlaží;
 - data pro mapu;
-- export DXF a CSV;
+- export DXF, CSV a OBJ;
+- 3D model: uzavřená tělesa se správným objemem, odkrytí předních stěn, pořadí
+  kreslení zezadu dopředu, výběr místnosti ťuknutím;
 - výběr dálkoměru.
 
 `ScreenshotTest` uloží náhledy obrazovek do `app/build/screens`.

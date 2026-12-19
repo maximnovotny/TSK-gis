@@ -415,4 +415,149 @@ public class AppTest {
         assertFalse(d.isShowing());
         c.pause().stop().destroy();
     }
+
+    // ------------------------------------------------------------------ 3D
+
+    /** Objem uzavřené plochy (věta o divergenci): sedí jen u uzavřených, ven otočených těles. */
+    private static double volume(List<Model3D.Part> parts) {
+        double v = 0;
+        for (Model3D.Part part : parts) {
+            for (Model3D.Face f : part.faces) {
+                double[] q = f.p;
+                for (int i = 1; i + 1 < f.size(); i++) {
+                    int a = 0, b = 3 * i, c = 3 * (i + 1);
+                    v += (q[a] * (q[b + 1] * q[c + 2] - q[b + 2] * q[c + 1])
+                            - q[a + 1] * (q[b] * q[c + 2] - q[b + 2] * q[c])
+                            + q[a + 2] * (q[b] * q[c + 1] - q[b + 1] * q[c])) / 6;
+                }
+            }
+        }
+        return v;
+    }
+
+    private static double shoelace(double[] x, double[] y) {
+        double a = 0;
+        for (int i = 0; i < x.length; i++) {
+            int j = (i + 1) % x.length;
+            a += x[i] * y[j] - x[j] * y[i];
+        }
+        return Math.abs(a) / 2;
+    }
+
+    @Test
+    public void model3dSolidsAreClosedAndHaveRightVolume() {
+        Room r = Room.rectangle("Pokoj", 4, 3);
+        r.height = 2.5;
+        Room.Opening win = new Room.Opening(Room.WINDOW, 0);  // 1,2 × 1,5, parapet 0,9
+        Room.Opening door = new Room.Opening(Room.DOOR, 2);   // 0,8 × 1,97
+        r.openings.add(win);
+        r.openings.add(door);
+        Project p = newProject(r);
+        Project.Floor f = p.floors.get(0);
+        Model3D m = Model3D.of(f, Floors.solve(f), null);
+        Model3D.Plan pl = m.plans.get(0);
+        double t = f.wall / 2, h = 2.5;
+        double inner = pl.area(), outer = shoelace(pl.ox, pl.oy);
+        assertEquals(12, inner, 0.05);
+        assertEquals((4 + 2 * t) * (3 + 2 * t), outer, 0.05); // stěny ven o půl příčky, rohy zkosené
+        double expected = (outer - inner) * h            // stěny
+                - 1.2 * 1.5 * t - 0.8 * 1.97 * t         // otvory
+                + 1.2 * 1.5 * Model3D.GLASS              // sklo
+                + 0.8 * Model3D.LEAF * (1.97 - 0.01)     // křídlo dveří
+                + outer * Model3D.SLAB;                  // deska podlahy
+        assertEquals(expected, volume(m.solids()), 1e-6);
+    }
+
+    @Test
+    public void model3dCutsFrontWallsAndDrawsBackToFront() {
+        Room r = Room.rectangle("Pokoj", 4, 3);
+        r.height = 2.5;
+        Project p = newProject(r);
+        Project.Floor f = p.floors.get(0);
+        Model3D m = Model3D.of(f, Floors.solve(f), null);
+        Model3D.Plan pl = m.plans.get(0);
+        // Kamera jižně od místnosti: jižní stěna (A–B) se sníží, severní zůstane celá.
+        assertEquals(Model3D.LOW, Model3D.wallTop(pl, 0, Model3D.WALLS_OPEN, 2, -10), 1e-9);
+        assertEquals(2.5, Model3D.wallTop(pl, 2, Model3D.WALLS_OPEN, 2, -10), 1e-9);
+        assertEquals(2.5, Model3D.wallTop(pl, 0, Model3D.WALLS_FULL, 2, -10), 1e-9);
+        assertEquals(Model3D.SECTION, Model3D.wallTop(pl, 0, Model3D.WALLS_SECTION, 2, -10), 1e-9);
+        // Malířův algoritmus: severní stěna se kreslí před jižní.
+        List<Model3D.Part> parts = m.parts(Model3D.WALLS_FULL, 2, -10);
+        List<Model3D.Part> order = Model3D.order(parts, 2, -10);
+        int south = -1, north = -1;
+        for (int i = 0; i < order.size(); i++) {
+            Model3D.Part q = order.get(i);
+            double my = (q.ay + q.by) / 2;
+            if (my < 0) south = i;
+            if (my > 3) north = i;
+        }
+        assertTrue("sever " + north + " před jihem " + south, north >= 0 && south > north);
+    }
+
+    @Test
+    public void objExportHasRoomsMaterialsAndYUp() throws Exception {
+        Project p = Sample.create();
+        store.save(p);
+        List<File> files = Export.write(app, p, false, false, false, true);
+        assertEquals(2, files.size());
+        String obj = new String(Files.readAllBytes(files.get(0).toPath()), StandardCharsets.UTF_8);
+        String mtl = new String(Files.readAllBytes(files.get(1).toPath()), StandardCharsets.UTF_8);
+        assertTrue(obj.contains("mtllib " + files.get(1).getName()));
+        assertTrue(obj, obj.contains("o 3_NP_Loznice_steny"));
+        assertTrue(obj.contains("o 3_NP_Koupelna_dvere"));
+        assertTrue(obj.contains("_okna\nusemtl sklo"));
+        assertTrue(mtl.contains("newmtl sklo"));
+        double maxY = 0;
+        int verts = 0, refs = 0;
+        for (String line : obj.split("\n")) {
+            if (line.startsWith("v ")) {
+                verts++;
+                maxY = Math.max(maxY, Double.parseDouble(line.split(" ")[2]));
+            } else if (line.startsWith("f ")) {
+                refs += line.split(" ").length - 1;
+            }
+        }
+        assertEquals(verts, refs);
+        assertEquals(2.62, maxY, 1e-6); // nejvyšší místnost, osa Y nahoru
+    }
+
+    @Test
+    public void model3dScreenSelectsRoomByTap() {
+        Project p = Sample.create();
+        store.save(p);
+        Project.Floor f = p.floors.get(0);
+        ActivityController<Model3DActivity> c = Robolectric.buildActivity(Model3DActivity.class,
+                Model3DActivity.open(app, p, f, null)).setup();
+        idle();
+        Model3DActivity a = c.get();
+        View root = a.getWindow().getDecorView();
+        assertTrue(contains(root, "3D · 3. NP"));
+        View3D v = null;
+        for (View x : all(root)) if (x instanceof View3D) v = (View3D) x;
+        assertNotNull(v);
+        v.layout(0, 0, 1080, 1600);
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(1080, 1600,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        v.draw(new android.graphics.Canvas(bm));
+        Model3D.Plan bed = v.r.model.plans.get(2);
+        assertEquals("Ložnice", bed.room.name);
+        float[] q = v.r.project(bed.lx, bed.ly, bed.z);
+        assertNotNull(q);
+        Model3D.Plan hit = v.r.planAt(q[0], q[1]);
+        assertNotNull(hit);
+        assertEquals("Ložnice", hit.room.name);
+        v.listener.onRoom(hit.room);
+        assertTrue(contains(root, "Ložnice · 15,17 m² · výška 2,62 m"));
+        c.pause().stop().destroy();
+    }
+
+    private static List<View> all(View v) {
+        List<View> out = new ArrayList<>();
+        out.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) out.addAll(all(g.getChildAt(i)));
+        }
+        return out;
+    }
 }

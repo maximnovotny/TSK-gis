@@ -60,6 +60,18 @@ public class ScreenshotTest {
         dl.dismiss();
     }
 
+    private static <T extends View> T find(View v, Class<T> type) {
+        if (type.isInstance(v)) return type.cast(v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                T t = find(g.getChildAt(i), type);
+                if (t != null) return t;
+            }
+        }
+        return null;
+    }
+
     @Test
     public void screens() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
@@ -121,12 +133,37 @@ public class ScreenshotTest {
                         .putExtra(FloorActivity.EXTRA_FLOOR, f.id)).setup().get();
         shot(floor, "6_podlazi");
 
+        // 3D: celé podlaží s vybranou ložnicí, pak samotná ložnice s kótami.
+        Activity m3 = Robolectric.buildActivity(Model3DActivity.class,
+                Model3DActivity.open(app, p, f, null)).setup().get();
+        View3D v3 = find(m3.getWindow().getDecorView(), View3D.class);
+        if (v3 != null && v3.listener != null) v3.listener.onRoom(bed);
+        shot(m3, "9_3d_podlazi");
+        Activity m4 = Robolectric.buildActivity(Model3DActivity.class,
+                Model3DActivity.open(app, p, f, bed)).setup().get();
+        shot(m4, "10_3d_mistnost");
+
         Dialogs.newRoom(proj, "Pracovna", true, (n, s) -> { });
         dialog("7_nova_mistnost");
 
         shadowOf(app).grantPermissions(BaseActivity.bluetoothPermissions());
         DistoPicker.open((BaseActivity) main, null);
         dialog("8_disto");
+
+        // 3D strana PDF tak, jak ji kreslí Export (PdfDocument v Robolectricu nejde).
+        Render3D pr = new Render3D(app, 0.62f);
+        pr.background = Color.WHITE;
+        pr.model = Model3D.of(f, Floors.solve(f), null);
+        pr.fit();
+        int pw = 515, ph = 690;
+        Bitmap pb = Bitmap.createBitmap(pw * 2, ph * 2, Bitmap.Config.ARGB_8888);
+        pb.eraseColor(Color.WHITE);
+        Canvas pc = new Canvas(pb);
+        pc.scale(2, 2);
+        pr.draw(pc, pw, ph);
+        try (FileOutputStream os = new FileOutputStream(new File(DIR, "pdf_3d.png"))) {
+            pb.compress(Bitmap.CompressFormat.PNG, 100, os);
+        }
 
         // Výstup PDF (převede se na obrázky mimo test).
         try {

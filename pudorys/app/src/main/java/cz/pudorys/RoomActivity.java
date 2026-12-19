@@ -115,6 +115,7 @@ public final class RoomActivity extends BaseActivity implements Disto.Listener, 
         bar = new Ui.Bar(this, room.name, true);
         bar.sub((floor != null ? floor.name + " · " : "") + project.name);
         bar.title.setOnClickListener(v -> rename());
+        bar.action(R.drawable.ic_cube, "3D model", v -> open3d());
         bar.action(R.drawable.ic_edit, "Upravit tvar", v -> startEdit());
         View more = bar.action(R.drawable.ic_more, "Další volby", null);
         more.setOnClickListener(this::menu);
@@ -688,6 +689,17 @@ public final class RoomActivity extends BaseActivity implements Disto.Listener, 
     }
 
     // ================================================================== úprava a kreslení tvaru
+
+    /** 3D model této místnosti. */
+    private void open3d() {
+        if (plan.mode != PlanView.MEASURE) {
+            Ui.toast(this, "Nejdřív dokončete úpravu tvaru");
+            return;
+        }
+        if (room.size() < 3) return;
+        save();
+        startActivity(Model3DActivity.open(this, project, floor, room));
+    }
 
     private void startEdit() {
         if (plan.mode != PlanView.MEASURE) return;
