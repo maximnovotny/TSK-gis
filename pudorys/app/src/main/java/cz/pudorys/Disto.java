@@ -24,8 +24,12 @@ import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -87,6 +91,12 @@ public final class Disto {
     long lastAt;
     DemoTarget demo;
     private final Runnable idleStop = this::disconnect;
+    /** Záznam komunikace s přístrojem (posledních {@link #LOG_LINES} řádků) pro hledání potíží. */
+    private final ArrayDeque<String> log = new ArrayDeque<>();
+    static final int LOG_LINES = 300;
+    /** Stejná míra znovu do této doby se nepoužije (dvojí odeslání). */
+    static final long DUPLICATE_MS = 4000;
+    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT);
 
     private Disto(Context c) {
         ctx = c;
@@ -159,6 +169,22 @@ public final class Disto {
         if (link != null) link.trigger();
     }
 
+    /**
+     * Míra z přístroje. Stejná míra hned znovu (DISTO ji poslalo po změření a pak ještě
+     * tlačítkem Bluetooth) se nepoužije, jinak by se zapsala i do další stěny.
+     */
+    void deliverFromDevice(double meters, double angle, String how) {
+        long now = System.currentTimeMillis();
+        if (!Double.isNaN(last) && Math.abs(meters - last) < 0.0006 && now - lastAt < DUPLICATE_MS) {
+            log("Míra " + Fmt.mm(meters) + " přišla znovu – nepoužita");
+            lastAt = now;
+            return;
+        }
+        log("Míra " + Fmt.mm(meters) + (how == null ? "" : " (" + how + ")"));
+        if (state == READY) setState(READY, readyMessage());
+        deliver(meters, angle);
+    }
+
     /** Délka odjinud (ruční zadání, testy) jde stejnou cestou jako z přístroje. */
     void deliver(double meters, double angle) {
         last = meters;
@@ -166,7 +192,40 @@ public final class Disto {
         for (Listener l : new ArrayList<>(listeners)) l.onDistance(meters, angle);
     }
 
+    /** Co ukázat, když je přístroj připravený. */
+    String readyMessage() {
+        boolean trig = link != null && link.canTrigger();
+        if (type() == DEMO) return "Ukázkové DISTO – měřte tlačítkem Změřit";
+        if (type() == SPP) {
+            return name() + " připojeno – změřte na DISTU a pošlete tlačítkem Bluetooth"
+                    + (trig ? ", nebo ťukněte Změřit" : "");
+        }
+        return name() + " připojeno – měřte tlačítkem na DISTU" + (trig ? " nebo Změřit" : "");
+    }
+
+    /** Jak změřit, když telefon měření spustit nemůže. */
+    String howToMeasure() {
+        return type() == SPP ? "Změřte na DISTU tlačítkem DIST a pošlete tlačítkem Bluetooth – míra se zapíše sama"
+                : "Stiskněte tlačítko měření na DISTU – míra se zapíše sama";
+    }
+
+    synchronized void log(String s) {
+        log.addLast(clock.format(new Date()) + "  " + s);
+        while (log.size() > LOG_LINES) log.removeFirst();
+    }
+
+    synchronized String logText() {
+        StringBuilder sb = new StringBuilder();
+        for (String l : log) sb.append(l).append('\n');
+        return sb.toString();
+    }
+
+    synchronized void clearLog() {
+        log.clear();
+    }
+
     void setState(int s, String msg) {
+        if (s != state || !msg.equals(message)) log("Stav: " + msg);
         state = s;
         message = msg;
         for (Listener l : new ArrayList<>(listeners)) l.onDistoState();
@@ -243,6 +302,9 @@ public final class Disto {
         private DistoProtocol proto;
         private Thread thread;
         private volatile boolean triggerWorks = true;
+        /** Kolik podob povelu se zkusilo na jedno ťuknutí; kdy se povel poslal a kdy přišla míra. */
+        private int tries;
+        private volatile long triggerSentAt, readingAt;
 
         SppLink(String address) {
             this.address = address;
@@ -251,7 +313,11 @@ public final class Disto {
         @Override
         void start() {
             running = true;
-            proto = new DistoProtocol(prefs.ackMode());
+            int tm = prefs.triggerMode();
+            triggerWorks = tm >= 0;
+            proto = new DistoProtocol(prefs.ackMode(), Math.max(0, tm));
+            log("Klasický Bluetooth: " + name() + ", potvrzení „" + DistoProtocol.ACK_NAMES[proto.ackMode]
+                    + "“, povel " + (triggerWorks ? "„" + DistoProtocol.TRIGGER_NAMES[proto.triggerMode] + "“" : "vypnut"));
             thread = new Thread(this::loop, "disto-spp");
             thread.start();
         }
@@ -270,22 +336,72 @@ public final class Disto {
 
         @Override
         void trigger() {
-            write(proto.trigger());
+            tries = 0;
+            sendTrigger();
         }
 
-        private void write(byte[] b) {
+        private void sendTrigger() {
+            long now = System.currentTimeMillis();
+            triggerSentAt = now;
+            String[] parts = proto.trigger(now);
+            byte[][] b = new byte[parts.length][];
+            for (int i = 0; i < parts.length; i++) b[i] = parts[i].getBytes(StandardCharsets.US_ASCII);
+            write(b);
+        }
+
+        private void write(byte[]... parts) {
             OutputStream o = out;
-            if (o == null || b == null || b.length == 0) return;
+            if (o == null || parts == null || parts.length == 0) return;
             new Thread(() -> {
                 try {
                     synchronized (SppLink.this) {
-                        o.write(b);
-                        o.flush();
+                        for (int i = 0; i < parts.length; i++) {
+                            if (parts[i] == null || parts[i].length == 0) continue;
+                            if (i > 0) Thread.sleep(DistoProtocol.STEP_MS);
+                            log("→ " + DistoProtocol.visible(parts[i], parts[i].length));
+                            o.write(parts[i]);
+                            o.flush();
+                        }
                     }
-                } catch (IOException ignored) {
-                    // spojení padlo: čtecí smyčka se znovu připojí
+                } catch (IOException e) {
+                    log("Odeslání selhalo: " + e.getMessage());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
                 }
             }, "disto-write").start();
+        }
+
+        /** Chyba z přístroje (na hlavním vlákně). */
+        private void onError(String code, boolean afterTrigger, boolean afterAck) {
+            if (!running) return;
+            if (afterTrigger && code.startsWith("E203")) {
+                // Povel nerozpoznán. Když přesto míra nepřijde, zkusit jinou podobu povelu.
+                long sent = triggerSentAt;
+                main.postDelayed(() -> {
+                    if (!running || readingAt > sent || triggerSentAt != sent) return;
+                    int n = DistoProtocol.TRIGGERS.length;
+                    tries++;
+                    if (tries < n) {
+                        proto.triggerMode = (proto.triggerMode + 1) % n;
+                        prefs.setTriggerMode(proto.triggerMode);
+                        log("Povel nerozpoznán, zkouším „" + DistoProtocol.TRIGGER_NAMES[proto.triggerMode] + "“");
+                        setState(READY, "DISTO povel nezná – zkouším jiný (" + (tries + 1) + "/" + n + ")…");
+                        sendTrigger();
+                    } else {
+                        triggerWorks = false;
+                        prefs.setTriggerMode(-1);
+                        setState(READY, "Měření z telefonu " + name() + " nepřijalo. " + howToMeasure() + ".");
+                    }
+                }, 2500);
+                return;
+            }
+            if (afterAck) {
+                setState(READY, "DISTO nerozumělo potvrzení – příště pošlu „"
+                        + DistoProtocol.ACK_NAMES[proto.ackMode] + "“");
+                return;
+            }
+            String why = DistoProtocol.explain(code);
+            setState(READY, "DISTO hlásí " + code + (why.isEmpty() ? "" : ": " + why));
         }
 
         private void close() {
@@ -341,11 +457,13 @@ public final class Disto {
                     }
                     attempt = 0;
                     out = s.getOutputStream();
-                    post(READY, name() + " připojeno – měřte tlačítkem na DISTU");
+                    log("Spojeno");
+                    main.post(() -> setState(READY, readyMessage()));
                     InputStream in = s.getInputStream();
                     while (running) {
                         int n = in.read(buf);
                         if (n < 0) throw new IOException("konec");
+                        log("← " + DistoProtocol.visible(buf, n));
                         int mode = proto.ackMode;
                         byte[] ack = proto.feed(buf, n, System.currentTimeMillis(), sink);
                         if (ack != null) write(ack);
@@ -357,6 +475,7 @@ public final class Disto {
                 } catch (IOException e) {
                     close();
                     if (!running) return;
+                    log("Spojení: " + e.getMessage());
                     attempt++;
                     sleep(Math.min(8000, 1500L * attempt));
                 }
@@ -367,20 +486,18 @@ public final class Disto {
             @Override
             public void onReading(DistoProtocol.Reading r) {
                 double m = r.meters, a = r.angle;
+                boolean byTrigger = proto.lastFromTrigger;
+                readingAt = System.currentTimeMillis();
+                if (byTrigger) prefs.setTriggerMode(proto.triggerMode); // tahle podoba povelu funguje
                 main.post(() -> {
-                    if (running) deliver(m, a);
+                    if (running) deliverFromDevice(m, a, byTrigger ? "na povel z telefonu" : "z DISTA");
                 });
             }
 
             @Override
             public void onDeviceError(String code, String line) {
-                boolean byTrigger = proto.errorAfterTrigger;
-                main.post(() -> {
-                    if (!running) return;
-                    // Měření z telefonu tento přístroj neumí: tlačítko v aplikaci schovat.
-                    if (byTrigger) triggerWorks = false;
-                    setState(READY, "DISTO hlásí " + code + " – měřte tlačítkem na přístroji");
-                });
+                boolean byTrigger = proto.errorAfterTrigger, byAck = proto.errorAfterAck;
+                main.post(() -> onError(code, byTrigger, byAck));
             }
         };
 
@@ -432,6 +549,7 @@ public final class Disto {
             if (g == null || c == null) return;
             String cmd = BLE_COMMAND_X4.equals(c.getUuid()) ? "g\r\n" : "g";
             byte[] v = cmd.getBytes(StandardCharsets.US_ASCII);
+            log("→ " + DistoProtocol.visible(v, v.length));
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
                     g.writeCharacteristic(c, v, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
@@ -533,7 +651,7 @@ public final class Disto {
                     if (!running || g != gatt) return;
                     if (status == BluetoothGatt.GATT_SUCCESS) {
                         attempt = 0;
-                        setState(READY, name() + " připojeno – měřte tlačítkem na DISTU");
+                        setState(READY, readyMessage());
                     } else {
                         failed("DISTO odmítlo posílat míry (" + status + ")");
                     }
@@ -581,7 +699,7 @@ public final class Disto {
             if (Double.isNaN(m) || m <= 0 || m > 1000) return;
             double rounded = Math.round(m * 10000) / 10000.0; // float má ~7 platných číslic
             main.post(() -> {
-                if (running) deliver(rounded, Double.NaN);
+                if (running) deliverFromDevice(rounded, Double.NaN, "Bluetooth Smart");
             });
         }
     }

@@ -37,6 +37,15 @@ final class Prefs {
         p.edit().putInt("ack", m).apply();
     }
 
+    /** Podoba povelu „změř“ pro klasický Bluetooth (DistoProtocol.TRIGGERS), −1 = měřit jen na DISTU. */
+    int triggerMode() {
+        return p.getInt("trigger", 0);
+    }
+
+    void setTriggerMode(int m) {
+        p.edit().putInt("trigger", m).apply();
+    }
+
     /** Po změření stěny přejít na další neměřenou. */
     boolean autoNext() {
         return p.getBoolean("auto_next", true);

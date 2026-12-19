@@ -276,8 +276,41 @@ public final class MainActivity extends BaseActivity implements Disto.Listener {
                     if (w == 0) prefs.setAutoNext(v);
                     else prefs.setBeep(v);
                 })
-                .setNeutralButton("Potvrzování DISTO D8…", (d, w) -> ackMode())
+                .setNeutralButton("DISTO D8…", (d, w) -> d8())
                 .setPositiveButton("OK", null).show();
+    }
+
+    /** DISTO s klasickým Bluetooth (D8, D3a BT, A6): povel k měření, potvrzení, záznam komunikace. */
+    private void d8() {
+        int tm = prefs.triggerMode();
+        String[] items = {
+                "Měření z telefonu: " + (tm < 0 ? "vypnuto" : DistoProtocol.TRIGGER_NAMES[tm]),
+                "Potvrzení přijetí míry: " + DistoProtocol.ACK_NAMES[prefs.ackMode()],
+                "Záznam komunikace"};
+        Ui.dialog(this).setTitle("DISTO D8, D3a BT, A6")
+                .setItems(items, (d, w) -> {
+                    if (w == 0) triggerMode();
+                    else if (w == 1) ackMode();
+                    else DistoPicker.showLog(this);
+                })
+                .setNegativeButton("Zavřít", null).show();
+    }
+
+    /** Jak spustit měření z telefonu (Leica ho u D8 nepopisuje, zkouší se podoby povelu). */
+    private void triggerMode() {
+        int n = DistoProtocol.TRIGGER_NAMES.length;
+        String[] items = new String[n + 1];
+        System.arraycopy(DistoProtocol.TRIGGER_NAMES, 0, items, 0, n);
+        items[n] = "Vypnuto – měřím a posílám na DISTU";
+        int cur = prefs.triggerMode() < 0 ? n : prefs.triggerMode();
+        Ui.dialog(this).setTitle("Měření z telefonu")
+                .setSingleChoiceItems(items, cur, (d, w) -> {
+                    prefs.setTriggerMode(w == n ? -1 : w);
+                    disto.reconnect();
+                    d.dismiss();
+                    Ui.toast(this, "Uloženo, DISTO se připojí znovu");
+                })
+                .setNegativeButton("Zrušit", null).show();
     }
 
     /** Některá DISTA s klasickým Bluetooth čekají na potvrzení přijetí míry (jinak hlásí chybu 240). */
@@ -296,7 +329,8 @@ public final class MainActivity extends BaseActivity implements Disto.Listener {
     private void help() {
         String s = "1. Spárujte DISTO D8 v nastavení Bluetooth telefonu (PIN bývá 0000) a vyberte ho vpravo nahoře.\n\n"
                 + "2. Založte projekt, v něm místnost a zvolte tvar (obdélník, L, nakreslit, nebo kamerou).\n\n"
-                + "3. Měřte stěny v pořadí, jak svítí oranžově. Míra z DISTA se zapíše sama, aplikace přejde na další stěnu.\n\n"
+                + "3. Měřte stěny v pořadí, jak svítí oranžově. U D8 změřte tlačítkem DIST a míru pošlete tlačítkem "
+                + "Bluetooth. Míra se zapíše sama a aplikace přejde na další stěnu.\n\n"
                 + "4. Barvy kót: černá = změřeno, modrá ≈ dopočteno, šedá ~ odhad z náčrtu, fialová = z kamery.\n\n"
                 + "5. Když se obrys neuzavře, změřte úhlopříčku – úhly se upřesní.\n\n"
                 + "6. Místnosti poskládáte v podlaží (Uspořádat), na mapu je umístíte tlačítkem Mapa "

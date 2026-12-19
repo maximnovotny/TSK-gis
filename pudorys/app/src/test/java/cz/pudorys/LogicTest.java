@@ -1,6 +1,8 @@
 package cz.pudorys;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -213,9 +215,42 @@ public class LogicTest {
         byte[] ack = p.feed(d, d.length, 5000, g);
         assertEquals("\r\n", new String(ack, StandardCharsets.US_ASCII));
         // Chyba na spuštění měření z telefonu potvrzení nemění
-        p.trigger();
+        p.trigger(5100);
         p.feed(e, e.length, 5200, g);
         assertEquals(1, p.ackMode);
+        assertTrue(p.errorAfterTrigger);
+        assertFalse(p.errorAfterAck);
+    }
+
+    @Test
+    public void readingOnTriggerIsNotAcknowledged() {
+        DistoProtocol p = new DistoProtocol(0, 1);
+        Got g = new Got();
+        String[] cmd = p.trigger(1000);
+        assertArrayEquals(new String[]{"o\r\n", "g\r\n"}, cmd);
+        byte[] d = b("31..00+00004944 51....+0000+000\r\n");
+        assertNull("odpověď na povel se nepotvrzuje", p.feed(d, d.length, 2200, g));
+        assertTrue(p.lastFromTrigger);
+        assertEquals(4.944, g.readings.get(0).meters, 1e-9);
+        // Míra poslaná tlačítkem na DISTU (dlouho po povelu) se potvrdí.
+        byte[] ack = p.feed(d, d.length, 20000, g);
+        assertEquals("cfm\r\n", new String(ack, StandardCharsets.US_ASCII));
+        assertFalse(p.lastFromTrigger);
+        // Slabý odraz po povelu: povel přístroj zná, na míru se už nečeká.
+        p.trigger(30000);
+        byte[] e = b("@E255\r\n");
+        p.feed(e, e.length, 31000, g);
+        assertTrue(p.errorAfterTrigger);
+        assertFalse(p.awaitingTrigger(31001));
+        // Neznámý povel: čeká se dál (míra může ještě přijít), potvrzení se nemění.
+        p.trigger(40000);
+        byte[] u = b("@E203\r\n");
+        p.feed(u, u.length, 40100, g);
+        assertTrue(p.awaitingTrigger(40200));
+        assertEquals(0, p.ackMode);
+        assertEquals("slabý odraz – zamiřte na světlejší plochu", DistoProtocol.explain("E255"));
+        assertEquals("povel nerozpoznán", DistoProtocol.explain("E203"));
+        assertEquals("g␍␊<03>", DistoProtocol.visible(new byte[]{'g', '\r', '\n', 3}, 4));
     }
 
     @Test

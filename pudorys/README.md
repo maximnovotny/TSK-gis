@@ -33,13 +33,28 @@ D8 má klasický Bluetooth (SPP), ne Bluetooth Smart.
    Když se ptá na PIN, bývá **0000**.
 3. V Půdorysu klepněte na čip dálkoměru (nebo ⋮ → **Dálkoměr**) a v části
    **Spárovaná** vyberte své DISTO. Tečka zezelená, když je spojeno.
-4. Míru pošlete **tlačítkem měření na DISTU**. Telefon pípne, zavibruje a míra se
-   zapíše do cílové stěny.
+4. Změřte tlačítkem **ON/DIST** a míru pošlete modrým tlačítkem **Bluetooth**
+   (u D8 vpravo nahoře na klávesnici). Telefon pípne, zavibruje a míra se zapíše
+   do cílové stěny. Když D8 pošle stejnou míru dvakrát po sobě, zapíše se jen jednou.
 
 Výběr nabízí i novější DISTA s Bluetooth Smart (D1, D2, D110, D510, D810, X3, X4).
 Ta se hledají v části **V okolí** a nepárují se v nastavení telefonu.
-U nich jde měření spustit i tlačítkem **Změřit** v aplikaci. U D8 je dálkové
-spuštění jen pokusné. Když ho přístroj nepřijme, aplikace ho sama vypne.
+U nich jde měření spustit i tlačítkem **Změřit** v aplikaci.
+
+### Měření tlačítkem v telefonu (D8)
+
+Tlačítko **Změřit** pošle D8 povel k měření. Leica ho pro D8 nepopisuje, proto je
+pokusné. Když D8 odpoví **E203** (povel nerozpoznán), aplikace sama zkusí další podoby
+povelu: `g`, „zapnout laser, pak `g`“, `g` jen s CR, `g` bez konce řádku. Podobu, která
+zabere, si zapamatuje. Když nezabere žádná, měření z telefonu vypne a ukáže, jak měřit
+na DISTU. Zapnout nebo vybrat podobu ručně jde v
+⋮ → **Nastavení měření → DISTO D8… → Měření z telefonu**.
+
+### Záznam komunikace
+
+Když něco nejde, otevřete **Dálkoměr → Záznam** (nebo ⋮ → Nastavení měření → DISTO D8…
+→ Záznam komunikace) a tlačítkem **Sdílet** ho pošlete. Je v něm, co aplikace poslala (→)
+a co DISTO odpovědělo (←), s časem na milisekundy.
 
 ### Chyba 240
 
@@ -47,7 +62,7 @@ Podle návodu Leica čeká D8 po odeslání míry na potvrzení, že ji telefon 
 Když potvrzení nedostane, ukáže **chybu 240**. Přesná podoba potvrzení není veřejně
 popsaná, proto aplikace umí tři varianty:
 
-⋮ → **Nastavení měření → Potvrzování DISTO D8…**
+⋮ → **Nastavení měření → DISTO D8… → Potvrzení přijetí míry**
 
 - **cfm (doporučeno)**: výchozí,
 - **Prázdný řádek**,
@@ -57,6 +72,19 @@ Když DISTO vrátí chybovou zprávu, aplikace sama zkusí další variantu a za
 Pokud chyba 240 přetrvává, přepněte variantu ručně a změřte znovu.
 Míra se v aplikaci obvykle zapíše i při chybě 240. Chyba hlavně znamená, že DISTO
 nedostalo potvrzení.
+
+### Chybová hlášení DISTA
+
+| Kód | Význam |
+|---|---|
+| E203 | povel nerozpoznán (aplikace zkusí jinou podobu povelu) |
+| E240 | chyba přenosu Bluetooth (viz *Chyba 240*) |
+| E252 / E253 | přístroj je přehřátý / moc studený |
+| E255 | slabý odraz – zamiřte na světlejší plochu |
+| E256 | příliš silný odraz – zamiřte na matnější plochu |
+| E257 | moc světla v pozadí |
+| E258 | mimo rozsah měření |
+| E260 | paprsek byl přerušen, zopakujte |
 
 ## Měření místnosti
 

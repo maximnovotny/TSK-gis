@@ -87,7 +87,8 @@ final class DistoPicker {
         TextView hint = Ui.text(a, "DISTO D8: v menu přístroje zapněte Bluetooth (symbol ✱ na displeji). "
                 + "V telefonu Nastavení → Bluetooth → Spárovat nové zařízení → „DISTO…“. "
                 + "Když se ptá na PIN, bývá 0000. Pak se vraťte sem a DISTO vyberte. "
-                + "Míra se pošle stiskem tlačítka měření na DISTU.", 13, a.getColor(R.color.ink2), false);
+                + "Měřte tlačítkem DIST a míru pošlete tlačítkem Bluetooth (u D8 vpravo nahoře). "
+                + "Když něco nejde, pošlete Záznam komunikace.", 13, a.getColor(R.color.ink2), false);
         hint.setPadding(Ui.dp(a, 22), Ui.dp(a, 14), Ui.dp(a, 22), 0);
         box.addView(hint);
 
@@ -203,6 +204,7 @@ final class DistoPicker {
                 .setTitle("Dálkoměr")
                 .setView(sv)
                 .setNegativeButton("Zavřít", null)
+                .setPositiveButton("Záznam", (d, w) -> showLog(a))
                 .setNeutralButton("Spárovat nové…", (d, w) -> {
                     try {
                         a.startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
@@ -246,6 +248,41 @@ final class DistoPicker {
         TextView t = Ui.caps(c, s);
         t.setPadding(Ui.dp(c, 22), Ui.dp(c, 16), Ui.dp(c, 22), Ui.dp(c, 4));
         box.addView(t);
+    }
+
+    /** Záznam komunikace s dálkoměrem: co se poslalo a co DISTO odpovědělo. Jde sdílet. */
+    static void showLog(android.app.Activity a) {
+        Disto d = Disto.get(a);
+        String text = d.logText();
+        TextView t = Ui.text(a, text.isEmpty() ? "Zatím prázdný. Připojte DISTO a zkuste měřit." : text, 12,
+                a.getColor(R.color.ink), false);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setTextIsSelectable(true);
+        int p = Ui.dp(a, 20);
+        t.setPadding(p, Ui.dp(a, 8), p, Ui.dp(a, 8));
+        ScrollView sv = new ScrollView(a);
+        sv.addView(t);
+        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        Ui.dialog(a).setTitle("Záznam komunikace")
+                .setView(sv)
+                .setPositiveButton("Sdílet", (x, w) -> {
+                    String v;
+                    try {
+                        v = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName;
+                    } catch (PackageManager.NameNotFoundException e) {
+                        v = "";
+                    }
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, "Půdorys – záznam DISTA")
+                            .putExtra(Intent.EXTRA_TEXT, "Půdorys " + v + " · " + d.name() + "\n\n" + d.logText());
+                    try {
+                        a.startActivity(Intent.createChooser(i, "Poslat záznam"));
+                    } catch (ActivityNotFoundException e) {
+                        Ui.toast(a, "Není aplikace, která by text přijala");
+                    }
+                })
+                .setNeutralButton("Smazat", (x, w) -> d.clearLog())
+                .setNegativeButton("Zavřít", null).show();
     }
 
     private static TextView note(LinearLayout box, String s) {

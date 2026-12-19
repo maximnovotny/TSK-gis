@@ -408,7 +408,7 @@ public final class RoomActivity extends BaseActivity implements Disto.Listener, 
         } else if (disto.canTrigger()) {
             disto.trigger();
         } else if (disto.state == Disto.READY) {
-            Ui.toast(this, "Stiskněte tlačítko měření na DISTU – míra se zapíše sama");
+            Ui.longToast(this, disto.howToMeasure());
         } else {
             Ui.toast(this, disto.message);
             if (disto.state != Disto.CONNECTING) disto.reconnect();

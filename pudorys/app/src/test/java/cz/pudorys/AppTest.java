@@ -373,6 +373,31 @@ public class AppTest {
     }
 
     @Test
+    public void sameReadingTwiceIsUsedOnceAndLogged() {
+        Disto d = Disto.get(app);
+        List<Double> got = new ArrayList<>();
+        Disto.Listener l = new Disto.Listener() {
+            @Override
+            public void onDistance(double meters, double angle) {
+                got.add(meters);
+            }
+
+            @Override
+            public void onDistoState() {
+            }
+        };
+        d.attach(l);
+        d.deliverFromDevice(4.944, Double.NaN, "z DISTA");
+        d.deliverFromDevice(4.944, Double.NaN, "z DISTA"); // D8 poslal znovu tlačítkem Bluetooth
+        d.deliverFromDevice(3.120, Double.NaN, "z DISTA");
+        assertEquals(Arrays.asList(4.944, 3.120), got);
+        String log = d.logText();
+        assertTrue(log, log.contains("4,944 m přišla znovu – nepoužita"));
+        assertTrue(log, log.contains("Míra 3,120 m (z DISTA)"));
+        d.detach(l);
+    }
+
+    @Test
     public void distoPickerOffersDemoAndPairedDevices() {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         idle();

@@ -13,6 +13,10 @@ import java.util.regex.Pattern;
  * odposlech originálního programu u D3a BT ukázal {@code cfm}. Když DISTO na potvrzení
  * odpoví chybou ({@code @E…}), zkusí se další varianta a zapamatuje se.
  *
+ * <p>Měření z telefonu: povel {@code g} (jako u modulů Leica s rozhraním GSI). Leica ho pro D8
+ * nepopisuje; když přístroj odpoví {@code @E203} (povel nerozpoznán), zkusí spojení další podobu
+ * povelu ({@link #TRIGGERS}). Míra, která přijde na povel, se nepotvrzuje – je to odpověď.
+ *
  * <p>Slovo GSI: 2 číslice WI (31 šikmá délka, 32 vodorovná, 33 převýšení, 21/22 úhly),
  * 4 znaky informací (6. znak = jednotka), znaménko, 8 nebo 16 číslic.
  */
@@ -20,7 +24,12 @@ final class DistoProtocol {
     /** Varianty potvrzení příjmu, v pořadí zkoušení. */
     static final String[] ACKS = {"cfm\r\n", "\r\n", ""};
     static final String[] ACK_NAMES = {"cfm (doporučeno)", "Prázdný řádek", "Nepotvrzovat"};
-    static final String TRIGGER = "g\r\n";
+    /** Podoby povelu „změř“, v pořadí zkoušení. Části se posílají s odstupem {@link #STEP_MS}. */
+    static final String[][] TRIGGERS = {{"g\r\n"}, {"o\r\n", "g\r\n"}, {"g\r"}, {"g"}};
+    static final String[] TRIGGER_NAMES = {"g (výchozí)", "zapnout laser (o), pak g", "g + CR", "g bez konce řádku"};
+    static final long STEP_MS = 700;
+    /** Jak dlouho po povelu se míra bere jako odpověď na něj [ms]. */
+    static final long TRIGGER_WINDOW = 8000;
 
     static final class Reading {
         double meters = Double.NaN;      // šikmá (přímá) délka
@@ -41,14 +50,24 @@ final class DistoProtocol {
     private static final Pattern PLAIN = Pattern.compile("^\\s*([+-]?\\d{1,4}(?:[.,]\\d{1,6})?)\\s*(mm|cm|m)?\\s*$");
 
     int ackMode;
-    /** Poslední chyba přišla po spuštění měření z telefonu (ne po potvrzení). */
-    boolean errorAfterTrigger;
+    /** Podoba povelu „změř“ ({@link #TRIGGERS}). */
+    int triggerMode;
+    /** Poslední chyba přišla po spuštění měření z telefonu / hned po našem potvrzení. */
+    boolean errorAfterTrigger, errorAfterAck;
+    /** Poslední míra přišla jako odpověď na povel z telefonu. */
+    boolean lastFromTrigger;
     private final StringBuilder line = new StringBuilder();
     private long lastAckAt = -1;
-    private boolean lastWasTrigger;
+    /** Kdy se naposledy měřilo z telefonu (−1 = na odpověď se nečeká). */
+    private long triggerAt = -1;
 
     DistoProtocol(int ackMode) {
+        this(ackMode, 0);
+    }
+
+    DistoProtocol(int ackMode, int triggerMode) {
         this.ackMode = Math.max(0, Math.min(ACKS.length - 1, ackMode));
+        this.triggerMode = Math.max(0, Math.min(TRIGGERS.length - 1, triggerMode));
     }
 
     /**
@@ -76,32 +95,72 @@ final class DistoProtocol {
         return out == null ? null : out.toString().getBytes(StandardCharsets.US_ASCII);
     }
 
-    /** Spuštění měření z telefonu (ne všechna DISTA ho umí). */
-    byte[] trigger() {
-        lastWasTrigger = true;
-        return TRIGGER.getBytes(StandardCharsets.US_ASCII);
+    /** Spuštění měření z telefonu (ne všechna DISTA ho umí): části povelu k odeslání. */
+    String[] trigger(long now) {
+        triggerAt = now;
+        return TRIGGERS[triggerMode];
+    }
+
+    /** Čeká se ještě na míru jako odpověď na povel? */
+    boolean awaitingTrigger(long now) {
+        return triggerAt >= 0 && now - triggerAt < TRIGGER_WINDOW;
     }
 
     private String handle(String l, long now, Sink sink) {
         if (l.startsWith("@E") || l.startsWith("@W")) {
             String code = l.substring(1).trim();
-            errorAfterTrigger = lastWasTrigger;
+            errorAfterTrigger = awaitingTrigger(now);
+            errorAfterAck = !errorAfterTrigger && lastAckAt >= 0 && now - lastAckAt < 3000;
             // Chyba hned po našem potvrzení = DISTO mu nerozumí: příště jiná varianta.
-            if (!lastWasTrigger && lastAckAt >= 0 && now - lastAckAt < 3000 && l.startsWith("@E")) {
+            if (errorAfterAck && l.startsWith("@E")) {
                 ackMode = (ackMode + 1) % ACKS.length;
                 lastAckAt = -1;
             }
-            lastWasTrigger = false;
+            // Povel rozpoznán, jen měření selhalo (slabý odraz…): odpověď už nepřijde.
+            if (errorAfterTrigger && !code.startsWith("E203")) triggerAt = -1;
             sink.onDeviceError(code, l);
             return null;
         }
         if (l.equals("?") || l.startsWith("@")) return null;
         Reading r = parse(l);
         if (r == null) return null;
-        lastWasTrigger = false;
+        lastFromTrigger = awaitingTrigger(now);
+        triggerAt = -1;
         sink.onReading(r);
+        if (lastFromTrigger) return null;
         lastAckAt = now;
         return ACKS[ackMode];
+    }
+
+    /** Význam chybového kódu DISTA česky (prázdné, když ho neznáme). */
+    static String explain(String code) {
+        String c = code == null ? "" : code.replaceAll("[^0-9]", "");
+        switch (c) {
+            case "203": return "povel nerozpoznán";
+            case "204": return "chyba výpočtu, zopakujte";
+            case "240": return "chyba přenosu Bluetooth, zopakujte";
+            case "252": return "přístroj je přehřátý";
+            case "253": return "přístroj je moc studený";
+            case "255": return "slabý odraz – zamiřte na světlejší plochu";
+            case "256": return "příliš silný odraz – zamiřte na matnější plochu";
+            case "257": return "moc světla v pozadí – zastiňte cíl";
+            case "258": return "mimo rozsah měření";
+            case "260": return "paprsek byl přerušen, zopakujte";
+            default: return "";
+        }
+    }
+
+    /** Řídicí znaky viditelně, pro záznam komunikace: g␍␊. */
+    static String visible(byte[] b, int n) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            int ch = b[i] & 0xFF;
+            if (ch == '\r') sb.append('␍');
+            else if (ch == '\n') sb.append('␊');
+            else if (ch >= 0x20 && ch < 0x7F) sb.append((char) ch);
+            else sb.append(String.format(Locale.ROOT, "<%02X>", ch));
+        }
+        return sb.toString();
     }
 
     /** Rozluští řádek: slova GSI, nebo prosté číslo (např. „3.387“, „3,387 m“). Null = žádná délka. */
