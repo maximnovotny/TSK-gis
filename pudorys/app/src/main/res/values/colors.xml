@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#FF15191E</color>
+    <color name="ink2">#FF5B6470</color>
+    <color name="ink3">#FF8C95A1</color>
+    <color name="bg">#FFEEF0F3</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="line">#FFD9DEE4</color>
+    <color name="top">#FF15191E</color>
+    <color name="top2">#FF262C33</color>
+    <color name="accent">#FFFF5A1F</color>
+    <color name="accent_dark">#FFD9440F</color>
+    <color name="accent_soft">#FFFFE6DB</color>
+    <color name="blue">#FF1D6FE0</color>
+    <color name="green">#FF12A150</color>
+    <color name="amber">#FFE8A200</color>
+    <color name="red">#FFE0362C</color>
+    <color name="paper">#FFFFFFFF</color>
+    <color name="grid">#FFEEF1F5</color>
+    <color name="violet">#FF7A4FD6</color>
+    <color name="room">#FFFFFFFF</color>
+    <color name="room_sel">#FFFFF1EA</color>
+</resources>

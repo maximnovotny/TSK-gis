@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden}
+body,.leaflet-container{background:#d9dde1;font:13px/1.35 system-ui,Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.leaflet-tooltip.room{background:rgba(255,255,255,.94);color:#15191e;border:0;border-radius:6px;
+  box-shadow:0 1px 3px rgba(0,0,0,.35);padding:1px 6px;font:700 12px/1.3 sans-serif-condensed,'Roboto Condensed',system-ui,sans-serif}
+.leaflet-tooltip.room:before{display:none}
+.leaflet-control-attribution{font-size:10px}
+.pin{background:#ff5a1f;color:#fff;border-radius:16px;padding:6px 10px;font:700 13px/1 sans-serif-condensed,system-ui,sans-serif;
+  white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
+.pin:after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#ff5a1f}
+.pinicon{overflow:visible}
+#cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:900;pointer-events:none}
+#cross[hidden]{display:none}
+#msg{position:absolute;left:12px;right:12px;top:12px;z-index:1000;background:rgba(21,25,30,.92);color:#fff;
+  border-radius:14px;padding:9px 14px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#msg[hidden]{display:none}
+.me{pointer-events:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<svg id="cross" hidden viewBox="0 0 44 44"><circle cx="22" cy="22" r="7" fill="none" stroke="#ff5a1f" stroke-width="3"/>
+<path d="M22 0v14M22 30v14M0 22h14M30 22h14" stroke="#15191e" stroke-width="2.5"/></svg>
+<div id="msg" hidden></div>
+<script src="leaflet/leaflet.js"></script>
+<script>
+/*
+ * Mapa projektů. Aplikace volá: layer(i), cadastre(on), data(json), placing(on), getCenter(), go(lat, lon, z), me(lat, lon, acc).
+ * Data: {projects: [{id, name, lat, lon, bearing, rooms: [{name, area, pts: [[x, y], …]}]}], focus: id|null}
+ * Souřadnice místností v metrech (x na východ, y na sever při natočení 0), počátek = střed půdorysu.
+ */
+var map = L.map('map', {zoomControl: false, attributionControl: false, maxZoom: 22, zoomSnap: 0.5});
+L.control.attribution({position: 'bottomleft', prefix: 'Leaflet'}).addTo(map);
+map.setView([49.8, 15.5], 7);
+
+var LAY = [
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom: 22, maxNativeZoom: 19, attribution: 'Snímky &copy; Esri'}),
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom: 22, maxNativeZoom: 19, attribution: '&copy; přispěvatelé OpenStreetMap'})
+];
+/* Katastrální mapa ČÚZK (WMS, CC BY 4.0): kreslí se až při velkém přiblížení. */
+var KN = L.tileLayer.wms('https://services.cuzk.gov.cz/wms/local-km-wms.asp', {
+  layers: 'KN', format: 'image/png', transparent: true, version: '1.3.0', maxZoom: 22, minZoom: 15,
+  attribution: 'Katastr &copy; ČÚZK'
+});
+var cur = null, knOn = false;
+function layer(i) {
+  var l = LAY[i] || LAY[0];
+  if (l === cur) return;
+  if (cur) map.removeLayer(cur);
+  cur = l.addTo(map);
+  cur.bringToBack();
+}
+function cadastre(on) {
+  knOn = on;
+  if (on) KN.addTo(map); else map.removeLayer(KN);
+  hint();
+}
+function hint() {
+  var m = document.getElementById('msg');
+  var t = msgTiles || (knOn && map.getZoom() < 17 ? 'Katastr se zobrazí po přiblížení.' : '');
+  m.textContent = t;
+  m.hidden = !t;
+}
+var msgTiles = '';
+LAY.forEach(function (l) {
+  l.on('tileerror', function () { msgTiles = 'Mapa se nenačítá – je telefon na internetu?'; hint(); });
+  l.on('tileload', function () { if (msgTiles) { msgTiles = ''; hint(); } });
+});
+map.on('zoomend', hint);
+
+var D = {projects: []}, group = L.layerGroup().addTo(map), place = false, placeLayer = null;
+
+/* Metry kolem bodu → zeměpisné souřadnice, s natočením (azimut ve stupních, po směru hodin). */
+function toLatLng(lat, lon, bearing, x, y) {
+  var b = bearing * Math.PI / 180, c = Math.cos(b), s = Math.sin(b);
+  var e = x * c + y * s, n = -x * s + y * c;
+  return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * Math.PI / 180))];
+}
+
+function drawProject(p, lat, lon, lg, focus) {
+  p.rooms.forEach(function (r) {
+    var ll = r.pts.map(function (q) { return toLatLng(lat, lon, p.bearing, q[0], q[1]); });
+    var poly = L.polygon(ll, {color: '#15191e', weight: focus ? 2.5 : 1.5, fillColor: '#ff5a1f',
+      fillOpacity: focus ? 0.35 : 0.25, interactive: !focus});
+    if (focus) poly.bindTooltip(r.name + '<br>' + r.area, {permanent: true, direction: 'center', className: 'room'});
+    else poly.on('click', function () { App.open(p.id); });
+    lg.addLayer(poly);
+  });
+}
+
+function data(json) {
+  D = json;
+  redraw();
+  var b = L.latLngBounds([]);
+  D.projects.forEach(function (p) {
+    if (p.lat == null) return;
+    if (D.focus && p.id !== D.focus) return;
+    b.extend([p.lat, p.lon]);
+  });
+  if (b.isValid()) {
+    if (D.focus || D.projects.filter(function (p) { return p.lat != null; }).length === 1) map.setView(b.getCenter(), 19);
+    else map.fitBounds(b.pad(0.3), {maxZoom: 18});
+  }
+}
+
+function redraw() {
+  group.clearLayers();
+  D.projects.forEach(function (p) {
+    var focus = D.focus && p.id === D.focus;
+    if (focus && place) return;
+    if (p.lat == null) return;
+    drawProject(p, p.lat, p.lon, group, focus);
+    if (!focus) {
+      var m = L.marker([p.lat, p.lon], {icon: L.divIcon({className: 'pinicon', html: '<span class="pin">' + esc(p.name) + '</span>', iconSize: [0, 0]})});
+      m.on('click', function () { App.open(p.id); });
+      group.addLayer(m);
+    }
+  });
+  drawPlacing();
+}
+
+/* Umísťování: půdorys sleduje střed mapy, dokud ho aplikace neuloží. */
+function placing(on) {
+  place = on;
+  document.getElementById('cross').hidden = !on;
+  redraw();
+}
+function drawPlacing() {
+  if (placeLayer) { map.removeLayer(placeLayer); placeLayer = null; }
+  if (!place || !D.focus) return;
+  var p = D.projects.filter(function (q) { return q.id === D.focus; })[0];
+  if (!p) return;
+  var c = map.getCenter();
+  placeLayer = L.layerGroup().addTo(map);
+  drawProject(p, c.lat, c.lng, placeLayer, true);
+}
+map.on('move', function () { if (place) drawPlacing(); });
+
+function rotate(deg) {
+  var p = D.projects.filter(function (q) { return q.id === D.focus; })[0];
+  if (!p) return 0;
+  p.bearing = ((p.bearing + deg) % 360 + 360) % 360;
+  redraw();
+  return p.bearing;
+}
+
+function getCenter() {
+  var c = map.getCenter();
+  return [c.lat, c.lng];
+}
+function go(lat, lon, z) { map.setView([lat, lon], z || Math.max(map.getZoom(), 18)); }
+
+var meLayer = null;
+function me(lat, lon, acc) {
+  if (meLayer) map.removeLayer(meLayer);
+  meLayer = L.layerGroup([
+    L.circle([lat, lon], {radius: acc, color: '#1d6fe0', weight: 1, fillOpacity: 0.12, className: 'me'}),
+    L.circleMarker([lat, lon], {radius: 7, color: '#fff', weight: 2.5, fillColor: '#1d6fe0', fillOpacity: 1, className: 'me'})
+  ]).addTo(map);
+  go(lat, lon, 19);
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; });
+}
+layer(__LAYER__);
+cadastre(__KN__);
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+# Půdorys
+
+Zaměření místností laserovým dálkoměrem **Leica DISTO** přes Bluetooth a kreslení
+půdorysů v telefonu. Aplikace sama radí, co změřit dál, dopočítá tvar místnosti,
+pozná nesedící míry, umí obrys nasnímat kamerou (AR), umístí byt na mapu
+s katastrem a pošle výkres jako PDF, DXF nebo CSV.
+
+Android 7 a novější. APK se instaluje zkopírováním do telefonu, otevřením
+a povolením instalace z neznámých zdrojů.
+
+> **Netestováno na skutečném DISTU D8 ani na telefonu s ARCore.** Logika, obrazovky
+> a ukázkové DISTO jsou ověřené automatickými testy. Spojení s D8 vychází z dokumentace
+> Leica a zkušeností jiných vývojářů (viz *Zdroje*). Pokud D8 hlásí chybu 240,
+> pomůže nastavení v kapitole *Chyba 240*.
+
+## Rychlý start
+
+1. Při prvním spuštění je připravený projekt **Ukázka – byt 2+kk**: čtyři místnosti,
+   některé celé změřené, některé jen částečně. Dá se na něm všechno vyzkoušet.
+2. Vpravo nahoře je čip dálkoměru. Bez přístroje zvolte **Ukázkové DISTO**: tlačítko
+   **Změřit** pak „změří“ stěnu, jako by míra přišla z DISTA.
+3. **+ Nový projekt** → název a adresa → **+ Místnost** → název a tvar
+   (obdélník, tvar L, zkosený roh, nakreslit prstem, nebo kamerou).
+4. Měřte stěny v pořadí, jak svítí oranžově. Míra z DISTA se zapíše sama
+   a aplikace přejde na další stěnu.
+
+## Spárování DISTO D8
+
+D8 má klasický Bluetooth (SPP), ne Bluetooth Smart.
+
+1. Na DISTU zapněte Bluetooth (v menu přístroje; na displeji se objeví symbol Bluetooth).
+2. V telefonu: **Nastavení → Bluetooth → Spárovat nové zařízení → „DISTO…“**.
+   Když se ptá na PIN, bývá **0000**.
+3. V Půdorysu klepněte na čip dálkoměru (nebo ⋮ → **Dálkoměr**) a v části
+   **Spárovaná** vyberte své DISTO. Tečka zezelená, když je spojeno.
+4. Míru pošlete **tlačítkem měření na DISTU**. Telefon pípne, zavibruje a míra se
+   zapíše do cílové stěny.
+
+Výběr nabízí i novější DISTA s Bluetooth Smart (D1, D2, D110, D510, D810, X3, X4).
+Ta se hledají v části **V okolí** a nepárují se v nastavení telefonu.
+U nich jde měření spustit i tlačítkem **Změřit** v aplikaci. U D8 je dálkové
+spuštění jen pokusné. Když ho přístroj nepřijme, aplikace ho sama vypne.
+
+### Chyba 240
+
+Podle návodu Leica čeká D8 po odeslání míry na potvrzení, že ji telefon přijal.
+Když potvrzení nedostane, ukáže **chybu 240**. Přesná podoba potvrzení není veřejně
+popsaná, proto aplikace umí tři varianty:
+
+⋮ → **Nastavení měření → Potvrzování DISTO D8…**
+
+- **cfm (doporučeno)**: výchozí,
+- **Prázdný řádek**,
+- **Nepotvrzovat**.
+
+Když DISTO vrátí chybovou zprávu, aplikace sama zkusí další variantu a zapamatuje si ji.
+Pokud chyba 240 přetrvává, přepněte variantu ručně a změřte znovu.
+Míra se v aplikaci obvykle zapíše i při chybě 240. Chyba hlavně znamená, že DISTO
+nedostalo potvrzení.
+
+## Měření místnosti
+
+- **Barvy kót**:
+  - černá = změřeno,
+  - modrá **≈** = dopočteno z ostatních měr,
+  - šedá **~** = odhad z náčrtu,
+  - fialová **AR** = z kamery.
+- **Uzávěr** nahoře ukazuje, o kolik se změřený obrys nesejde.
+  - Zelená: do 1 cm.
+  - Oranžová: do 3 cm.
+  - Červená: víc, nejspíš je některá míra špatně nebo roh není pravý.
+- Výpočet je vyrovnání metodou nejmenších čtverců. Délky z DISTA mají váhu ±3 mm,
+  míry z kamery ±3 cm, pravé úhly z náčrtu jsou jen přibližné. Když přidáte
+  **úhlopříčku**, úhly se upřesní z měr a uzávěr se rozpočítá.
+- Panel dole:
+  - **Stěna / Výška / Úhlopříčka / + Otvor** volí, co se měří.
+  - Šipky ‹ › přepínají cíl.
+  - Pod nimi je velké číslo a návod, odkud kam mířit.
+- **Ručně** zapíše míru z klávesnice. **Zpět** vrátí poslední krok.
+- **Otvory**: dveře, okna a průchody. Měří se postupně: šířka → výška → parapet.
+  Dveře se kreslí s křídlem, okna dvojitou modrou čarou.
+- **Klepnutí na stěnu** ji vybere pro měření. **Dlouhé podržení** otevře nabídku
+  (ruční zadání, smazání míry, přidání dveří nebo okna). **Klepnutí na roh** zadá úhel nebo úhlopříčku.
+- **Úprava tvaru** (tužka nahoře):
+  - rohy jdou táhnout a přichytávají se k osám sousedů a k mřížce 5 cm;
+  - **+** uprostřed stěny přidá roh;
+  - dlouhé podržení rohu ho smaže.
+- **Nakreslit**:
+  - klepáním po rozích, směr se přichytává po 45° a délka po 5 cm;
+  - klepnutí na první roh obrys uzavře.
+- První změřená stěna přepočítá měřítko náčrtu, takže odhady ostatních stěn sedí
+  hned od začátku.
+
+## AR – obrys kamerou
+
+Na telefonech s **Google Play Services for AR (ARCore)**:
+
+1. Nová místnost → **Kamerou (AR)**.
+2. Pomalu pohybujte telefonem, dokud aplikace nenajde podlahu.
+3. Zaměřte středový kříž na roh u podlahy → **Přidat roh**. U dalších rohů
+   se ukazuje živá délka stěny.
+4. U prvního rohu se tlačítko změní na **Uzavřít**. **Hotovo** vytvoří místnost.
+
+Stěny z kamery jsou fialové s přesností v řádu centimetrů. Aplikace je pak nabídne
+k přeměření DISTEM. Telefony bez ARCore tuto volbu nenabízejí.
+
+## Podlaží a uspořádání
+
+- Projekt má podlaží (čipy nahoře, **+ Podlaží**). Dlouhé podržení podlaží ho
+  přejmenuje, nastaví tloušťku příček nebo smaže.
+- **Uspořádat**:
+  - místnosti jde táhnout a otáčet (↺ 90°, ↻ 90°, **Úhel…**);
+  - po puštění se místnost přichytí ke stěně souseda;
+  - mezi místnostmi zůstane mezera na tloušťku příčky (výchozí 15 cm).
+- Nová místnost se sama umístí vedle ostatních.
+- Souhrn podlaží:
+  - podlahová plocha, obvod, objem;
+  - plocha stěn bez otvorů (pro malování);
+  - délka lišt bez dveří.
+
+## Mapa a katastr
+
+- **Mapa** na úvodní obrazovce ukazuje všechny umístěné projekty. Klepnutím
+  na půdorys se projekt otevře.
+- V projektu **Mapa → Přesunout** zapne umisťování:
+  - posunujte mapu, půdorys zůstává uprostřed;
+  - natáčí se ↺ ↻ po 5°, podržením po 1°;
+  - **Uložit polohu** ho uloží.
+- Hledání adresy (lupa) a vlastní poloha.
+- Vrstvy:
+  - **Letecká mapa** (Esri World Imagery);
+  - **Základní mapa (OSM)**;
+  - **Katastr nemovitostí (ČÚZK)**: hranice a čísla parcel. Katastr se ukáže až
+    při velkém přiblížení, to je omezení služby ČÚZK.
+
+Mapa potřebuje internet. Projekty zůstávají jen v telefonu. Ven jdou jen požadavky
+na mapové dlaždice a hledaná adresa.
+
+## Export
+
+**Export** v projektu, zaškrtněte formáty, pak **Sdílet** (e-mail, WhatsApp, Disk…):
+
+- **PDF**: A4.
+  - Výkres každého podlaží s kótami, otvory, grafickým měřítkem a legendou.
+  - **Výkaz výměr**: podlaha, obvod, výška, objem, stěny čistě, lišty; součty za
+    podlaží a za projekt.
+  - Seznam všech měr po místnostech.
+- **DXF**: pro AutoCAD, BricsCAD, ZWCAD a podobné. Jednotky mm, vrstvy MISTNOSTI,
+  OTVORY, KOTY a TEXT.
+- **CSV**: tabulka pro Excel (středník, desetinná čárka, UTF-8).
+
+## Sestavení
+
+```
+cd pudorys
+gradle assembleRelease testReleaseUnitTest lintRelease
+```
+
+Podpis release buildu se čte z `keystore.properties`. Ten soubor ani klíč nejsou
+v repozitáři.
+
+Testy (Robolectric) projdou:
+
+- výpočet tvaru a vyrovnání;
+- protokol DISTA (GSI, BLE);
+- celé měření s ukázkovým DISTEM, včetně kroku zpět;
+- AR → místnost;
+- přichytávání místností a otáčení v podlaží;
+- data pro mapu;
+- export DXF a CSV;
+- výběr dálkoměru.
+
+`ScreenshotTest` uloží náhledy obrazovek do `app/build/screens`.
+
+## Zdroje
+
+- Leica: [DISTO connectivity overview](https://shop.leica-geosystems.com/sites/default/files/2019-03/disto_connectivity_overview_en.pdf),
+  [Bluetooth a aplikace na Androidu](https://shop.leica-geosystems.com/sites/default/files/2019-02/leica_disto_bluetooth_and_apps_getting_started_on_android_en.pdf),
+  [návod DISTO D8](https://shop.leica-geosystems.com/sites/default/files/2019-03/leica_disto_d8_user_manual_767718_en.pdf)
+- Formát GSI: [Total Open Station – Leica GSI](https://totalopenstation.readthedocs.io/en/stable/input_formats/if_leica_gsi.html)
+- Zkušenosti s D8 přes SPP: [B4X fórum](https://www.b4x.com/android/forum/threads/connect-leica-disto-via-bluetooth-spp.53104/),
+  [dsisnero/disto](https://github.com/dsisnero/disto)
+- Katastrální mapa: [ČÚZK – WMS KN](https://cuzk.gov.cz/Katastr-nemovitosti/Poskytovani-udaju-z-KN/Webove-mapove-sluzby-pro-katastralni-mapy-(WMS-KN).aspx)
