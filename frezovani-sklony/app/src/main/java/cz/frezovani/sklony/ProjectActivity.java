@@ -31,7 +31,10 @@ public final class ProjectActivity extends ThemedActivity {
     private ListView list;
     private ProfileView profile;
     private TextView summary;
+    private View header;
     private Point highlighted;
+    /** Největší |sklon| úseku: plná barva štítku (jako na mapě). */
+    private double maxAbs = 1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -44,9 +47,13 @@ public final class ProjectActivity extends ThemedActivity {
             return;
         }
         setContentView(R.layout.activity_project);
-        Ui.edgeToEdge(this, findViewById(R.id.root));
+        Ui.edgeToEdge(this, findViewById(R.id.root), findViewById(R.id.top), findViewById(R.id.deck), true);
         list = findViewById(R.id.list);
-        View header = LayoutInflater.from(this).inflate(R.layout.project_header, list, false);
+        header = LayoutInflater.from(this).inflate(R.layout.project_header, list, false);
+        if (Ui.night(this)) {
+            header.findViewById(R.id.legend_neg).setVisibility(View.GONE); // v noci jedna barva
+            header.findViewById(R.id.legend_pos).setVisibility(View.GONE);
+        }
         profile = header.findViewById(R.id.profile);
         summary = header.findViewById(R.id.summary);
         list.addHeaderView(header, null, false);
@@ -98,24 +105,31 @@ public final class ProjectActivity extends ThemedActivity {
         ((TextView) findViewById(R.id.title)).setText(project.name);
         points.clear();
         points.addAll(db.points(project.id));
+        maxAbs = 1;
+        for (Point q : points) maxAbs = Math.max(maxAbs, Math.abs(q.slope));
         adapter.notifyDataSetChanged();
         profile.setPoints(points);
         if (highlighted != null) {
             for (Point q : points) if (q.id == highlighted.id) profile.select(q);
         }
         Export.Summary s = Export.summary(points);
+        ((TextView) findViewById(R.id.subtitle)).setText(project.road.isEmpty()
+                ? MainActivity.count(s.count) : project.road + " · " + MainActivity.count(s.count));
+        tile(R.id.t_count, String.valueOf(s.count));
+        tile(R.id.t_len, s.count > 1 ? Units.num(s.length, 0, true) : "–");
+        tile(R.id.t_min, s.count > 0 ? Units.pct(s.min).replace('-', '−') : "–");
+        tile(R.id.t_max, s.count > 0 ? Units.pct(s.max).replace('-', '−') : "–");
+        tile(R.id.t_mean, s.count > 0 ? Units.pct(s.mean).replace('-', '−') : "–");
         StringBuilder b = new StringBuilder();
-        if (!project.road.isEmpty()) b.append(project.road).append('\n');
-        b.append(MainActivity.count(s.count));
-        if (s.count > 0) {
-            b.append(" · délka ").append(Units.num(s.length, 0, true)).append(" m")
-                    .append("\nSklon min ").append(Units.pct(s.min)).append(" % · max ")
-                    .append(Units.pct(s.max)).append(" % · průměr ").append(Units.pct(s.mean)).append(" %");
-            if (s.located < s.count) b.append("\nBez polohy GPS: ").append(s.count - s.located);
-        }
-        b.append("\nStaničení: ").append(project.chainMode == Project.CHAIN_GPS ? "podle GPS" : "krok "
+        b.append("Staničení od km ").append(Units.chainage(project.startChainage)).append(", ")
+                .append(project.chainMode == Project.CHAIN_GPS ? "podle GPS" : "krok "
                 + Units.num(project.step, 1, true) + " m").append(project.descending ? ", klesá" : "");
+        if (s.count > 0 && s.located < s.count) b.append("\nBez polohy GPS: ").append(s.count - s.located);
         summary.setText(b);
+    }
+
+    private void tile(int id, String value) {
+        ((TextView) header.findViewById(id)).setText(value);
     }
 
     private void showMenu(View anchor) {
@@ -256,7 +270,6 @@ public final class ProjectActivity extends ThemedActivity {
 
     private final class Adapter extends BaseAdapter {
         private final SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
-        private int ripple = -1;
 
         @Override
         public int getCount() {
@@ -284,17 +297,13 @@ public final class ProjectActivity extends ThemedActivity {
                     : " · bez GPS");
             if (!p.note.isEmpty()) info.append(" · ").append(p.note);
             ((TextView) v.findViewById(R.id.info)).setText(info);
-            ((TextView) v.findViewById(R.id.slope)).setText(Units.pct(p.slope) + " %");
-            if (highlighted != null && highlighted.id == p.id) {
-                v.setBackgroundColor(getColor(R.color.highlight));
-            } else {
-                if (ripple < 0) {
-                    android.util.TypedValue tv = new android.util.TypedValue();
-                    getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
-                    ripple = tv.resourceId;
-                }
-                v.setBackgroundResource(ripple);
-            }
+            TextView slope = v.findViewById(R.id.slope);
+            slope.setText(Units.pct(p.slope).replace('-', '−') + " %");
+            int bg = Ui.slopeColor(ProjectActivity.this, p.slope, maxAbs);
+            slope.setBackgroundTintList(android.content.res.ColorStateList.valueOf(bg));
+            slope.setTextColor(Ui.onSlopeColor(ProjectActivity.this, bg));
+            boolean hl = highlighted != null && highlighted.id == p.id;
+            v.findViewById(R.id.row).setBackgroundResource(hl ? R.drawable.card_hl : R.drawable.row_bg);
             return v;
         }
     }

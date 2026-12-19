@@ -46,6 +46,8 @@ public final class SettingsActivity extends ThemedActivity {
 
     private Prefs prefs;
     private LinearLayout content;
+    /** Karta právě budované sekce. */
+    private LinearLayout group;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -54,34 +56,39 @@ public final class SettingsActivity extends ThemedActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
+        // Grafitová hlavička jako na ostatních obrazovkách.
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setBackgroundResource(R.drawable.top_bg);
+        top.setElevation(Ui.dp(this, 4));
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackgroundColor(getColor(R.color.surface));
-        header.setElevation(Ui.dp(this, 2));
         ImageButton back = new ImageButton(this);
         back.setImageResource(R.drawable.ic_back);
+        back.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.on_panel)));
         back.setContentDescription(getString(R.string.back));
-        android.util.TypedValue tv = new android.util.TypedValue();
-        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
-        back.setBackgroundResource(tv.resourceId);
+        back.setBackgroundResource(R.drawable.icon_btn);
         back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        header.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
         TextView title = new TextView(this);
         title.setText(R.string.settings);
-        title.setTextSize(20);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setTextColor(getColor(R.color.text));
+        title.setTextSize(21);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD));
+        title.setTextColor(getColor(R.color.on_panel));
         header.addView(title);
-        root.addView(header, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        top.addView(header, new LinearLayout.LayoutParams(-1, Ui.dp(this, 64)));
+        root.addView(top, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView sv = new ScrollView(this);
+        sv.setClipToPadding(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, 0, 0, Ui.dp(this, 24));
+        int pad = Ui.dp(this, 12);
+        content.setPadding(pad, Ui.dp(this, 4), pad, Ui.dp(this, 24));
         sv.addView(content);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        Ui.edgeToEdge(this, root);
+        Ui.edgeToEdge(this, root, top, content, false);
         build();
     }
 
@@ -174,21 +181,41 @@ public final class SettingsActivity extends ThemedActivity {
         void pick(boolean on);
     }
 
+    /** Nadpis sekce a nová karta pro její řádky. */
     private void section(String title) {
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTextSize(14);
-        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        t.setAllCaps(true);
+        t.setLetterSpacing(0.1f);
+        t.setTextSize(12);
+        t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         t.setTextColor(getColor(R.color.accent_text));
-        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 24), Ui.dp(this, 16), Ui.dp(this, 4));
+        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 8));
         content.addView(t);
+        group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackgroundResource(R.drawable.card_bg);
+        group.setClipToOutline(true); // odezva na dotyk v zaoblených rozích
+        content.addView(group);
+    }
+
+    /** Řádek do karty, mezi řádky tenká linka. */
+    private void addToGroup(android.view.View v) {
+        if (group.getChildCount() > 0) {
+            android.view.View line = new android.view.View(this);
+            line.setBackgroundColor(getColor(R.color.hairline));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)));
+            lp.setMarginStart(Ui.dp(this, 16));
+            group.addView(line, lp);
+        }
+        group.addView(v);
     }
 
     private LinearLayout row(String label, String sub) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(Ui.dp(this, 56));
+        r.setMinimumHeight(Ui.dp(this, 64));
         r.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
         android.util.TypedValue tv = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
@@ -197,7 +224,7 @@ public final class SettingsActivity extends ThemedActivity {
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView l = new TextView(this);
         l.setText(label);
-        l.setTextSize(16);
+        l.setTextSize(17);
         l.setTextColor(getColor(R.color.text));
         texts.addView(l);
         if (sub != null && !sub.isEmpty()) {
@@ -208,7 +235,7 @@ public final class SettingsActivity extends ThemedActivity {
             texts.addView(s);
         }
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-        content.addView(r);
+        addToGroup(r);
         return r;
     }
 
@@ -270,9 +297,9 @@ public final class SettingsActivity extends ThemedActivity {
         t.setText(text);
         t.setTextSize(14);
         t.setTextColor(getColor(R.color.text2));
-        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         t.setLineSpacing(0, 1.15f);
-        content.addView(t);
+        addToGroup(t);
     }
 
     // ------------------------------------------------------------------ výběr zařízení

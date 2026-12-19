@@ -1,55 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Vnější rám dává mezery mezi kartami. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
-    android:gravity="center_vertical"
-    android:minHeight="56dp"
-    android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="6dp">
-
-    <TextView
-        android:id="@+id/seq"
-        android:layout_width="40dp"
-        android:layout_height="wrap_content"
-        android:fontFeatureSettings="tnum"
-        android:textColor="@color/text2"
-        android:textSize="14sp" />
+    android:paddingStart="12dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="3dp"
+    tools:ignore="UselessParent">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/row"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="@drawable/row_bg"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="8dp">
 
         <TextView
-            android:id="@+id/chainage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFeatureSettings="tnum"
-            android:textColor="@color/text"
-            android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/info"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
+            android:id="@+id/seq"
+            style="@style/Num"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/seq_bg"
+            android:gravity="center"
             android:textColor="@color/text2"
-            android:textSize="13sp" />
-    </LinearLayout>
+            android:textSize="15sp" />
 
-    <TextView
-        android:id="@+id/slope"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFeatureSettings="tnum"
-        android:gravity="end"
-        android:textColor="@color/text"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-</LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/chainage"
+                style="@style/Num"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/text2"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Sklon ve štítku barvy podle mapy: modrá klesá vlevo, červená klesá vpravo. -->
+        <TextView
+            android:id="@+id/slope"
+            style="@style/Num"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/chip_bg"
+            android:gravity="center"
+            android:minWidth="86dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textSize="20sp" />
+    </LinearLayout>
+</FrameLayout>

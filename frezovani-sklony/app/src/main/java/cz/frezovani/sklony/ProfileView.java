@@ -21,13 +21,20 @@ public final class ProfileView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint area = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint grid = new Paint();
     private final Paint zero = new Paint();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final Path fill = new Path();
+    private final int posArea, negArea;
     private OnPick onPick;
     private Point selected;
-    private float density;
+    private final float density;
+    /** Malý průběh na kartě úseku: bez os a popisků, nereaguje na dotyk. */
+    private boolean compact;
+    private double maxAbs = 1;
 
     private double x0, x1, y0, y1;
     private float l, r, t, b;
@@ -38,26 +45,42 @@ public final class ProfileView extends View {
         int series = c.getColor(R.color.series);
         line.setColor(series);
         line.setStyle(Paint.Style.STROKE);
-        line.setStrokeWidth(2 * density);
+        line.setStrokeWidth(2.5f * density);
         line.setStrokeJoin(Paint.Join.ROUND);
-        dot.setColor(series);
-        ring.setColor(c.getColor(R.color.surface));
+        line.setStrokeCap(Paint.Cap.ROUND);
+        ring.setColor(series);
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setStrokeWidth(1.5f * density);
+        sel.setColor(c.getColor(R.color.accent));
+        sel.setStyle(Paint.Style.STROKE);
+        sel.setStrokeWidth(3 * density);
         grid.setColor(c.getColor(R.color.grid));
         grid.setStrokeWidth(density);
         zero.setColor(c.getColor(R.color.axis));
         zero.setStrokeWidth(1.5f * density);
         text.setColor(c.getColor(R.color.text2));
-        text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 11,
+        text.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD));
+        text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12,
                 getResources().getDisplayMetrics()));
+        // Plocha mezi čarou a nulou: nad nulou červeně (klesá vpravo), pod nulou modře.
+        posArea = (c.getColor(R.color.gauge_pos) & 0x00FFFFFF) | 0x2E000000;
+        negArea = (c.getColor(R.color.gauge_neg) & 0x00FFFFFF) | 0x2E000000;
     }
 
     void setOnPick(OnPick p) {
         onPick = p;
     }
 
+    void setCompact(boolean on) {
+        compact = on;
+        line.setStrokeWidth((on ? 2 : 2.5f) * density);
+    }
+
     void setPoints(List<Point> points) {
         pts.clear();
         pts.addAll(Export.sortedByChainage(points));
+        maxAbs = 1;
+        for (Point p : pts) maxAbs = Math.max(maxAbs, Math.abs(p.slope));
         selected = null;
         invalidate();
     }
@@ -70,11 +93,12 @@ public final class ProfileView extends View {
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
-        l = 44 * density;
-        r = w - 12 * density;
-        t = 12 * density;
-        b = h - 26 * density;
+        l = compact ? 3 * density : 48 * density;
+        r = w - (compact ? 3 : 14) * density;
+        t = (compact ? 4 : 14) * density;
+        b = h - (compact ? 4 : 28) * density;
         if (pts.isEmpty()) {
+            if (compact) return;
             text.setTextAlign(Paint.Align.CENTER);
             c.drawText("Zatím žádné body", w / 2, h / 2, text);
             return;
@@ -91,20 +115,29 @@ public final class ProfileView extends View {
             y0 = Math.min(y0, p.slope);
             y1 = Math.max(y1, p.slope);
         }
-        y0 = Math.floor(y0 - 0.25);
-        y1 = Math.ceil(y1 + 0.25);
-
-        double ys = Export.niceStep((y1 - y0) / 4);
-        text.setTextAlign(Paint.Align.RIGHT);
-        for (double y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) {
-            float py = py(y);
-            c.drawLine(l, py, r, py, Math.abs(y) < 1e-9 ? zero : grid);
-            c.drawText(Units.num(y, ys < 1 ? 1 : 0, true) + " %", l - 6 * density, py + 4 * density, text);
+        if (compact) {
+            double m = Math.max(1, Math.max(-y0, y1));
+            y0 = y0 < 0 ? -m : -0.15 * m; // nula zůstane vidět
+            y1 = y1 > 0 ? m : 0.15 * m;
+        } else {
+            y0 = Math.floor(y0 - 0.25);
+            y1 = Math.ceil(y1 + 0.25);
         }
-        double xs = Export.niceStep((x1 - x0) / 4);
-        text.setTextAlign(Paint.Align.CENTER);
-        for (double x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) {
-            c.drawText(Units.chainage(x), px(x), h - 8 * density, text);
+
+        if (!compact) {
+            double ys = Export.niceStep((y1 - y0) / 4);
+            text.setTextAlign(Paint.Align.RIGHT);
+            for (double y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) {
+                float py = py(y);
+                if (Math.abs(y) > 1e-9) c.drawLine(l, py, r, py, grid);
+                c.drawText(Units.num(y, ys < 1 ? 1 : 0, true).replace('-', '\u2212') + " %",
+                        l - 8 * density, py + 4 * density, text);
+            }
+            double xs = Export.niceStep((x1 - x0) / 4);
+            text.setTextAlign(Paint.Align.CENTER);
+            for (double x = Math.ceil(x0 / xs) * xs; x <= x1 + 1e-9; x += xs) {
+                c.drawText(Units.chainage(x), px(x), h - 8 * density, text);
+            }
         }
 
         path.reset();
@@ -113,13 +146,35 @@ public final class ProfileView extends View {
             if (i == 0) path.moveTo(px(p.chainage), py(p.slope));
             else path.lineTo(px(p.chainage), py(p.slope));
         }
+        // Plocha k nule, nad ní a pod ní jinou barvou.
+        float pz = py(0);
+        fill.set(path);
+        fill.lineTo(px(pts.get(pts.size() - 1).chainage), pz);
+        fill.lineTo(px(pts.get(0).chainage), pz);
+        fill.close();
+        c.save();
+        c.clipRect(l, t - 2 * density, r, pz);
+        area.setColor(posArea);
+        c.drawPath(fill, area);
+        c.restore();
+        c.save();
+        c.clipRect(l, pz, r, b + 2 * density);
+        area.setColor(negArea);
+        c.drawPath(fill, area);
+        c.restore();
+        c.drawLine(l, pz, r, pz, zero);
         c.drawPath(path, line);
-        float rad = pts.size() > 80 ? 2.5f * density : 4 * density;
+        if (compact) return;
+
+        float rad = pts.size() > 80 ? 3 * density : 5 * density;
         for (Point p : pts) {
             float x = px(p.chainage), y = py(p.slope);
-            boolean sel = p == selected;
-            c.drawCircle(x, y, (sel ? 7 * density : rad) + 2 * density, ring);
-            c.drawCircle(x, y, sel ? 7 * density : rad, dot);
+            boolean on = p == selected;
+            float rr = on ? 8 * density : rad;
+            dot.setColor(Ui.night(getContext()) ? line.getColor() : Ui.slopeColor(getContext(), p.slope, maxAbs));
+            c.drawCircle(x, y, rr, dot);
+            c.drawCircle(x, y, rr, ring);
+            if (on) c.drawCircle(x, y, rr + 4 * density, sel);
         }
     }
 
@@ -133,7 +188,7 @@ public final class ProfileView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (pts.isEmpty()) return false;
+        if (pts.isEmpty() || compact) return false;
         if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
         if (e.getAction() == MotionEvent.ACTION_UP) {
             Point best = null;

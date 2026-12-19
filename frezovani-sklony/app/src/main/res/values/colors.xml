@@ -1,18 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Režim SLUNCE: bílé pozadí, čistě černý text, signální oranžová. Na přímém slunci čitelnější než tmavý displej. -->
+<!--
+  Režim SLUNCE. Rám aplikace (hlavička, stavová lišta, ovládací pult dole) je grafitový s bílým
+  písmem, pracovní plocha uprostřed bílá s čistě černými čísly. Signální oranžová jen pro hlavní akci.
+-->
 <resources>
     <color name="bg">#FFFFFFFF</color>
+    <!-- Podklad seznamů (karty jsou bílé). -->
+    <color name="canvas">#FFECEEF1</color>
     <color name="surface">#FFFFFFFF</color>
     <color name="text">#FF000000</color>
-    <color name="text2">#FF2E2E2E</color>
+    <color name="text2">#FF434951</color>
     <color name="divider">#FF8C8C8C</color>
-    <color name="border">#FF111111</color>
+    <color name="hairline">#FFD5D9DE</color>
+    <color name="card_line">#FFC9CED4</color>
     <!-- Hlavní akce: signální oranžová s černým textem (kontrast 7:1). -->
     <color name="accent">#FFFF6A00</color>
     <color name="accent_pressed">#FFD95A00</color>
     <color name="on_accent">#FF000000</color>
     <!-- Oranžová pro text na bílé (tlačítka v dialozích, nadpisy). -->
     <color name="accent_text">#FFB34700</color>
+    <!-- Grafitový rám. -->
+    <color name="panel">#FF16191D</color>
+    <color name="panel2">#FF2A2F36</color>
+    <color name="panel_pressed">#FF3A4048</color>
+    <color name="panel_line">#FF3A4149</color>
+    <color name="on_panel">#FFFFFFFF</color>
+    <color name="on_panel2">#FFAEB5BE</color>
     <!-- Semafor: plné barvy, čitelné na metr. -->
     <color name="sem_good">#FF00843A</color>
     <color name="on_good">#FFFFFFFF</color>
@@ -20,9 +33,23 @@
     <color name="on_warn">#FF000000</color>
     <color name="sem_bad">#FFD50000</color>
     <color name="on_bad">#FFFFFFFF</color>
+    <!-- Kontrolky na grafitu (stav sklonoměru a GPS). -->
+    <color name="led_good">#FF3BD671</color>
+    <color name="led_warn">#FFFFC400</color>
+    <!-- Stupnice sklonu: modrá = klesá vlevo, červená = klesá vpravo (stejně jako body na mapě). -->
+    <color name="gauge_track">#FFE3E6EA</color>
+    <color name="gauge_tick">#FF6B727B</color>
+    <color name="gauge_neg">#FF1B64BE</color>
+    <color name="gauge_pos">#FFC62F30</color>
+    <!-- Ručka stupnice: ustáleno / hýbe se. -->
+    <color name="knob_ok">#FF00843A</color>
+    <color name="knob_wait">#FFFFC400</color>
+    <color name="gauge_mid">#FFEFEFEF</color>
+    <!-- Štítek na kartě (počet bodů, délka). -->
+    <color name="chip">#FFE4E7EB</color>
     <color name="highlight">#FFFFE082</color>
-    <color name="series">#FF0057C8</color>
-    <color name="grid">#FFCFCFCF</color>
+    <color name="series">#FF16191D</color>
+    <color name="grid">#FFDDE1E5</color>
     <color name="axis">#FF000000</color>
     <color name="map_bg">#FFD9DDE1</color>
 </resources>

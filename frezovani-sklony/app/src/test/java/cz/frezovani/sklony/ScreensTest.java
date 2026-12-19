@@ -387,7 +387,8 @@ public class ScreensTest {
         a.findViewById(R.id.record).performClick();
         assertEquals(4, db.count(id));
         String chip = ((TextView) a.findViewById(R.id.stable)).getText().toString();
-        assertTrue(chip, chip.startsWith("✓ ULOŽENO: BOD 4 · "));
+        assertTrue(chip, chip.contains("ULOŽENO · BOD 4 · "));
+        assertEquals("ikona ✓ místo prvního znaku", '\uFFFC', chip.charAt(0));
         assertTrue("nový bod (s polohou) je na mapě", sw.getLastEvaluatedJavascript().contains("Bod č. 4"));
 
         // Zpět ovládání vrátí (Android 13+ přes OnBackInvokedCallback), obrazovku nezavře

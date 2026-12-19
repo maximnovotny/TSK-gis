@@ -1,22 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Režim NOC: pravá černá a tlumená červená, neoslňuje a nekazí oči přivyklé tmě. -->
+<!-- Režim NOC: pravá černá a tlumená červená, neoslňuje a nekazí oči přivyklé tmě. Rám jen oddělený linkou. -->
 <resources>
     <color name="bg">#FF000000</color>
+    <color name="canvas">#FF000000</color>
     <color name="surface">#FF000000</color>
     <color name="text">#FFE8673C</color>
     <color name="text2">#FFA8462A</color>
     <color name="divider">#FF3A1208</color>
-    <color name="border">#FF6E2410</color>
+    <color name="hairline">#FF2A0E06</color>
+    <color name="card_line">#FF3A1208</color>
     <color name="accent">#FF5A1406</color>
     <color name="accent_pressed">#FF7A1E0A</color>
     <color name="on_accent">#FFFF8A5C</color>
     <color name="accent_text">#FFE8673C</color>
+    <color name="panel">#FF000000</color>
+    <color name="panel2">#FF160604</color>
+    <color name="panel_pressed">#FF2A0E06</color>
+    <color name="panel_line">#FF3A1208</color>
+    <color name="on_panel">#FFE8673C</color>
+    <color name="on_panel2">#FFA8462A</color>
     <color name="sem_good">#FF0B3A10</color>
     <color name="on_good">#FF4FB35A</color>
     <color name="sem_warn">#FF3A2A00</color>
     <color name="on_warn">#FFE0A820</color>
     <color name="sem_bad">#FF4A0600</color>
     <color name="on_bad">#FFFF5A48</color>
+    <color name="led_good">#FF4FB35A</color>
+    <color name="led_warn">#FFE0A820</color>
+    <color name="gauge_track">#FF1E0904</color>
+    <color name="gauge_tick">#FF7A2E18</color>
+    <color name="gauge_neg">#FFE8673C</color>
+    <color name="gauge_pos">#FFE8673C</color>
+    <!-- Ručka stupnice: ustáleno / hýbe se. -->
+    <color name="knob_ok">#FF4FB35A</color>
+    <color name="knob_wait">#FFE0A820</color>
+    <color name="gauge_mid">#FF160604</color>
+    <!-- Štítek na kartě (počet bodů, délka). -->
+    <color name="chip">#FF160604</color>
     <color name="highlight">#FF2A0E00</color>
     <color name="series">#FFE8673C</color>
     <color name="grid">#FF2A0E06</color>

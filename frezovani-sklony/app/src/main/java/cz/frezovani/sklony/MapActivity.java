@@ -26,7 +26,7 @@ public final class MapActivity extends ThemedActivity {
             return;
         }
         setContentView(R.layout.activity_map);
-        Ui.edgeToEdge(this, findViewById(R.id.root));
+        Ui.edgeToEdge(this, findViewById(R.id.root), findViewById(R.id.top), findViewById(R.id.web_holder), false);
         ((TextView) findViewById(R.id.title)).setText(p.name);
         findViewById(R.id.back).setOnClickListener(v -> finish());
 

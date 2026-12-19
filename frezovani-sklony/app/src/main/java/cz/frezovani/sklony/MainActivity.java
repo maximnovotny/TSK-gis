@@ -12,20 +12,24 @@ import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Seznam měřených úseků. */
 public final class MainActivity extends ThemedActivity {
     private final List<Project> projects = new ArrayList<>();
+    /** Body úseků pro souhrn a malý průběh sklonu na kartě. */
+    private final Map<Long, List<Point>> points = new HashMap<>();
     private Adapter adapter;
-    private TextView empty;
+    private View empty;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
-        Ui.edgeToEdge(this, findViewById(R.id.root));
+        Ui.edgeToEdge(this, findViewById(R.id.root), findViewById(R.id.top), findViewById(R.id.deck), true);
         ListView list = findViewById(R.id.list);
         empty = findViewById(R.id.empty);
         adapter = new Adapter();
@@ -53,6 +57,14 @@ public final class MainActivity extends ThemedActivity {
     private void reload() {
         projects.clear();
         projects.addAll(Db.get(this).projects());
+        points.clear();
+        int total = 0;
+        for (Project p : projects) {
+            points.put(p.id, Db.get(this).points(p.id));
+            total += p.count;
+        }
+        ((TextView) findViewById(R.id.subtitle)).setText(projects.isEmpty() ? "Měřené úseky"
+                : sections(projects.size()) + " · " + count(total));
         adapter.notifyDataSetChanged();
         empty.setVisibility(projects.isEmpty() ? View.VISIBLE : View.GONE);
     }
@@ -118,13 +130,35 @@ public final class MainActivity extends ThemedActivity {
         public View getView(int i, View v, ViewGroup parent) {
             if (v == null) v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_project, parent, false);
             Project p = projects.get(i);
+            List<Point> pts = points.get(p.id);
+            if (pts == null) pts = new ArrayList<>();
             ((TextView) v.findViewById(R.id.name)).setText(p.name);
-            StringBuilder sub = new StringBuilder();
-            if (!p.road.isEmpty()) sub.append(p.road).append(" · ");
-            sub.append(count(p.count)).append(" · ").append(fmt.format(new Date(p.lastTime)));
-            ((TextView) v.findViewById(R.id.sub)).setText(sub);
+            TextView road = v.findViewById(R.id.road);
+            road.setText(p.road);
+            road.setVisibility(p.road.isEmpty() ? View.GONE : View.VISIBLE);
+            Export.Summary s = Export.summary(pts);
+            TextView[] chips = {v.findViewById(R.id.stat1), v.findViewById(R.id.stat2), v.findViewById(R.id.stat3)};
+            String[] stats = {count(p.count),
+                    s.count > 1 ? Units.num(s.length, 0, true) + " m" : null,
+                    s.count > 0 ? "⌀ " + Units.pct(s.mean) + " %" : null};
+            for (int k = 0; k < 3; k++) {
+                chips[k].setText(stats[k]);
+                chips[k].setVisibility(stats[k] == null ? View.GONE : View.VISIBLE);
+            }
+            ((TextView) v.findViewById(R.id.sub)).setText(p.count == 0 ? "Zatím bez bodů – klepněte a měřte"
+                    : "Naposledy " + fmt.format(new Date(p.lastTime)));
+            ProfileView spark = v.findViewById(R.id.spark);
+            spark.setCompact(true);
+            spark.setPoints(pts);
+            spark.setVisibility(pts.size() > 1 ? View.VISIBLE : View.GONE);
             return v;
         }
+    }
+
+    static String sections(int n) {
+        if (n == 1) return "1 úsek";
+        if (n >= 2 && n <= 4) return n + " úseky";
+        return n + " úseků";
     }
 
     static String count(int n) {

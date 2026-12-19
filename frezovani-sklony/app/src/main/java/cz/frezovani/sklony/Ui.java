@@ -34,10 +34,11 @@ final class Ui {
 
     /**
      * Obsah až pod systémové lišty a odsazení řešené ručně (od Androidu 15 povinné).
-     * root dostane odsazení o lišty a klávesnici.
+     * Grafitový pruh top dostane odsazení o stavový řádek, bottom o navigační lištu a klávesnici
+     * (pult s tlačítky se zvedne nad klávesnici). panelBottom: dole je grafitový pult (světlé ikony).
      */
     @SuppressWarnings("deprecation")
-    static void edgeToEdge(Activity a, View root) {
+    static void edgeToEdge(Activity a, View root, View top, View bottom, boolean panelBottom) {
         Window w = a.getWindow();
         boolean night = night(a);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -48,21 +49,50 @@ final class Ui {
             }
             WindowInsetsController c = w.getInsetsController();
             if (c != null) {
+                // Nahoře je vždy grafit: světlé ikony. Dole podle toho, co pod lištou je.
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                c.setSystemBarsAppearance(night ? 0 : mask, mask);
+                int light = night || panelBottom ? 0 : WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(light, mask);
             }
+            final int tl = top.getPaddingLeft(), tt = top.getPaddingTop(), tr = top.getPaddingRight(),
+                    tb = top.getPaddingBottom();
+            final int bl = bottom.getPaddingLeft(), bt = bottom.getPaddingTop(), br = bottom.getPaddingRight(),
+                    bb = bottom.getPaddingBottom();
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets bars = insets.getInsets(
                         WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                v.setPadding(bars.left, 0, bars.right, 0);
+                top.setPadding(tl, tt + bars.top, tr, tb);
+                bottom.setPadding(bl, bt, br, bb + Math.max(bars.bottom, ime.bottom));
                 return WindowInsets.CONSUMED;
             });
-        } else if (!night && Build.VERSION.SDK_INT >= 26) {
-            View d = w.getDecorView();
-            d.setSystemUiVisibility(d.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
+    }
+
+    /**
+     * Barva sklonu jako na mapě: šedá kolem nuly, modrá klesá vlevo, červená klesá vpravo,
+     * plná barva u největšího sklonu úseku (m). V noci jen tlumený podklad.
+     */
+    static int slopeColor(Context c, double s, double m) {
+        int mid = c.getColor(R.color.gauge_mid);
+        if (night(c) || Double.isNaN(s)) return mid;
+        double t = Math.max(-1, Math.min(1, s / Math.max(1, m)));
+        return mix(mid, c.getColor(t < 0 ? R.color.gauge_neg : R.color.gauge_pos), Math.abs(t));
+    }
+
+    /** Čitelný text na barvě z slopeColor. */
+    static int onSlopeColor(Context c, int bg) {
+        if (night(c)) return c.getColor(R.color.text);
+        double l = (0.299 * Color.red(bg) + 0.587 * Color.green(bg) + 0.114 * Color.blue(bg)) / 255;
+        return l > 0.6 ? Color.BLACK : Color.WHITE;
+    }
+
+    static int mix(int a, int b, double t) {
+        return Color.rgb((int) Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
+                (int) Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
+                (int) Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
     }
 
     static void toast(Context c, String s) {

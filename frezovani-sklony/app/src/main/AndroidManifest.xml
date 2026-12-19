@@ -37,6 +37,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:theme="@style/AppTheme.Canvas"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -54,7 +55,8 @@
 
         <activity
             android:name=".ProjectActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/AppTheme.Canvas" />
 
         <activity
             android:name=".MapActivity"
@@ -63,7 +65,8 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/AppTheme.Canvas" />
 
         <provider
             android:name=".ExportProvider"

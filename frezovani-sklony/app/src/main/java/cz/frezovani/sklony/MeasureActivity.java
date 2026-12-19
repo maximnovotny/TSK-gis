@@ -8,6 +8,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
@@ -19,6 +21,8 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.transition.AutoTransition;
 import android.transition.TransitionManager;
 import android.view.HapticFeedbackConstants;
@@ -57,6 +61,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
     private int count;
 
     private TextView slopeView, directionView, stableView, detailView, sensorView, gpsView;
+    private SlopeGauge gauge;
     private TextView chainageView, distanceView, countView, mapGps;
     private EditText noteView;
     private CompoundButton autoSwitch;
@@ -111,6 +116,9 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
     private static final int OK = 0, WARN = 1, BAD = 2;
     /** Barvy semaforu načtené při vytvoření (pozadí, text) pro OK, WARN, BAD. */
     private final int[] semBg = new int[3], semFg = new int[3];
+    /** Ikony semaforu (✓, přesýpací hodiny, výstraha) a tečky kontrolek, obarvené předem. */
+    private final Drawable[] semIcon = new Drawable[3], led = new Drawable[3];
+    private int pillBg, pillFg, dirPos, dirNeg, dirNone;
     // Zvuk a vibrace bez dívání na displej
     private boolean wasStable, hadData;
     private long lastStableBeep;
@@ -129,17 +137,15 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             return;
         }
         setContentView(R.layout.activity_measure);
-        Ui.edgeToEdge(this, findViewById(R.id.root));
-        int[] bg = {R.color.sem_good, R.color.sem_warn, R.color.sem_bad};
-        int[] fg = {R.color.on_good, R.color.on_warn, R.color.on_bad};
-        for (int i = 0; i < 3; i++) {
-            semBg[i] = getColor(bg[i]);
-            semFg[i] = getColor(fg[i]);
-        }
+        Ui.edgeToEdge(this, findViewById(R.id.root), findViewById(R.id.top), findViewById(R.id.deck), true);
+        loadColors();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         ((TextView) findViewById(R.id.title)).setText(project.name);
+        ((TextView) findViewById(R.id.subtitle)).setText(project.road.isEmpty()
+                ? "Začátek km " + Units.chainage(project.startChainage) : project.road);
         slopeView = findViewById(R.id.slope);
+        gauge = findViewById(R.id.gauge);
         directionView = findViewById(R.id.direction);
         stableView = findViewById(R.id.stable);
         detailView = findViewById(R.id.detail);
@@ -454,7 +460,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         movedSinceRecord = false;
         lastRecordTime = System.currentTimeMillis();
         okFeedback();
-        savedText = "✓ ULOŽENO: BOD " + p.seq + " · " + shown(p.slope) + " %";
+        savedText = "ULOŽENO · BOD " + p.seq + " · " + shown(p.slope) + " %";
         savedUntil = lastRecordTime + 2500;
         say("Bod " + p.seq + ". " + Units.pct(Math.abs(p.slope)) + " procenta, "
                 + Units.direction(p.slope).replaceAll("[↘↙]", "").trim());
@@ -545,6 +551,7 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         if (!fresh) {
             slopeView.setText("–");
             directionView.setText("");
+            gauge.clear();
             sem(stableView, hub.isRunning() ? "BEZ DAT ZE SKLONOMĚRU" : "SKLONOMĚR VYPNUTÝ", BAD);
             wasStable = false;
         } else {
@@ -552,8 +559,10 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
             double value = quick.count > 0 ? quick.mean : hub.lastPct();
             slopeView.setText(shown(value));
             directionView.setText(Units.direction(value));
+            directionView.setTextColor(Math.abs(value) < 0.005 ? dirNone : value > 0 ? dirPos : dirNeg);
             Stability.Stats s = hub.stats(win);
             boolean stable = Stability.isStable(s, win, prefs.stableSpread());
+            gauge.set(value, stable ? SlopeGauge.OK : SlopeGauge.WARN);
             if (stable && !wasStable && started && prefs.beepStable() && !autoSwitch.isChecked()
                     && now - lastStableBeep > 2000 && now - lastRecordTime > win) {
                 lastStableBeep = now;
@@ -591,13 +600,13 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         if (sensorView == null) return;
         int st = hub.state;
         if (st == SlopeSource.ST_RUNNING && hub.fresh()) {
-            sem(sensorView, hub.stateText, OK);
+            pill(sensorView, hub.stateText, OK);
         } else if (st == SlopeSource.ST_RUNNING) {
-            sem(sensorView, "Sklonoměr neposílá data", BAD);
+            pill(sensorView, "Sklonoměr neposílá data", BAD);
         } else if (st == SlopeSource.ST_CONNECTING) {
-            sem(sensorView, hub.stateText, WARN);
+            pill(sensorView, hub.stateText, WARN);
         } else {
-            sem(sensorView, hub.stateText, BAD);
+            pill(sensorView, hub.stateText, BAD);
         }
     }
 
@@ -631,8 +640,8 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
                 level = a <= 5 ? OK : a <= 15 ? WARN : BAD;
             }
         }
-        sem(gpsView, text, level);
-        sem(mapGps, shortText, level);
+        pill(gpsView, text, level);
+        pill(mapGps, shortText, level);
         refreshChainage();
         updateMap();
     }
@@ -787,11 +796,52 @@ public final class MeasureActivity extends ThemedActivity implements SensorHub.L
         }
     }
 
-    /** Semafor: plná barva a krátký text (OK zelená, WARN žlutá, BAD červená). */
+    private void loadColors() {
+        int[] bg = {R.color.sem_good, R.color.sem_warn, R.color.sem_bad};
+        int[] fg = {R.color.on_good, R.color.on_warn, R.color.on_bad};
+        int[] icons = {R.drawable.ic_check, R.drawable.ic_wait, R.drawable.ic_alert};
+        int[] leds = {getColor(R.color.led_good), getColor(R.color.led_warn), getColor(R.color.on_bad)};
+        int iconSize = Ui.dp(this, 26), dot = Ui.dp(this, 10);
+        for (int i = 0; i < 3; i++) {
+            semBg[i] = getColor(bg[i]);
+            semFg[i] = getColor(fg[i]);
+            Drawable d = getDrawable(icons[i]).mutate();
+            d.setTint(semFg[i]);
+            d.setBounds(0, 0, iconSize, iconSize);
+            semIcon[i] = d;
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(leds[i]);
+            g.setBounds(0, 0, dot, dot);
+            led[i] = g;
+        }
+        pillBg = getColor(R.color.panel2);
+        pillFg = getColor(R.color.on_panel);
+        dirPos = getColor(R.color.gauge_pos);
+        dirNeg = getColor(R.color.gauge_neg);
+        dirNone = getColor(R.color.text2);
+    }
+
+    /** Semafor: plná barva, ikona a krátký text (OK zelená ✓, WARN žlutá ⌛, BAD červená !). */
     private void sem(TextView v, String text, int level) {
-        v.setText(text);
-        v.setBackgroundTintList(ColorStateList.valueOf(semBg[level]));
-        v.setTextColor(semFg[level]);
+        show(v, text, level, semIcon[level], semBg[level], semFg[level], Ui.dp(this, 10));
+    }
+
+    /** Kontrolka na grafitu: tečka v barvě semaforu; při chybě celá červená. */
+    private void pill(TextView v, String text, int level) {
+        boolean bad = level == BAD;
+        show(v, text, level, led[level], bad ? semBg[BAD] : pillBg, bad ? semFg[BAD] : pillFg, Ui.dp(this, 8));
+    }
+
+    private static void show(TextView v, String text, int level, Drawable icon, int bg, int fg, int gap) {
+        String key = level + text;
+        if (key.equals(v.getTag())) return; // nic nového: nepřekreslovat 8× za sekundu
+        v.setTag(key);
+        SpannableString t = new SpannableString("\uFFFC" + text);
+        t.setSpan(new IconSpan(icon, gap), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        v.setText(t);
+        v.setBackgroundTintList(ColorStateList.valueOf(bg));
+        v.setTextColor(fg);
     }
 
     // ------------------------------------------------------------------ nabídka a dialogy

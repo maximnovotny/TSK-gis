@@ -3,33 +3,93 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingBottom="8dp">
+    android:paddingStart="12dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="12dp">
 
-    <cz.frezovani.sklony.ProfileView
-        android:id="@+id/profile"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="220dp"
-        android:layout_margin="12dp"
-        android:background="@drawable/card_bg" />
+        android:layout_height="wrap_content"
+        android:background="@drawable/card_bg"
+        android:orientation="vertical"
+        android:paddingTop="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+            <TextView
+                style="@style/Caps"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="Profil sklonu podél staničení" />
+            <TextView
+                android:id="@+id/legend_neg"
+                style="@style/Caps"
+                android:text="◀ vlevo"
+                android:textColor="@color/gauge_neg" />
+            <TextView
+                android:id="@+id/legend_pos"
+                style="@style/Caps"
+                android:layout_marginStart="10dp"
+                android:text="vpravo ▶"
+                android:textColor="@color/gauge_pos" />
+        </LinearLayout>
+
+        <cz.frezovani.sklony.ProfileView
+            android:id="@+id/profile"
+            android:layout_width="match_parent"
+            android:layout_height="210dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout style="@style/Tile">
+            <TextView android:id="@+id/t_count" style="@style/TileValue" />
+            <TextView style="@style/TileLabel" android:text="Bodů" />
+        </LinearLayout>
+        <LinearLayout style="@style/Tile" android:layout_marginStart="6dp">
+            <TextView android:id="@+id/t_len" style="@style/TileValue" />
+            <TextView style="@style/TileLabel" android:text="Délka m" />
+        </LinearLayout>
+        <LinearLayout style="@style/Tile" android:layout_marginStart="6dp">
+            <TextView android:id="@+id/t_min" style="@style/TileValue" />
+            <TextView style="@style/TileLabel" android:text="Min %" />
+        </LinearLayout>
+        <LinearLayout style="@style/Tile" android:layout_marginStart="6dp">
+            <TextView android:id="@+id/t_max" style="@style/TileValue" />
+            <TextView style="@style/TileLabel" android:text="Max %" />
+        </LinearLayout>
+        <LinearLayout style="@style/Tile" android:layout_marginStart="6dp">
+            <TextView android:id="@+id/t_mean" style="@style/TileValue" />
+            <TextView style="@style/TileLabel" android:text="Průměr %" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
         android:fontFeatureSettings="tnum"
         android:lineSpacingExtra="2dp"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:textColor="@color/text"
-        android:textSize="15sp" />
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:textColor="@color/text2"
+        android:textSize="14sp" />
 
     <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="16dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="16dp"
-        android:text="Klepnutím na bod ho upravíte (sklon, staničení, poznámka)."
-        android:textColor="@color/text2"
-        android:textSize="13sp" />
+        style="@style/Caps"
+        android:layout_marginTop="18dp"
+        android:layout_marginBottom="6dp"
+        android:paddingStart="4dp"
+        android:text="Body · klepnutím upravíte" />
 </LinearLayout>

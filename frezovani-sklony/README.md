@@ -30,8 +30,8 @@ Android 7 a novější.
      (reproduktorem) k pravému okraji vozovky. Pro první zkoušky to stačí.
    - **Bluetooth LE / klasický**: sklonoměr na lati (viz níže).
 3. Před měřením udělejte **kalibraci** (⋮ → Kalibrace lati).
-4. Položte lať a počkejte, až semafor pod číslem zezelená (**USTÁLENO – ULOŽ BOD**,
-   telefon krátce pípne). Pak uložíte bod jedním z těchto
+4. Položte lať a počkejte, až ručka na stupnici a semafor pod číslem zezelenají
+   (**✓ USTÁLENO – ULOŽ BOD**, telefon krátce pípne). Pak uložíte bod jedním z těchto
    způsobů:
    - tlačítkem **ULOŽIT BOD**,
    - tlačítkem hlasitosti,
@@ -43,6 +43,13 @@ Android 7 a novější.
 
 ## Displej do terénu
 
+- **Vzhled přístroje**: nahoře grafitový pruh (úsek, kontrolky sklonoměru a GPS),
+  uprostřed bílá plocha s mapou a stupnicí, dole grafitový pult s ovládáním.
+  Čísla úzkým tučným písmem, popisky velkými písmeny.
+- **Stupnice sklonu**: oblouk −6 … +6 % (u větších sklonů se sám rozšíří na ±10
+  a ±20 %). Od nuly se vybarví k aktuální hodnotě: červeně klesá vpravo, modře
+  klesá vlevo, stejně jako body na mapě a štítky v seznamu bodů. Ručka je zelená,
+  když je lať ustálená, žlutá, když se hýbe.
 - **Slunce** (výchozí): bílé pozadí, čistě černý text, signální oranžová tlačítka
   s černým písmem. Na poledním slunci je světlý displej čitelnější než tmavý,
   ten se leskne jako zrcadlo.
@@ -50,11 +57,12 @@ Android 7 a novější.
   přivyklé tmě, třeba při nočních uzavírkách.
 - Přepíná se ikonou slunce/měsíce v záhlaví měření, jedním klepnutím. V nastavení
   jde zvolit i „podle telefonu“.
-- **Semafory** místo vět: zelená = v pořádku (lať ustálená, sklonoměr posílá data,
+- **Semafory** místo vět, s ikonou (✓, přesýpací hodiny, vykřičník), takže se dají
+  rozlišit i bez rozeznávání barev: zelená = v pořádku (lať ustálená, sklonoměr posílá data,
   GPS do 5 m), žlutá = pozor/čekej (lať se hýbe, GPS 5–15 m, připojuje se),
   červená = stop (bez dat ze sklonoměru, bez GPS nebo horší než 15 m). Přesnost
   pod metr (RTK přijímač) se ukazuje v centimetrech.
-- **Do rukavic**: hlavní tlačítko ULOŽIT BOD je 96 dp vysoké, ostatní ovládání
+- **Do rukavic**: hlavní tlačítko ULOŽIT BOD je 88 dp vysoké, ostatní ovládání
   nejméně 56–64 dp. Všechno, co se mačká, je v dolní třetině obrazovky, nahoře se
   jen čte. Mezi Uložit a ostatním ovládáním je mezera, smazání bodu se navíc
   potvrzuje.
@@ -64,6 +72,10 @@ Android 7 a novější.
   vibrace po uložení; dlouhý tón a vibrace, když sklonoměr přestane posílat data.
   Volitelně telefon řekne uložený sklon nahlas („Bod 15. 2,11 procenta, klesá
   vpravo“; potřebuje českou syntézu řeči v telefonu).
+
+- **Seznam úseků**: karty s počtem bodů, délkou, průměrným sklonem a malým průběhem
+  sklonu. **Body úseku**: profil s barevnou plochou nad a pod nulou, dlaždice
+  s počtem, délkou, minimem, maximem a průměrem, sklon každého bodu v barevném štítku.
 
 ## Mapa při měření
 
