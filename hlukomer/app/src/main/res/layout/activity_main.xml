@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- Hlavička -->
+    <LinearLayout
+        android:id="@+id/top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="6dp">
+
+        <ImageView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/logo" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Num"
+                android:letterSpacing="0.1"
+                android:text="HLUKOMĚR"
+                android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
+                android:singleLine="true"
+                android:text="Připraveno"
+                android:textColor="@color/text2"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/more"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Další volby"
+            android:src="@drawable/ic_more" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="14dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="14dp">
+
+            <!-- Hodnota -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="8dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/caption"
+                        style="@style/Caps"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="Teď · Fast" />
+
+                    <TextView
+                        android:id="@+id/cat"
+                        style="@style/Num"
+                        android:background="@drawable/chip_1"
+                        android:letterSpacing="0.05"
+                        android:paddingStart="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="4dp"
+                        android:textColor="#FF000000"
+                        android:textSize="15sp"
+                        android:visibility="invisible" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/level"
+                        style="@style/Num"
+                        android:text="–"
+                        android:textSize="104sp" />
+
+                    <TextView
+                        android:id="@+id/unit"
+                        style="@style/Num"
+                        android:layout_marginStart="8dp"
+                        android:text="dB(A)"
+                        android:textColor="@color/text2"
+                        android:textSize="26sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minLines="2"
+                    android:textColor="@color/text2"
+                    android:textSize="14sp" />
+
+                <cz.hlukomer.LevelBar
+                    android:id="@+id/bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/warn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/warn_bg"
+                android:padding="12dp"
+                android:textColor="@color/warn_text"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
+            <!-- Souhrn měření -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout style="@style/Tile">
+                    <TextView android:id="@+id/t_leq" style="@style/TileValue" android:text="–" />
+                    <TextView android:id="@+id/l_leq" style="@style/TileLabel" android:text="LAeq" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/t_max" style="@style/TileValue" android:text="–" />
+                    <TextView android:id="@+id/l_max" style="@style/TileLabel" android:text="LAFmax" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/t_min" style="@style/TileValue" android:text="–" />
+                    <TextView android:id="@+id/l_min" style="@style/TileLabel" android:text="LAFmin" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout style="@style/Tile">
+                    <TextView android:id="@+id/t_l10" style="@style/TileValue" android:text="–" />
+                    <TextView android:id="@+id/l_l10" style="@style/TileLabel" android:text="LA10 · špičky" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/t_l90" style="@style/TileValue" android:text="–" />
+                    <TextView android:id="@+id/l_l90" style="@style/TileLabel" android:text="LA90 · pozadí" />
+                </LinearLayout>
+                <LinearLayout style="@style/Tile" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/t_dur" style="@style/TileValue" android:text="–" />
+                    <TextView android:id="@+id/l_dur" style="@style/TileLabel" android:text="Doba" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Průběh -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/card_bg"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="10dp">
+
+                <TextView
+                    style="@style/Caps"
+                    android:text="Průběh · 2 min · čárkovaně LAeq" />
+
+                <cz.hlukomer.HistoryView
+                    android:id="@+id/history"
+                    android:layout_width="match_parent"
+                    android:layout_height="120dp"
+                    android:layout_marginTop="6dp" />
+            </LinearLayout>
+
+            <!-- Volby měření -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/opt_weight"
+                    style="@style/Option"
+                    android:text="Vážení\nA" />
+
+                <TextView
+                    android:id="@+id/opt_time"
+                    style="@style/Option"
+                    android:layout_marginStart="8dp"
+                    android:text="Odezva\nFAST" />
+
+                <TextView
+                    android:id="@+id/opt_limit"
+                    style="@style/Option"
+                    android:layout_marginStart="8dp"
+                    android:text="Doba\n∞" />
+
+                <TextView
+                    android:id="@+id/opt_cal"
+                    style="@style/Option"
+                    android:layout_marginStart="8dp"
+                    android:text="Kalibrace\n0,0 dB" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="Orientační měření mikrofonem telefonu (asi ±2–3 dB po kalibraci, bez ní i víc). Nenahrazuje úřední měření třídy 1."
+                android:textColor="@color/text3"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Spodní pult -->
+    <LinearLayout
+        android:id="@+id/deck"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/deck"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp">
+
+        <TextView
+            android:id="@+id/share"
+            style="@style/BtnBig"
+            android:layout_width="0dp"
+            android:layout_weight="0.42"
+            android:background="@drawable/btn_dark"
+            android:drawableTop="@drawable/ic_share"
+            android:paddingTop="12dp"
+            android:text="Sdílet"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/toggle"
+            style="@style/BtnBig"
+            android:layout_width="0dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_rec"
+            android:text="● Měřit" />
+    </LinearLayout>
+</LinearLayout>

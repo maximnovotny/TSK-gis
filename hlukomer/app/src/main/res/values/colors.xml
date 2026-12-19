@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0E1013</color>
+    <color name="card">#FF1A1E23</color>
+    <color name="card_line">#FF262C33</color>
+    <color name="deck">#FF16191D</color>
+    <color name="panel2">#FF2A2F36</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="text2">#FF9AA3AD</color>
+    <color name="text3">#FF6B737D</color>
+    <color name="accent">#FFFF6D00</color>
+    <color name="rec">#FFE53935</color>
+    <color name="rec_pressed">#FFB71C1C</color>
+    <color name="warn_bg">#FF3A1210</color>
+    <color name="warn_text">#FFFF8A80</color>
+    <color name="widget_bg">#F2121518</color>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sloupce hladiny (ekvalizér); nejvyšší sloupec oranžový jako „špička“. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M32,58h7v16h-7zM42.5,49h7v25h-7zM63.5,45h7v29h-7zM74,55h7v19h-7z" />
+    <path android:fillColor="#FFFF6D00" android:pathData="M53,34h7v40h-7z" />
+    <path android:fillColor="#66FFFFFF" android:pathData="M30,77h53v2.5h-53z" />
+</vector>

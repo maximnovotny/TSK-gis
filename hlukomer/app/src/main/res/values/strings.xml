@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hlukoměr</string>
+    <string name="widget_name">Hlukoměr</string>
+    <string name="widget_desc">Hladina hluku, LAeq a maximum přímo na ploše. Klepnutím na ● měří.</string>
+</resources>
