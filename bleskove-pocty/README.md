@@ -1,39 +1,63 @@
-# Bleskové počty
+# Neuro počty
 
-Android aplikace na trénink rychlého počítání z hlavy.
+Android aplikace, která z tebe postupně udělá „lidskou kalkulačku“: adaptivní trénink
+počítání z hlavy, triky na rychlé počítání a odhady, mozkové hry na pracovní paměť
+a ke každému triku krátká historie, kdo a proč ho vymyslel.
 
 ![Náhled](nahled.png)
 
 ## Instalace
 
-Stáhni [`BleskovePocty-1.0.apk`](BleskovePocty-1.0.apk) do telefonu a otevři ho.
+Stáhni [`NeuroPocty-2.0.apk`](NeuroPocty-2.0.apk) do telefonu a otevři ho.
 Android se zeptá na povolení instalace z neznámého zdroje (pro prohlížeč nebo
 správce souborů, ze kterého APK otevíráš). Funguje od Androidu 7.0.
+Verze 2.0 se nainstaluje přes původní Bleskové počty 1.0 a převezme jejich statistiky.
 
-## Co umí
+## Jak trénuje
 
-- **Operace:** sčítání, odčítání, násobení, dělení, libovolně kombinované.
-  Výsledky jsou vždy kladná celá čísla, dělení vychází beze zbytku.
-- **Obtížnost:**
-  - Lehká: sčítání a odčítání do 20, malá násobilka
-  - Střední: dvouciferná čísla, násobení až do 12 × 19
-  - Těžká: trojciferná čísla, násobení dvouciferných čísel
-- **Režimy:**
-  - 60 s: kolik příkladů stihneš za minutu
-  - 20 příkladů: za jak dlouho jich vyřešíš dvacet
-  - Volně: bez limitu, nepočítá se do rekordů
-- Odpověď se kontroluje sama: jakmile napíšeš správné číslo, jde se dál. Když má
-  odpověď stejný počet číslic jako výsledek a nesedí, počítá se jako chyba a zkoušíš
-  znovu. „Přeskočit“ ukáže správný výsledek.
-- Po hře: přesnost, průměrný čas na příklad, nejdelší série, příklady s chybou
-  a příklady, které ti trvaly nejdéle.
-- Rekordy pro každé nastavení zvlášť, souhrnné statistiky, posledních 15 her.
-- Pauza tlačítkem nebo systémovým Zpět; při odchodu z aplikace se hra sama pozastaví.
+- **Úroveň 1–10 pro každou dovednost.** Rychlé a správné odpovědi příklady ztěžují,
+  chyby ulehčují. Držíš se na hraně svých možností.
+- **Denní trénink:** 20 příkladů na míru. Míchá dovednosti (prokládání), častěji vrací
+  ty slabší a dlouho necvičené (rozložené opakování). Počítají se dny v řadě 🔥.
+- **Neuronová mapa:** každý trik je jeden neuron, který se tréninkem rozsvěcuje.
+- **Rozbor chyby:** když dvakrát chybuješ nebo dáš „Nevím“, ukáže se postup krok za krokem.
+
+## Triky (40 dovedností v 6 skupinách)
+
+- **Základy:** sčítání zleva, odčítání po částech, násobení rozkladem, dělení přes násobení,
+  druhé mocniny.
+- **Procenta a peníze:** procenta stavebnicí, prohoď procenta (8 % z 50 = 50 % z 8),
+  slevy, zdražení a DPH, pravidlo 72, sleva na slevu.
+- **Rychlé triky:** × 5, × 9 a 99, × 11, × 25 a 125, zaokrouhli a oprav, zdvojuj a půl,
+  kompenzace, doplněk do 100 a 1000, čtverec čísla s pětkou, násobení kolem stovky,
+  rozdíl čtverců, zkouška devítkou, násobení čísel 11–19, dělení 5, 25 a 50, čtverce kolem 50.
+- **Kousky mistrů:** násobení do kříže, třetí odmocnina z krychle, den v týdnu z data
+  (Conwayova metoda Doomsday).
+- **Odhady a převody** (počítá se s tolerancí): odhad násobení a dělení, zlomky jako desetinná
+  čísla, odmocnina odhadem, mocniny dvojky, míle a kilometry (přes Fibonacciho čísla),
+  stupně Fahrenheita.
+- Každý trik má lekci: postup, živou ukázku s rozpisem a historii (Babylon, Fibonacci,
+  Pacioli, Trachtenberg, soroban, Conway…).
+
+## Mozkové hry
+
+- **Blesková řada** (flash anzan): čísla probliknou, sčítáš je.
+- **Řetězec:** operace jedna po druhé, držíš mezivýsledek.
+- **Číselná paměť** a **Pozpátku:** zapamatuj si řadu číslic, pak ji napiš (i odzadu).
+- **PASAT:** čísla v pevném tempu, sčítáš vždy poslední dvě. Klinický test pozornosti.
+- **Odhad teček:** odhadni počet bez počítání (trénink číselné intuice).
+
+## Závod s časem
+
+Sprint 60 s a 20 příkladů na čas, s vlastním výběrem dovedností a rekordy.
+Záložka Pokrok ukazuje dny v řadě, úroveň, přesnost, graf posledních 14 dní a úrovně
+všech dovedností.
 
 ## Jak je to postavené
 
-Jedna aktivita (`MainActivity.java`) s WebView, které načte hru z `app/src/main/assets/`
-(`index.html`, `style.css`, `app.js`). Data se ukládají do SharedPreferences přes
+Jedna aktivita (`MainActivity.java`) s WebView, které načte aplikaci z `app/src/main/assets/`:
+`content.js` (dovednosti, lekce a generátory příkladů), `app.js` (úrovně, denní plán,
+obrazovky), `index.html` a `style.css`. Data se ukládají do SharedPreferences přes
 malý JS most, který zároveň obsluhuje vibrace. Žádné knihovny ani oprávnění.
 
 Hru jde vyzkoušet i v prohlížeči: stačí otevřít `app/src/main/assets/index.html`

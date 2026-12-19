@@ -3,72 +3,141 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#11131b">
-<title>Bleskové počty</title>
+<meta name="theme-color" content="#0a0c16">
+<title>Neuro počty</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- ============ DOMŮ ============ -->
-<section class="screen active" id="home">
+<div id="screens">
+
+<!-- ============ TRÉNINK (domů) ============ -->
+<section class="screen tab active" id="home">
   <div class="scroll">
     <div class="wrap">
       <header class="brand">
         <svg class="logo" viewBox="0 0 108 108" aria-hidden="true">
-          <rect width="108" height="108" rx="26" fill="#232737"/>
-          <path d="M58 26 36 58h15l-5 24 26-36H56l6-20z" fill="#ffd23f"/>
+          <rect width="108" height="108" rx="28" fill="#161a2e"/>
+          <polygon points="54.0,32.0 74.9,47.2 66.9,71.8 41.1,71.8 33.1,47.2" fill="none" stroke="#38e1e8" stroke-opacity=".4" stroke-width="1.8"/>
+          <path d="M54 54 54.0 32.0M54 54 74.9 47.2M54 54 66.9 71.8M54 54 41.1 71.8M54 54 33.1 47.2" stroke="#8b6dff" stroke-width="3.4" stroke-linecap="round"/>
+          <g fill="#38e1e8"><circle cx="54.0" cy="32.0" r="5.6"/><circle cx="74.9" cy="47.2" r="5.6"/><circle cx="66.9" cy="71.8" r="5.6"/><circle cx="41.1" cy="71.8" r="5.6"/><circle cx="33.1" cy="47.2" r="5.6"/></g>
+          <circle cx="54" cy="54" r="11" fill="#8b6dff"/>
         </svg>
         <div class="brand-text">
-          <h1>Bleskové počty</h1>
-          <p>Trénink počítání z hlavy</p>
+          <h1>Neuro počty</h1>
+          <p>Posilovna pro počítání z hlavy</p>
         </div>
-        <button class="icon-btn" id="statsBtn" aria-label="Statistiky">
-          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
-        </button>
+        <div class="streak-chip" id="streakChip" title="Dny v řadě"></div>
       </header>
 
-      <section class="card">
-        <h2>Operace</h2>
-        <div class="ops">
-          <button class="op" data-op="add" aria-label="Sčítání">+</button>
-          <button class="op" data-op="sub" aria-label="Odčítání">−</button>
-          <button class="op" data-op="mul" aria-label="Násobení">×</button>
-          <button class="op" data-op="div" aria-label="Dělení">÷</button>
+      <section class="card brain-card">
+        <div class="brain-head">
+          <div>
+            <h2>Neuronová mapa</h2>
+            <p class="hint" id="brainSub"></p>
+          </div>
+          <div class="brain-level"><b id="brainLevel">1,0</b><small>úroveň</small></div>
         </div>
-        <p class="hint" id="opsHint">Můžeš jich vybrat víc – budou se míchat.</p>
+        <div class="brain-map" id="brainMap"></div>
+        <div class="legend" id="brainLegend"></div>
       </section>
 
-      <section class="card">
-        <h2>Obtížnost</h2>
-        <div class="seg" data-setting="diff">
-          <button data-val="easy">Lehká</button>
-          <button data-val="medium">Střední</button>
-          <button data-val="hard">Těžká</button>
-        </div>
-        <p class="hint" id="diffHint"></p>
-      </section>
+      <button class="daily" id="dailyBtn">
+        <span class="daily-icon">
+          <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+        </span>
+        <span class="daily-text">
+          <b id="dailyTitle">Denní trénink</b>
+          <small id="dailySub">20 příkladů na míru · asi 5 minut</small>
+        </span>
+        <span class="daily-arrow">›</span>
+      </button>
 
-      <section class="card">
-        <h2>Režim</h2>
-        <div class="seg" data-setting="mode">
-          <button data-val="sprint">60 s</button>
-          <button data-val="twenty">20 příkladů</button>
-          <button data-val="free">Volně</button>
-        </div>
-        <p class="hint" id="modeHint"></p>
-      </section>
+      <div id="recoCard"></div>
 
-      <label class="switch-row">
-        <span>Vibrace při psaní</span>
-        <input type="checkbox" id="hapticsToggle">
-        <span class="switch" aria-hidden="true"></span>
-      </label>
+      <h3 class="section-title">Mozkové hry</h3>
+      <div class="modes" id="memModes"></div>
+
+      <h3 class="section-title">Závod s časem</h3>
+      <div class="modes">
+        <button class="mode" data-mode="sprint">
+          <span class="mode-ico" style="--c:#38e1e8">⏱</span>
+          <b>Sprint 60 s</b>
+          <small>Kolik stihneš za minutu</small>
+        </button>
+        <button class="mode" data-mode="twenty">
+          <span class="mode-ico" style="--c:#38e1e8">🏁</span>
+          <b>20 příkladů</b>
+          <small>Co nejrychleji, na čas</small>
+        </button>
+      </div>
+
+      <details class="card info">
+        <summary>Jak to trénuje mozek</summary>
+        <p><b>Úroveň podle tebe.</b> Každá dovednost má vlastní úroveň 1–10. Když počítáš rychle a správně, příklady ztěžknou; když chybuješ, uleví se. Držíš se tak na hraně svých možností, kde se mozek učí nejvíc.</p>
+        <p><b>Prokládání.</b> Denní trénink míchá různé typy příkladů. Výzkumy učení opakovaně ukazují, že prokládané procvičování vede k lepšímu dlouhodobému zapamatování než bloky stejných úloh.</p>
+        <p><b>Rozložené opakování.</b> Dovednosti, které jsi dlouho necvičil nebo ve kterých chybuješ, se vracejí častěji.</p>
+        <p><b>Malé dávky denně.</b> Pět minut každý den udělá víc než hodina jednou týdně. Proto se počítají dny v řadě.</p>
+      </details>
     </div>
+  </div>
+</section>
+
+<!-- ============ TRIKY ============ -->
+<section class="screen tab" id="tricks">
+  <div class="scroll">
+    <div class="wrap">
+      <header class="page-head">
+        <h1>Triky a zkratky</h1>
+        <p class="hint">Postupy, které lidé po staletí používali, když neměli kalkulačku. Každý otevřený trik se zařadí do tvého denního tréninku.</p>
+      </header>
+      <div id="trickList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ POKROK ============ -->
+<section class="screen tab" id="progress">
+  <div class="scroll">
+    <div class="wrap" id="progressBody"></div>
+  </div>
+</section>
+
+<!-- ============ LEKCE ============ -->
+<section class="screen" id="lesson">
+  <div class="topbar">
+    <button class="icon-btn" data-back aria-label="Zpět">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="topbar-title" id="lessonCat"></div>
+    <div class="icon-btn-placeholder"></div>
+  </div>
+  <div class="scroll">
+    <div class="wrap" id="lessonBody"></div>
   </div>
   <footer class="footer">
     <div class="wrap">
-      <p class="record-line" id="recordLine"></p>
-      <button class="btn primary big" id="startBtn">Start</button>
+      <button class="btn primary big" id="lessonPractice">Procvičit</button>
+    </div>
+  </footer>
+</section>
+
+<!-- ============ NASTAVENÍ SPRINTU ============ -->
+<section class="screen" id="setup">
+  <div class="topbar">
+    <button class="icon-btn" data-back aria-label="Zpět">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="topbar-title" id="setupTitle"></div>
+    <div class="icon-btn-placeholder"></div>
+  </div>
+  <div class="scroll">
+    <div class="wrap" id="setupBody"></div>
+  </div>
+  <footer class="footer">
+    <div class="wrap">
+      <p class="record-line" id="setupRecord"></p>
+      <button class="btn primary big" id="setupStart">Start</button>
     </div>
   </footer>
 </section>
@@ -77,20 +146,22 @@
 <section class="screen" id="game">
   <div class="topbar">
     <button class="icon-btn" id="pauseBtn" aria-label="Pozastavit">
-      <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
     </button>
-    <div class="timer" id="timer">60</div>
-    <div class="score" id="score">✓ 0</div>
+    <div class="timer" id="timer"></div>
+    <div class="score" id="score"></div>
   </div>
   <div class="progress"><div class="bar" id="bar"></div></div>
 
   <div class="game-body">
     <div class="stage">
-      <div class="streak" id="streak"></div>
+      <div class="feedback" id="feedback"></div>
       <div class="problem" id="problemCard">
+        <div class="problem-cap" id="problemCap"></div>
         <div class="problem-text" id="problemText"></div>
         <div class="answer" id="answer"></div>
       </div>
+      <div class="streak" id="streak"></div>
     </div>
 
     <div class="keypad" id="keypad">
@@ -103,13 +174,13 @@
       <button class="key" data-key="7">7</button>
       <button class="key" data-key="8">8</button>
       <button class="key" data-key="9">9</button>
-      <button class="key fn" data-key="del" aria-label="Smazat">
-        <svg viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12zM17 9l-6 6M11 9l6 6" /></svg>
-      </button>
+      <button class="key fn" data-key="," id="commaKey">,</button>
       <button class="key" data-key="0">0</button>
-      <button class="key fn skip" data-key="skip" aria-label="Přeskočit">
-        <span>Přeskočit</span>
+      <button class="key fn" data-key="del" aria-label="Smazat">
+        <svg viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12zM17 9l-6 6M11 9l6 6"/></svg>
       </button>
+      <button class="key fn skip" data-key="skip" id="skipKey">Nevím</button>
+      <button class="key ok" data-key="ok">OK</button>
     </div>
   </div>
 
@@ -118,7 +189,20 @@
       <h2>Pozastaveno</h2>
       <p class="hint" id="pauseInfo"></p>
       <button class="btn primary" id="resumeBtn">Pokračovat</button>
-      <button class="btn ghost" id="quitBtn">Ukončit hru</button>
+      <button class="btn ghost" id="quitBtn">Ukončit</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="explainOverlay" hidden>
+    <div class="sheet explain">
+      <div class="ex-head">
+        <span class="ex-label" id="exLabel">Správně je</span>
+        <span class="ex-answer" id="exAnswer"></span>
+      </div>
+      <p class="ex-given" id="exGiven"></p>
+      <div class="ex-trick" id="exTrick"></div>
+      <ol class="ex-steps" id="exSteps"></ol>
+      <button class="btn primary" id="exContinue">Pokračovat</button>
     </div>
   </div>
 </section>
@@ -129,10 +213,10 @@
     <div class="wrap">
       <div class="res-head">
         <div class="badge" id="resBadge"></div>
-        <h1 id="resTitle">Hotovo!</h1>
-        <p class="hint" id="resConfig"></p>
+        <h1 id="resTitle"></h1>
+        <p class="hint" id="resSub"></p>
       </div>
-      <div class="big-number" id="resBig">0</div>
+      <div class="big-number" id="resBig"></div>
       <div class="big-label" id="resBigLabel"></div>
       <p class="compare" id="resCompare"></p>
       <div class="tiles" id="resTiles"></div>
@@ -141,26 +225,30 @@
   </div>
   <footer class="footer">
     <div class="wrap row">
-      <button class="btn ghost" id="resMenuBtn">Menu</button>
-      <button class="btn primary" id="resAgainBtn">Hrát znovu</button>
+      <button class="btn ghost" id="resMenuBtn">Hotovo</button>
+      <button class="btn primary" id="resAgainBtn">Znovu</button>
     </div>
   </footer>
 </section>
 
-<!-- ============ STATISTIKY ============ -->
-<section class="screen" id="stats">
-  <div class="topbar">
-    <button class="icon-btn" id="statsBackBtn" aria-label="Zpět">
-      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
-    </button>
-    <div class="topbar-title">Statistiky</div>
-    <div class="icon-btn-placeholder"></div>
-  </div>
-  <div class="scroll">
-    <div class="wrap" id="statsBody"></div>
-  </div>
-</section>
+</div>
 
+<nav class="tabbar" id="tabbar">
+  <button data-tab="home" class="on">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/></svg>
+    <span>Trénink</span>
+  </button>
+  <button data-tab="tricks">
+    <svg viewBox="0 0 24 24"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg>
+    <span>Triky</span>
+  </button>
+  <button data-tab="progress">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    <span>Pokrok</span>
+  </button>
+</nav>
+
+<script src="content.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

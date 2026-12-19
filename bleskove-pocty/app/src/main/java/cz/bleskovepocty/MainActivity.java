@@ -26,7 +26,7 @@ import android.window.OnBackInvokedDispatcher;
  */
 public class MainActivity extends Activity {
 
-    private static final int BG = 0xFF11131B;
+    private static final int BG = 0xFF0A0C16;
 
     private WebView webView;
     private SharedPreferences prefs;
