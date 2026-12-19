@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#11131b">
+<title>Bleskové počty</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ DOMŮ ============ -->
+<section class="screen active" id="home">
+  <div class="scroll">
+    <div class="wrap">
+      <header class="brand">
+        <svg class="logo" viewBox="0 0 108 108" aria-hidden="true">
+          <rect width="108" height="108" rx="26" fill="#232737"/>
+          <path d="M58 26 36 58h15l-5 24 26-36H56l6-20z" fill="#ffd23f"/>
+        </svg>
+        <div class="brand-text">
+          <h1>Bleskové počty</h1>
+          <p>Trénink počítání z hlavy</p>
+        </div>
+        <button class="icon-btn" id="statsBtn" aria-label="Statistiky">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+        </button>
+      </header>
+
+      <section class="card">
+        <h2>Operace</h2>
+        <div class="ops">
+          <button class="op" data-op="add" aria-label="Sčítání">+</button>
+          <button class="op" data-op="sub" aria-label="Odčítání">−</button>
+          <button class="op" data-op="mul" aria-label="Násobení">×</button>
+          <button class="op" data-op="div" aria-label="Dělení">÷</button>
+        </div>
+        <p class="hint" id="opsHint">Můžeš jich vybrat víc – budou se míchat.</p>
+      </section>
+
+      <section class="card">
+        <h2>Obtížnost</h2>
+        <div class="seg" data-setting="diff">
+          <button data-val="easy">Lehká</button>
+          <button data-val="medium">Střední</button>
+          <button data-val="hard">Těžká</button>
+        </div>
+        <p class="hint" id="diffHint"></p>
+      </section>
+
+      <section class="card">
+        <h2>Režim</h2>
+        <div class="seg" data-setting="mode">
+          <button data-val="sprint">60 s</button>
+          <button data-val="twenty">20 příkladů</button>
+          <button data-val="free">Volně</button>
+        </div>
+        <p class="hint" id="modeHint"></p>
+      </section>
+
+      <label class="switch-row">
+        <span>Vibrace při psaní</span>
+        <input type="checkbox" id="hapticsToggle">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+    </div>
+  </div>
+  <footer class="footer">
+    <div class="wrap">
+      <p class="record-line" id="recordLine"></p>
+      <button class="btn primary big" id="startBtn">Start</button>
+    </div>
+  </footer>
+</section>
+
+<!-- ============ HRA ============ -->
+<section class="screen" id="game">
+  <div class="topbar">
+    <button class="icon-btn" id="pauseBtn" aria-label="Pozastavit">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+    </button>
+    <div class="timer" id="timer">60</div>
+    <div class="score" id="score">✓ 0</div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+
+  <div class="game-body">
+    <div class="stage">
+      <div class="streak" id="streak"></div>
+      <div class="problem" id="problemCard">
+        <div class="problem-text" id="problemText"></div>
+        <div class="answer" id="answer"></div>
+      </div>
+    </div>
+
+    <div class="keypad" id="keypad">
+      <button class="key" data-key="1">1</button>
+      <button class="key" data-key="2">2</button>
+      <button class="key" data-key="3">3</button>
+      <button class="key" data-key="4">4</button>
+      <button class="key" data-key="5">5</button>
+      <button class="key" data-key="6">6</button>
+      <button class="key" data-key="7">7</button>
+      <button class="key" data-key="8">8</button>
+      <button class="key" data-key="9">9</button>
+      <button class="key fn" data-key="del" aria-label="Smazat">
+        <svg viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12zM17 9l-6 6M11 9l6 6" /></svg>
+      </button>
+      <button class="key" data-key="0">0</button>
+      <button class="key fn skip" data-key="skip" aria-label="Přeskočit">
+        <span>Přeskočit</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="overlay" id="pauseOverlay" hidden>
+    <div class="sheet">
+      <h2>Pozastaveno</h2>
+      <p class="hint" id="pauseInfo"></p>
+      <button class="btn primary" id="resumeBtn">Pokračovat</button>
+      <button class="btn ghost" id="quitBtn">Ukončit hru</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VÝSLEDEK ============ -->
+<section class="screen" id="results">
+  <div class="scroll">
+    <div class="wrap">
+      <div class="res-head">
+        <div class="badge" id="resBadge"></div>
+        <h1 id="resTitle">Hotovo!</h1>
+        <p class="hint" id="resConfig"></p>
+      </div>
+      <div class="big-number" id="resBig">0</div>
+      <div class="big-label" id="resBigLabel"></div>
+      <p class="compare" id="resCompare"></p>
+      <div class="tiles" id="resTiles"></div>
+      <div id="resLists"></div>
+    </div>
+  </div>
+  <footer class="footer">
+    <div class="wrap row">
+      <button class="btn ghost" id="resMenuBtn">Menu</button>
+      <button class="btn primary" id="resAgainBtn">Hrát znovu</button>
+    </div>
+  </footer>
+</section>
+
+<!-- ============ STATISTIKY ============ -->
+<section class="screen" id="stats">
+  <div class="topbar">
+    <button class="icon-btn" id="statsBackBtn" aria-label="Zpět">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <div class="topbar-title">Statistiky</div>
+    <div class="icon-btn-placeholder"></div>
+  </div>
+  <div class="scroll">
+    <div class="wrap" id="statsBody"></div>
+  </div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
