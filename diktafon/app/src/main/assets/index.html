@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Diktafon</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ================= hlavní obrazovka ================= -->
+<main id="home" class="screen">
+  <header class="bar">
+    <h1>Diktafon</h1>
+    <button class="icon-btn" id="openSettings" aria-label="Nastavení"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+  </header>
+
+  <section class="rec-card" id="recCard">
+    <div class="call-chip hidden" id="callChip"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg><span id="callChipText">Probíhá hovor</span></div>
+    <div class="rec-status" id="recStatus">Připraveno</div>
+    <div class="timer" id="timer">0:00</div>
+    <div class="levels" id="levels" aria-hidden="true"></div>
+    <div class="controls">
+      <button class="round ghost" id="pauseBtn" aria-label="Pozastavit"></button>
+      <button class="big" id="recBtn" aria-label="Nahrávat"></button>
+      <button class="round ghost" id="spacer" aria-hidden="true" tabindex="-1"></button>
+    </div>
+    <div class="hint" id="recHint">Klepni a mluv. Po zastavení se nahrávka sama přepíše.</div>
+    <div class="warn hidden" id="mutedWarn"><b>Nahrává se jen ticho.</b> Telefon během hovoru aplikacím mikrofon ztlumil. Zapni hlasitý odposlech a <button id="mutedHelp">službu přístupnosti</button>.</div>
+  </section>
+
+  <div class="busy hidden" id="busy">
+    <div class="t">
+      <div id="busyTitle">Přepisuji…</div>
+      <div class="prog" id="busyProg"><i></i></div>
+    </div>
+    <button class="text-btn" id="busyCancel">Zrušit</button>
+  </div>
+
+  <div class="tip hidden" id="widgetTip">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm12 0h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg>
+    <p><b>Widget na plochu:</b> podrž prst na volném místě plochy → Widgety → Diktafon. Nahrávání pak spustíš jedním klepnutím.</p>
+    <button class="icon-btn" id="tipClose" aria-label="Skrýt tip"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z"/></svg></button>
+  </div>
+
+  <div class="list-head">
+    <h3 id="listTitle">Nahrávky</h3>
+    <button class="chip-btn" id="importBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 4h2v9.2l3.3-3.3 1.4 1.4L12 17l-5.7-5.7 1.4-1.4 3.3 3.3zM5 19h14v2H5z"/></svg>Importovat</button>
+  </div>
+  <input class="search hidden" id="search" type="search" placeholder="Hledat v názvech a přepisech" aria-label="Hledat">
+  <div class="items" id="items"></div>
+</main>
+
+<!-- ================= detail nahrávky ================= -->
+<section id="detail" class="screen sub hidden" aria-label="Nahrávka">
+  <header class="bar">
+    <button class="icon-btn" id="detailBack" aria-label="Zpět"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <h2 id="dTitle">Nahrávka</h2>
+    <button class="icon-btn" id="dRename" aria-label="Přejmenovat"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>
+  </header>
+  <div class="meta-line" id="dMeta"></div>
+
+  <div class="player">
+    <button class="round" id="dPlay" aria-label="Přehrát"></button>
+    <div class="track">
+      <input type="range" id="dSeek" min="0" max="1000" value="0" aria-label="Pozice přehrávání">
+      <div class="times"><span id="dPos">0:00</span><span id="dDur">0:00</span></div>
+    </div>
+  </div>
+
+  <div class="section-title">Přepis</div>
+  <div id="dState" class="state-box hidden"></div>
+  <textarea id="dText" class="transcript hidden" placeholder="Text přepisu…" aria-label="Text přepisu" spellcheck="true"></textarea>
+  <div class="saved" id="dSaved"></div>
+
+  <div class="actions">
+    <button class="act" id="aCopy"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z"/></svg>Kopírovat</button>
+    <button class="act" id="aShareText"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 16a3 3 0 0 0-2 .8l-7.1-4.2a3 3 0 0 0 0-1.4l7-4.1A3 3 0 1 0 15 5c0 .2 0 .5.1.7l-7 4.1a3 3 0 1 0 0 4.4l7.1 4.2-.1.6a3 3 0 1 0 3-3z"/></svg>Sdílet text</button>
+    <button class="act" id="aShareAudio"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>Sdílet zvuk</button>
+    <button class="act danger" id="aDelete"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>Smazat</button>
+  </div>
+  <div class="diag" id="dDiag"></div>
+</section>
+
+<!-- ================= nastavení ================= -->
+<section id="settings" class="screen sub hidden" aria-label="Nastavení">
+  <header class="bar">
+    <button class="icon-btn" id="settingsBack" aria-label="Zpět"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <h2>Nastavení</h2>
+  </header>
+
+  <div class="section-title">Přepis</div>
+  <div class="group">
+    <div class="row">
+      <div class="lbl"><div>Jazyk</div></div>
+      <select id="sLang" aria-label="Jazyk přepisu">
+        <option value="cs-CZ">čeština</option>
+        <option value="sk-SK">slovenština</option>
+        <option value="en-US">angličtina (USA)</option>
+        <option value="en-GB">angličtina (VB)</option>
+        <option value="de-DE">němčina</option>
+        <option value="pl-PL">polština</option>
+        <option value="uk-UA">ukrajinština</option>
+        <option value="ru-RU">ruština</option>
+        <option value="vi-VN">vietnamština</option>
+        <option value="es-ES">španělština</option>
+        <option value="fr-FR">francouzština</option>
+        <option value="it-IT">italština</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="lbl"><div>Přepsat hned po nahrání</div><small>Jinak tlačítkem Přepsat v detailu nahrávky.</small></div>
+      <button class="switch" role="switch" data-key="autoTranscribe" aria-label="Přepsat hned po nahrání"></button>
+    </div>
+    <div class="row">
+      <div class="lbl"><div>Přepisovat v telefonu</div><small id="modelInfo">Bez internetu, když je stažený jazyk.</small></div>
+      <button class="switch" role="switch" data-key="offline" aria-label="Přepisovat v telefonu"></button>
+    </div>
+    <div class="row hidden" id="modelRow">
+      <div class="lbl"><div id="modelText">Jazyk pro přepis v telefonu</div><small>Stahuje systém na pozadí, obvykle přes Wi-Fi.</small></div>
+      <button class="small-btn" id="modelBtn">Stáhnout</button>
+    </div>
+  </div>
+
+  <div class="section-title">Hovory</div>
+  <div class="group">
+    <div class="row">
+      <div class="lbl"><div>Nabídnout nahrání hovoru</div><small>Při hovoru se objeví oznámení s tlačítkem Nahrát hovor.</small></div>
+      <button class="switch" role="switch" data-key="callPrompt" aria-label="Nabídnout nahrání hovoru"></button>
+    </div>
+    <div class="row">
+      <div class="lbl"><div>Zastavit po skončení hovoru</div></div>
+      <button class="switch" role="switch" data-key="callAutoStop" aria-label="Zastavit po skončení hovoru"></button>
+    </div>
+    <div class="row">
+      <div class="lbl"><div>Zdroj zvuku při hovoru</div><small>Když se nahrává ticho, zkus jiný.</small></div>
+      <select id="sSource" aria-label="Zdroj zvuku při hovoru">
+        <option value="recognition">rozpoznávání řeči</option>
+        <option value="mic">mikrofon</option>
+        <option value="comm">komunikace</option>
+        <option value="call">hovor (jen některé telefony)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="section-title">Oprávnění</div>
+  <div class="group" id="perms"></div>
+
+  <div class="section-title">Jak nahrát hovor</div>
+  <div class="group"><div class="note">
+    <ol>
+      <li>Zapni výše <b>službu přístupnosti</b> Diktafonu. Na Androidu 13 a novějším bývá šedá: otevři <b>Informace o aplikaci → ⋮ → Povolit omezená nastavení</b> a pak ji zapni.</li>
+      <li>Během hovoru zapni <b>hlasitý odposlech</b>, ať je slyšet i druhá strana.</li>
+      <li>Klepni na <b>Nahrát hovor</b> v oznámení, na widget nebo tady v aplikaci. Na obrazovce se ukáže ● REC; klepnutím na něj nahrávání zastavíš.</li>
+      <li>Když nahrávka obsahuje jen ticho, tvůj telefon nahrávání hovorů aplikacím nedovolí. Nahraj hovor <b>vestavěným nahráváním v telefonu</b> (Samsung, Xiaomi, Google Telefon…) a nahrávku pošli přes <b>Sdílet → Přepsat v Diktafonu</b>.</li>
+    </ol>
+  </div></div>
+
+  <div class="section-title">Soukromí a pravidla</div>
+  <div class="group"><div class="note">
+    <p>Nahrávky a přepisy zůstávají jen v telefonu. Diktafon nemá přístup k internetu a nic nezálohuje.</p>
+    <p>Přepis dělá služba rozpoznávání řeči v telefonu (obvykle od Googlu). Když není stažený jazyk pro přepis v telefonu, může služba poslat zvuk ke zpracování na své servery.</p>
+    <p>Nahrát hovor, kterého se účastníš, pro vlastní potřebu je v Česku obecně v pořádku. Zveřejnit nebo předat záznam dál bez souhlasu druhé strany už v pořádku být nemusí. Nejjistější je druhou stranu upozornit.</p>
+    <p>Minuta nahrávky zabere asi 1,9 MB, hodina asi 115 MB.</p>
+  </div></div>
+
+  <div class="section-title">Diagnostika</div>
+  <div class="group"><div class="note" id="diag"></div></div>
+  <div class="ver" id="ver"></div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

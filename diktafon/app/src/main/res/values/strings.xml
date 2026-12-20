@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Diktafon</string>
+    <string name="share_label">Přepsat v Diktafonu</string>
+    <string name="a11y_label">Diktafon – nahrávání hovorů</string>
+    <string name="a11y_desc">Umožní Diktafonu používat mikrofon během telefonního hovoru, pozná začátek a konec hovoru a ukáže malý ukazatel ● REC. Obsah obrazovky ani psaní nečte.</string>
+    <string name="widget_label">Diktafon</string>
+    <string name="widget_desc">Nahrávání jedním klepnutím, stopky a poslední přepis</string>
+
+    <string name="ch_rec">Nahrávání a přepis</string>
+    <string name="ch_call">Nabídka nahrání hovoru</string>
+    <string name="ch_info">Upozornění</string>
+
+    <string name="record">Nahrávat</string>
+    <string name="stop">Zastavit</string>
+    <string name="pause">Pozastavit</string>
+    <string name="resume">Pokračovat</string>
+    <string name="cancel">Zrušit</string>
+
+    <string name="st_rec">Nahrávám</string>
+    <string name="st_rec_call">Nahrávám hovor</string>
+    <string name="st_paused">Pozastaveno</string>
+    <string name="st_muted">Mikrofon je ztlumený</string>
+    <string name="st_transcribing">Přepisuji nahrávku</string>
+    <string name="st_converting">Převádím soubor</string>
+
+    <string name="muted_hint">Telefon posílá jen ticho. Zapni hlasitý odposlech a službu přístupnosti Diktafonu.</string>
+    <string name="speaker_hint">Pro zachycení obou stran zapni hlasitý odposlech.</string>
+    <string name="need_mic">Diktafon nemá povolený mikrofon. Otevři aplikaci a povol ho.</string>
+    <string name="mic_failed">Mikrofon se nepodařilo spustit</string>
+    <string name="mic_denied">Bez mikrofonu nejde nahrávat. Povol ho v Nastavení → Aplikace → Diktafon → Oprávnění.</string>
+    <string name="no_space">V telefonu dochází místo, nahrávání skončilo.</string>
+    <string name="import_failed">Soubor se nepodařilo převést</string>
+
+    <string name="call_prompt_title">Probíhá hovor</string>
+    <string name="call_prompt_text">Klepnutím spustíš nahrávání hovoru.</string>
+    <string name="call_prompt_action">Nahrát hovor</string>
+
+    <string name="pill_rec">REC</string>
+    <string name="pill_desc">Nahrává se hovor. Klepnutím zastavíš.</string>
+
+    <string name="w_transcribing">Přepisuji %1$d %%</string>
+    <string name="w_call">Hovor – nahrát</string>
+    <string name="w_need_mic">Povolit mikrofon</string>
+    <string name="w_empty_sub">Zatím žádná nahrávka</string>
+    <string name="w_empty">Poslední přepis se ukáže tady.</string>
+    <string name="w_snip_rec">Nahrává se…</string>
+    <string name="w_snip_running">Přepis probíhá…</string>
+    <string name="w_snip_error">Přepis se nezdařil: %1$s</string>
+    <string name="w_snip_none">Bez přepisu</string>
+
+    <string name="play_failed">Nahrávku nejde přehrát</string>
+    <string name="share_audio">Sdílet nahrávku</string>
+    <string name="share_text">Sdílet přepis</string>
+    <string name="copied">Zkopírováno</string>
+    <string name="no_picker">Výběr souborů v telefonu chybí</string>
+</resources>
