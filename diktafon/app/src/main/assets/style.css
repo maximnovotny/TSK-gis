@@ -126,7 +126,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 .transcript:focus { border-color: var(--line); }
 .state-box { background: var(--card); border-radius: 16px; padding: 16px; font-size: 15px; }
 .state-box p { margin: 0 0 12px; color: #C9D1DD; }
-.state-box p.err { color: #FF9AA1; }
+.state-box p.err { color: #FF9AA1; white-space: pre-line; }
 .state-box small { display: block; color: var(--muted); margin-top: 8px; font-size: 13px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--blue); color: #fff; font-weight: 600; font-size: 15px; }
 .btn.red { background: var(--red); }

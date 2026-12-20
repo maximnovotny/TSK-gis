@@ -18,7 +18,7 @@ Android diktafon s widgetem na plochu, přepisem řeči na text a nahráváním 
 
 Jsou dvě verze. Obě mají stejný podpis i data, takže jde kdykoli přejít z jedné na druhou.
 
-| | `Diktafon-1.2.apk` | `Diktafon-1.2-plna.apk` |
+| | `Diktafon-1.3.apk` | `Diktafon-1.3-plna.apk` |
 |---|---|---|
 | Diktát, přepis, widget, dlaždice, import | ano | ano |
 | Automatický přepis nahrávek z aplikace Telefon | ano | ano |
@@ -27,7 +27,7 @@ Jsou dvě verze. Obě mají stejný podpis i data, takže jde kdykoli přejít z
 
 ### Základní verze (doporučená)
 
-1. Stáhni `Diktafon-1.2.apk` do telefonu a otevři ho. Povol instalaci z tohoto zdroje.
+1. Stáhni `Diktafon-1.3.apk` do telefonu a otevři ho. Povol instalaci z tohoto zdroje.
 2. Když se Play Protect zeptá, zvol *Instalovat i tak* (případně *Další podrobnosti → Instalovat i tak*).
 3. Při prvním nahrávání povol mikrofon a oznámení.
 4. Widget přidáš takto: podrž prst na volném místě plochy → *Widgety* → *Diktafon*.
@@ -42,7 +42,7 @@ Google Play Protect blokuje instalaci ze souboru u aplikací se službou příst
 3. Do počítače nainstaluj [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) a telefon připoj kabelem. Na telefonu potvrď *Povolit ladění USB*.
 4. V příkazové řádce ve složce s APK spusť:
    ```
-   adb install -r Diktafon-1.2-plna.apk
+   adb install -r Diktafon-1.3-plna.apk
    ```
 5. *Ladění přes USB* pak můžeš zase vypnout.
 
@@ -101,7 +101,8 @@ Omezení:
 
 - Aplikace pošle nahrávku systémové službě rozpoznávání řeči. Nejdřív zkusí přepis v telefonu (offline), pak výchozí službu, a pokud služba neumí delší soubor najednou, přepisuje ho po částech.
 - Jazyk pro přepis bez internetu stáhneš v *Nastavení → Přepisovat v telefonu → Stáhnout*. Dokud stažený není, může služba poslat zvuk na servery Googlu.
-- Když přepis selže, detail nahrávky ukáže důvod a kód chyby a jde zkusit znovu. Dole v *Nastavení → Diagnostika* je model telefonu, verze Androidu a použitá služba. To se hodí při hlášení chyby.
+- Když výchozí služba přepis souboru neumí (na některých telefonech *Rozpoznávání řeči od Googlu* spadne s kódem 11), zkusí Diktafon další nainstalované služby, nejdřív aplikaci Google.
+- Když přepis selže, detail nahrávky ukáže důvod, kód chyby a co všechno se zkoušelo. Přepis jde spustit znovu. Dole v *Nastavení → Diagnostika* je model telefonu, verze Androidu a použitá služba. To se hodí při hlášení chyby.
 
 Nahrávky se ukládají jako WAV 16 kHz mono: minuta zabere asi 1,9 MB, hodina asi 115 MB.
 

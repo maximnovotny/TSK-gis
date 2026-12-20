@@ -1,8 +1,10 @@
 package cz.diktafon;
 
 import android.annotation.TargetApi;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -11,6 +13,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
+import android.speech.RecognitionService;
 import android.speech.RecognitionSupport;
 import android.speech.RecognitionSupportCallback;
 import android.speech.RecognizerIntent;
@@ -25,7 +28,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -56,8 +61,12 @@ final class Transcriber {
     private final Callback cb;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final StringBuilder text = new StringBuilder();
-    /** Kroky: {0 = v zařízení / 1 = výchozí služba, 1 = segmentovaně / 0 = po částech}. */
+    /** Kroky: {0 = v zařízení / 1 = výchozí služba / 2+ = další služba z others, 1 = segmentovaně / 0 = po částech}. */
     private final List<int[]> plan = new ArrayList<>();
+    /** Další nainstalované služby rozpoznávání (záloha, když výchozí selže). */
+    private final List<ComponentName> others;
+    /** Poslední chyba každé vyzkoušené služby (pro hlášení). */
+    private final Map<String, Integer> tried = new LinkedHashMap<>();
     private final Locale locale;
 
     private int step = -1, session, lastErr, stuck;
@@ -83,6 +92,11 @@ final class Transcriber {
                 plan.add(new int[]{1, 1});
                 plan.add(new int[]{1, 0});
             }
+        }
+        others = Build.VERSION.SDK_INT >= 33 ? otherServices(ctx) : new ArrayList<>();
+        for (int k = 0; k < others.size(); k++) {
+            plan.add(new int[]{2 + k, 1});
+            plan.add(new int[]{2 + k, 0});
         }
     }
 
@@ -128,7 +142,7 @@ final class Transcriber {
         if (step >= plan.size()) {
             String why = errorText(lastErr);
             if (text.length() > 0) finish("Přepis nemusí být úplný: " + why);
-            else fail(why, lastErr);
+            else fail(why + report(), lastErr);
             return;
         }
         startSession();
@@ -140,6 +154,37 @@ final class Transcriber {
 
     private boolean onDevice() {
         return plan.get(step)[0] == 0;
+    }
+
+    private String engineName(int e) {
+        if (e == 0) return "v zařízení";
+        if (e == 1) return "výchozí služba " + servicePackage(ctx);
+        return "služba (" + others.get(e - 2).getPackageName() + ")";
+    }
+
+    private void err(int code) {
+        lastErr = code;
+        if (step >= 0 && step < plan.size()) tried.put(engineName(plan.get(step)[0]), code);
+    }
+
+    /** Doplněk chybové hlášky: co všechno se zkoušelo a jak to dopadlo. */
+    private String report() {
+        StringBuilder b = new StringBuilder();
+        if (tried.size() > 1) {
+            b.append("\nZkoušeno: ");
+            boolean first = true;
+            for (Map.Entry<String, Integer> e : tried.entrySet()) {
+                if (!first) b.append(" · ");
+                first = false;
+                b.append(e.getKey()).append(" – ").append(shortError(e.getValue()));
+            }
+            b.append('.');
+        }
+        Integer dev = tried.get(engineName(0));
+        if (dev != null && dev == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+            b.append("\nPomoct může stažení jazyka: Nastavení → Přepisovat v telefonu → Stáhnout, pak Zkusit znovu.");
+        }
+        return b.toString();
     }
 
     /** Pokračuje po částech stejnou službou od pozice pos. */
@@ -160,24 +205,27 @@ final class Transcriber {
     @TargetApi(33) // volá se jen z nextStep(), kam se bez Androidu 13 nedojde (viz start())
     private void startSession() {
         boolean seg = segmented(), dev = onDevice();
-        engine = (dev ? "v zařízení" : "výchozí služba " + servicePackage(ctx)) + (seg ? "" : ", po částech");
+        int eng = plan.get(step)[0];
+        engine = engineName(eng) + (seg ? "" : ", po částech");
         ParcelFileDescriptor[] p;
         try {
             p = ParcelFileDescriptor.createPipe();
         } catch (IOException e) {
-            lastErr = SpeechRecognizer.ERROR_CLIENT;
+            err(SpeechRecognizer.ERROR_CLIENT);
             nextStep(true);
             return;
         }
         readFd = p[0];
         try {
-            rec = dev ? SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) : SpeechRecognizer.createSpeechRecognizer(ctx);
+            rec = dev ? SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+                    : eng == 1 ? SpeechRecognizer.createSpeechRecognizer(ctx)
+                    : SpeechRecognizer.createSpeechRecognizer(ctx, others.get(eng - 2));
         } catch (RuntimeException e) {
             try {
                 p[1].close();
             } catch (IOException ignored) {
             }
-            lastErr = SpeechRecognizer.ERROR_CLIENT;
+            err(SpeechRecognizer.ERROR_CLIENT);
             nextStep(true);
             return;
         }
@@ -199,7 +247,7 @@ final class Transcriber {
         try {
             rec.startListening(i);
         } catch (RuntimeException e) {
-            lastErr = SpeechRecognizer.ERROR_CLIENT;
+            err(SpeechRecognizer.ERROR_CLIENT);
             nextStep(true);
             return;
         }
@@ -344,7 +392,7 @@ final class Transcriber {
 
     private void sessionError(int code) {
         lastEvent = SystemClock.elapsedRealtime();
-        lastErr = code;
+        err(code);
         Writer w = writer;
         boolean noSpeech = code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
         if (segmented()) {
@@ -512,6 +560,64 @@ final class Transcriber {
         return i;
     }
 
+    /**
+     * Ostatní služby rozpoznávání kromě výchozí, aplikace Google jako první.
+     * Výchozí služba (často Rozpoznávání řeči od Googlu) na některých telefonech přepis souboru neumí.
+     */
+    @SuppressWarnings("deprecation")
+    static List<ComponentName> otherServices(Context c) {
+        List<ComponentName> out = new ArrayList<>();
+        ComponentName def = null;
+        try {
+            String s = Settings.Secure.getString(c.getContentResolver(), "voice_recognition_service");
+            if (s != null && !s.isEmpty()) def = ComponentName.unflattenFromString(s);
+        } catch (RuntimeException ignored) {
+        }
+        List<ResolveInfo> list;
+        try {
+            list = c.getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), 0);
+        } catch (RuntimeException e) {
+            return out;
+        }
+        for (ResolveInfo ri : list) {
+            if (ri.serviceInfo == null || !ri.serviceInfo.exported && !c.getPackageName().equals(ri.serviceInfo.packageName)) continue;
+            ComponentName cn = new ComponentName(ri.serviceInfo.packageName, ri.serviceInfo.name);
+            if (cn.equals(def) || c.getPackageName().equals(cn.getPackageName())) continue;
+            if (GOOGLE_APP.equals(cn.getPackageName())) out.add(0, cn);
+            else out.add(cn);
+        }
+        while (out.size() > 3) out.remove(out.size() - 1);
+        return out;
+    }
+
+    private static final String GOOGLE_APP = "com.google.android.googlequicksearchbox";
+
+    /** Krátký popis chyby do přehledu vyzkoušených služeb. */
+    private static String shortError(int code) {
+        switch (code) {
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+            case SpeechRecognizer.ERROR_NETWORK:
+                return "bez sítě (" + code + ")";
+            case SpeechRecognizer.ERROR_SERVER_DISCONNECTED:
+                return "spadla (11)";
+            case SpeechRecognizer.ERROR_CLIENT:
+                return "odmítla soubor (5)";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                return "neumí češtinu (12)";
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                return "jazyk nestažen (13)";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+            case SpeechRecognizer.ERROR_NO_MATCH:
+                return "nic nerozpoznala";
+            case STALL:
+                return "nečte soubor";
+            case TIMEOUT:
+                return "neodpověděla";
+            default:
+                return "kód " + code;
+        }
+    }
+
     /** Balíček výchozí služby rozpoznávání (pro diagnostiku). */
     static String servicePackage(Context c) {
         try {
@@ -545,8 +651,9 @@ final class Transcriber {
         switch (code) {
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
             case SpeechRecognizer.ERROR_NETWORK:
-            case SpeechRecognizer.ERROR_SERVER_DISCONNECTED:
                 return "Chyba sítě – přepis online potřebuje internet (kód " + code + ").";
+            case SpeechRecognizer.ERROR_SERVER_DISCONNECTED:
+                return "Služba rozpoznávání řeči se při přepisu souboru odpojila (kód 11).";
             case SpeechRecognizer.ERROR_AUDIO:
                 return "Služba rozpoznávání nepřečetla zvuk (kód 3).";
             case SpeechRecognizer.ERROR_SERVER:

@@ -566,6 +566,12 @@ public class MainActivity extends Activity {
             Store.put(o, "recognizer", SpeechRecognizer.isRecognitionAvailable(MainActivity.this));
             Store.put(o, "onDevice", Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(MainActivity.this));
             Store.put(o, "service", Transcriber.servicePackage(MainActivity.this));
+            StringBuilder others = new StringBuilder();
+            for (android.content.ComponentName cn : Transcriber.otherServices(MainActivity.this)) {
+                if (others.length() > 0) others.append(", ");
+                others.append(cn.getPackageName());
+            }
+            Store.put(o, "others", others.toString());
             Store.put(o, "device", Build.MANUFACTURER + " " + Build.MODEL);
             return o.toString();
         }

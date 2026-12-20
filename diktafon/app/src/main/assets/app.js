@@ -461,6 +461,7 @@
     const v = ANDROID[perms.sdk] || '?';
     let d = 'Telefon: ' + esc(perms.device || '?') + ' · Android ' + v + ' (API ' + esc(perms.sdk) + ')<br>';
     d += 'Rozpoznávání řeči: ' + (perms.recognizer ? 'ano ' + esc(perms.service || '') : '<b>nenalezeno</b> – nainstaluj nebo zapni aplikaci Google') + '<br>';
+    if (perms.others) d += 'Záložní služby: ' + esc(perms.others) + '<br>';
     d += 'Přepis v telefonu: ' + (perms.onDevice ? 'podporován' : 'nepodporován');
     if (perms.sdk < 33) d += '<br><b>Přepis nahrávek potřebuje Android 13 nebo novější.</b> Nahrávat a sdílet jde i tak.';
     $('diag').innerHTML = d;
@@ -618,7 +619,7 @@
         text: 'Na schůzce probrat rozpočet na třetí čtvrtletí. Zeptat se Petry na termín dodání podkladů. Navrhnout přesun prezentace na čtvrtek.' },
       { id: 'a2', title: 'Hovor 19. 12. 16:05', file: 'a2.wav', created: t0 - 20 * H, durMs: 412000, kind: 'call', status: 'done', engine: 'výchozí služba (com.google.android.as)',
         text: 'Dobrý den, volám kvůli té objednávce. Ano, dorazí v pondělí mezi osmou a desátou. Dobře, děkuji, na shledanou.' },
-      { id: 'a3', title: 'Hlasová zpráva', file: 'a3.wav', created: t0 - 50 * H, durMs: 27000, kind: 'import', status: 'error', text: '', err: 'Služba rozpoznávání odmítla přepis souboru (kód 5).' },
+      { id: 'a3', title: 'Hlasová zpráva', file: 'a3.wav', created: t0 - 50 * H, durMs: 27000, kind: 'import', status: 'error', text: '', err: 'Služba rozpoznávání řeči se při přepisu souboru odpojila (kód 11).\nZkoušeno: v zařízení – jazyk nestažen (13) · výchozí služba (com.google.android.tts) – spadla (11) · služba (com.google.android.googlequicksearchbox) – spadla (11).\nPomoct může stažení jazyka: Nastavení → Přepisovat v telefonu → Stáhnout, pak Zkusit znovu.' },
       { id: 'a4', title: 'Nákup', file: 'a4.wav', created: t0 - 400 * H, durMs: 9000, kind: 'dict', status: 'none', text: '' },
     ];
     if (!q.has('empty')) items.splice(1, 0, { id: 'c1', title: 'Hovor: Jan Novák', file: '', src: 'content://media/external/audio/media/77', created: t0 - 2 * H, durMs: 254000, kind: 'call', status: 'done', auto: true, engine: 'v zařízení',
@@ -626,7 +627,7 @@
     let rev = 1, rec = null, busy = null, prog = 0, player = null, imports = 0;
     const ci = { perm: q.has('ci'), on: q.has('ci'), battery: false, tile: q.has('tile') };
     const set = { lang: 'cs-CZ', autoTranscribe: true, offline: true, callPrompt: true, callAutoStop: true, callSource: 'recognition' };
-    const perm = { mic: !q.has('nomic'), notif: true, phone: false, a11yAvail: !q.has('lite'), a11y: q.has('a11y'), a11yRunning: false, sdk: +(q.get('sdk') || 35), recognizer: true, onDevice: true, service: '(com.google.android.as)', device: 'Google Pixel 8' };
+    const perm = { mic: !q.has('nomic'), notif: true, phone: false, a11yAvail: !q.has('lite'), others: 'com.google.android.googlequicksearchbox', a11y: q.has('a11y'), a11yRunning: false, sdk: +(q.get('sdk') || 35), recognizer: true, onDevice: true, service: '(com.google.android.as)', device: 'Google Pixel 8' };
     const bump = () => { rev++; };
     const get = (id) => items.find((x) => x.id === id);
     if (q.has('rec') || q.has('callrec')) rec = { mode: q.has('callrec') ? 'call' : 'dict', start: t0 - 67000, paused: q.has('paused'), id: null };
@@ -701,7 +702,7 @@
       transcribeLastCall() { setTimeout(() => window.onLastCall && window.onLastCall('exists:c1'), 100); },
       openBattery() { ci.battery = true; setTimeout(() => window.onPerms && window.onPerms(), 200); },
       addTile() { setTimeout(() => window.onTileAdded && window.onTileAdded(2), 200); ci.tile = true; return perm.sdk >= 33; },
-      version: () => '1.2 (náhled)',
+      version: () => '1.3 (náhled)',
     };
   }
 })();
