@@ -552,7 +552,7 @@
     const T = {
       installed: L + ': staženo, přepis funguje i bez internetu.',
       pending: L + ': stahuje se…',
-      available: L + ': zatím nestaženo, do té doby se přepisuje online.',
+      available: o.via === 'default' ? L + ': zatím nestaženo. Na některých telefonech přepis nahrávek funguje jen se staženým jazykem.' : L + ': zatím nestaženo, do té doby se přepisuje online.',
       unsupported: L + ': přepis bez internetu telefon neumí, použije se online služba.',
       unavailable: 'Telefon přepis bez internetu nepodporuje, použije se online služba.',
       error: 'Stav přepisu bez internetu se nepodařilo zjistit' + (o.code ? ' (kód ' + o.code + ')' : '') + '.',
@@ -690,7 +690,7 @@
       askPhone() { perm.phone = true; setTimeout(() => window.onPerms && window.onPerms(), 100); },
       openA11y() { perm.a11y = true; setTimeout(() => window.onPerms && window.onPerms(), 300); },
       openAppInfo() {},
-      checkModel() { setTimeout(() => window.onModel && window.onModel({ state: q.get('model') || 'available' }), 200); },
+      checkModel() { setTimeout(() => window.onModel && window.onModel({ state: q.get('model') || 'available', via: q.get('via') || 'device' }), 200); },
       downloadModel: () => true,
       importFile() {
         imports = 1; bump();
@@ -702,7 +702,7 @@
       transcribeLastCall() { setTimeout(() => window.onLastCall && window.onLastCall('exists:c1'), 100); },
       openBattery() { ci.battery = true; setTimeout(() => window.onPerms && window.onPerms(), 200); },
       addTile() { setTimeout(() => window.onTileAdded && window.onTileAdded(2), 200); ci.tile = true; return perm.sdk >= 33; },
-      version: () => '1.3 (náhled)',
+      version: () => '1.4 (náhled)',
     };
   }
 })();

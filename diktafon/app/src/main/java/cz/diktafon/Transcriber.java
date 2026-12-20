@@ -61,13 +61,17 @@ final class Transcriber {
     private final Callback cb;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final StringBuilder text = new StringBuilder();
-    /** Kroky: {0 = v zařízení / 1 = výchozí služba / 2+ = další služba z others, 1 = segmentovaně / 0 = po částech}. */
+    /**
+     * Kroky: {0 = v zařízení / 1 = výchozí služba / 2+ = další služba z others,
+     *         1 = segmentovaně / 0 = po částech, 1 = výchozí služba v režimu offline}.
+     */
     private final List<int[]> plan = new ArrayList<>();
     /** Další nainstalované služby rozpoznávání (záloha, když výchozí selže). */
     private final List<ComponentName> others;
     /** Poslední chyba každé vyzkoušené služby (pro hlášení). */
     private final Map<String, Integer> tried = new LinkedHashMap<>();
     private final Locale locale;
+    private final boolean preferOffline;
 
     private int step = -1, session, lastErr, stuck;
     private long total, pos, speechEndAt = -1, segWritten = -1, lastEvent;
@@ -83,20 +87,21 @@ final class Transcriber {
         this.lang = lang;
         this.cb = cb;
         this.locale = Locale.forLanguageTag(lang);
+        this.preferOffline = preferOffline;
         if (Build.VERSION.SDK_INT >= 33) {
             if (preferOffline && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
-                plan.add(new int[]{0, 1});
-                plan.add(new int[]{0, 0});
+                plan.add(new int[]{0, 1, 0});
+                plan.add(new int[]{0, 0, 0});
             }
             if (SpeechRecognizer.isRecognitionAvailable(ctx)) {
-                plan.add(new int[]{1, 1});
-                plan.add(new int[]{1, 0});
+                plan.add(new int[]{1, 1, 0});
+                plan.add(new int[]{1, 0, 0});
             }
         }
         others = Build.VERSION.SDK_INT >= 33 ? otherServices(ctx) : new ArrayList<>();
         for (int k = 0; k < others.size(); k++) {
-            plan.add(new int[]{2 + k, 1});
-            plan.add(new int[]{2 + k, 0});
+            plan.add(new int[]{2 + k, 1, 0});
+            plan.add(new int[]{2 + k, 0, 0});
         }
     }
 
@@ -120,9 +125,56 @@ final class Transcriber {
             main.post(() -> {
                 if (finished) return;
                 if (peak >= 0 && peak < 120) fail("Nahrávka je tichá – telefon mikrofon během hovoru nejspíš ztlumil. Zkus hlasitý odposlech nebo nahrávání hovorů přímo v telefonu.");
-                else nextStep(false);
+                else probeDefault();
             });
         }, "kontrola-ticha").start();
+    }
+
+    /**
+     * Zjistí, jestli má výchozí služba jazyk stažený pro přepis bez internetu (např. Rozpoznávání řeči
+     * od Googlu). Pokud ano, přidá kroky v režimu offline: některé služby přepis souboru umí jen tak.
+     */
+    @TargetApi(33)
+    private void probeDefault() {
+        int at = -1;
+        for (int k = 0; k < plan.size(); k++) if (plan.get(k)[0] == 1) { at = k; break; }
+        if (at < 0) {
+            nextStep(false);
+            return;
+        }
+        final int insertAt = at;
+        final boolean[] done = {false};
+        final SpeechRecognizer[] r = {null};
+        Runnable go = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            if (r[0] != null) r[0].destroy();
+            if (!finished) nextStep(false);
+        };
+        try {
+            r[0] = SpeechRecognizer.createSpeechRecognizer(ctx);
+            r[0].checkRecognitionSupport(intent(lang), ctx.getMainExecutor(), new RecognitionSupportCallback() {
+                @Override
+                public void onSupportResult(RecognitionSupport sup) {
+                    if (!done[0] && has(sup.getInstalledOnDeviceLanguages(), lang)) {
+                        // offline kroky před online, nebo za ně, když uživatel offline přepis vypnul
+                        int pos = Math.min(preferOffline ? insertAt : insertAt + 2, plan.size());
+                        plan.add(pos, new int[]{1, 0, 1});
+                        plan.add(pos, new int[]{1, 1, 1});
+                    }
+                    go.run();
+                }
+
+                @Override
+                public void onError(int error) {
+                    go.run();
+                }
+            });
+        } catch (RuntimeException e) {
+            go.run();
+            return;
+        }
+        main.postDelayed(go, 4000);
     }
 
     /** Zruší přepis; volající dostane onError. */
@@ -136,9 +188,9 @@ final class Transcriber {
 
     private void nextStep(boolean skipEngine) {
         closeSession();
-        int prevEngine = step >= 0 ? plan.get(step)[0] : -1;
+        int prevEngine = step >= 0 ? key(plan.get(step)) : -1;
         step++;
-        while (skipEngine && step < plan.size() && plan.get(step)[0] == prevEngine) step++;
+        while (skipEngine && step < plan.size() && key(plan.get(step)) == prevEngine) step++;
         if (step >= plan.size()) {
             String why = errorText(lastErr);
             if (text.length() > 0) finish("Přepis nemusí být úplný: " + why);
@@ -156,15 +208,20 @@ final class Transcriber {
         return plan.get(step)[0] == 0;
     }
 
-    private String engineName(int e) {
-        if (e == 0) return "v zařízení";
-        if (e == 1) return "výchozí služba " + servicePackage(ctx);
-        return "služba (" + others.get(e - 2).getPackageName() + ")";
+    /** Služba a režim kroku (segmentace stranou). */
+    private static int key(int[] e) {
+        return e[0] * 2 + e[2];
+    }
+
+    private String engineName(int[] e) {
+        if (e[0] == 0) return "v zařízení";
+        if (e[0] == 1) return "výchozí služba " + servicePackage(ctx) + (e[2] == 1 ? " offline" : "");
+        return "služba (" + others.get(e[0] - 2).getPackageName() + ")";
     }
 
     private void err(int code) {
         lastErr = code;
-        if (step >= 0 && step < plan.size()) tried.put(engineName(plan.get(step)[0]), code);
+        if (step >= 0 && step < plan.size()) tried.put(engineName(plan.get(step)), code);
     }
 
     /** Doplněk chybové hlášky: co všechno se zkoušelo a jak to dopadlo. */
@@ -180,8 +237,11 @@ final class Transcriber {
             }
             b.append('.');
         }
-        Integer dev = tried.get(engineName(0));
-        if (dev != null && dev == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+        Integer dev = tried.get("v zařízení");
+        boolean triedOffline = false;
+        for (String k : tried.keySet()) if (k.endsWith(" offline")) triedOffline = true;
+        boolean devLang = dev != null && (dev == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || dev == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED);
+        if (!triedOffline && (devLang || tried.containsValue(SpeechRecognizer.ERROR_SERVER_DISCONNECTED))) {
             b.append("\nPomoct může stažení jazyka: Nastavení → Přepisovat v telefonu → Stáhnout, pak Zkusit znovu.");
         }
         return b.toString();
@@ -195,9 +255,10 @@ final class Transcriber {
             return;
         }
         if (segmented()) {
-            plan.set(step, new int[]{plan.get(step)[0], 0});
+            int[] cur = plan.get(step);
+            plan.set(step, new int[]{cur[0], 0, cur[2]});
             // odstraní případný následující stejný krok po částech
-            if (step + 1 < plan.size() && plan.get(step + 1)[0] == plan.get(step)[0] && plan.get(step + 1)[1] == 0) plan.remove(step + 1);
+            if (step + 1 < plan.size() && key(plan.get(step + 1)) == key(cur) && plan.get(step + 1)[1] == 0) plan.remove(step + 1);
         }
         startSession();
     }
@@ -206,7 +267,8 @@ final class Transcriber {
     private void startSession() {
         boolean seg = segmented(), dev = onDevice();
         int eng = plan.get(step)[0];
-        engine = engineName(eng) + (seg ? "" : ", po částech");
+        boolean offline = dev || plan.get(step)[2] == 1;
+        engine = engineName(plan.get(step)) + (seg ? "" : ", po částech");
         ParcelFileDescriptor[] p;
         try {
             p = ParcelFileDescriptor.createPipe();
@@ -236,7 +298,7 @@ final class Transcriber {
         i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
         i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT);
         i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, Pcm.RATE);
-        if (dev) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         if (seg) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE);
         speechEndAt = -1;
         segWritten = -1;
@@ -693,51 +755,106 @@ final class Transcriber {
         return false;
     }
 
-    /** Stav offline modelu pro jazyk: installed | pending | available | unsupported | unavailable | error. */
+    /** Stáhnout jazyk do výchozí služby (true), nebo do služby pro přepis v zařízení (false). Nastaví checkModel. */
+    private static volatile boolean modelViaDefault;
+
+    /**
+     * Stav offline modelu pro jazyk: installed | pending | available | unsupported | unavailable | error.
+     * Nejdřív se ptá služby pro přepis v zařízení; když jazyk neumí, zeptá se výchozí služby
+     * (na Pixelu umí češtinu offline jen Rozpoznávání řeči od Googlu).
+     */
     static void checkModel(Context c, String lang, Consumer<String> out) {
+        if (Build.VERSION.SDK_INT < 33) {
+            JSONObject o = new JSONObject();
+            Store.put(o, "state", "unavailable");
+            out.accept(o.toString());
+            return;
+        }
+        boolean dev = SpeechRecognizer.isOnDeviceRecognitionAvailable(c);
+        check(c, lang, dev, first -> {
+            String st = first.optString("state");
+            if (dev && ("installed".equals(st) || "pending".equals(st) || "available".equals(st))) {
+                modelViaDefault = false;
+                out.accept(first.toString());
+                return;
+            }
+            check(c, lang, false, second -> {
+                String st2 = second.optString("state");
+                boolean useSecond = "installed".equals(st2) || "pending".equals(st2) || "available".equals(st2);
+                modelViaDefault = useSecond;
+                out.accept((useSecond || !dev ? second : first).toString());
+            });
+        });
+    }
+
+    @TargetApi(33)
+    private static void check(Context c, String lang, boolean onDevice, Consumer<JSONObject> out) {
         JSONObject o = new JSONObject();
         Store.put(o, "service", servicePackage(c));
         Store.put(o, "sdk", Build.VERSION.SDK_INT);
-        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) {
+        Store.put(o, "via", onDevice ? "device" : "default");
+        if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(c)) {
             Store.put(o, "state", "unavailable");
-            out.accept(o.toString());
+            out.accept(o);
             return;
         }
         final SpeechRecognizer r;
         try {
-            r = SpeechRecognizer.createOnDeviceSpeechRecognizer(c);
+            r = onDevice ? SpeechRecognizer.createOnDeviceSpeechRecognizer(c) : SpeechRecognizer.createSpeechRecognizer(c);
         } catch (RuntimeException e) {
             Store.put(o, "state", "unavailable");
-            out.accept(o.toString());
+            out.accept(o);
             return;
         }
-        r.checkRecognitionSupport(intent(lang), c.getMainExecutor(), new RecognitionSupportCallback() {
-            @Override
-            public void onSupportResult(RecognitionSupport s) {
-                String st = has(s.getInstalledOnDeviceLanguages(), lang) ? "installed"
-                        : has(s.getPendingOnDeviceLanguages(), lang) ? "pending"
-                        : has(s.getSupportedOnDeviceLanguages(), lang) ? "available" : "unsupported";
-                Store.put(o, "state", st);
-                Store.put(o, "online", has(s.getOnlineLanguages(), lang));
-                r.destroy();
-                out.accept(o.toString());
-            }
+        final boolean[] done = {false};
+        Handler h = new Handler(Looper.getMainLooper());
+        Runnable timeout = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            Store.put(o, "state", "error");
+            r.destroy();
+            out.accept(o);
+        };
+        try {
+            r.checkRecognitionSupport(intent(lang), c.getMainExecutor(), new RecognitionSupportCallback() {
+                @Override
+                public void onSupportResult(RecognitionSupport s) {
+                    if (done[0]) return;
+                    done[0] = true;
+                    h.removeCallbacks(timeout);
+                    String st = has(s.getInstalledOnDeviceLanguages(), lang) ? "installed"
+                            : has(s.getPendingOnDeviceLanguages(), lang) ? "pending"
+                            : has(s.getSupportedOnDeviceLanguages(), lang) ? "available" : "unsupported";
+                    Store.put(o, "state", st);
+                    Store.put(o, "online", has(s.getOnlineLanguages(), lang));
+                    r.destroy();
+                    out.accept(o);
+                }
 
-            @Override
-            public void onError(int error) {
-                Store.put(o, "state", "error");
-                Store.put(o, "code", error);
-                r.destroy();
-                out.accept(o.toString());
-            }
-        });
+                @Override
+                public void onError(int error) {
+                    if (done[0]) return;
+                    done[0] = true;
+                    h.removeCallbacks(timeout);
+                    Store.put(o, "state", "error");
+                    Store.put(o, "code", error);
+                    r.destroy();
+                    out.accept(o);
+                }
+            });
+        } catch (RuntimeException e) {
+            timeout.run();
+            return;
+        }
+        h.postDelayed(timeout, 5000);
     }
 
     /** Požádá systém o stažení offline modelu jazyka (stahuje se na pozadí). */
     static boolean downloadModel(Context c, String lang) {
-        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) return false;
+        if (Build.VERSION.SDK_INT < 33) return false;
+        boolean viaDefault = modelViaDefault || !SpeechRecognizer.isOnDeviceRecognitionAvailable(c);
         try {
-            SpeechRecognizer r = SpeechRecognizer.createOnDeviceSpeechRecognizer(c);
+            SpeechRecognizer r = viaDefault ? SpeechRecognizer.createSpeechRecognizer(c) : SpeechRecognizer.createOnDeviceSpeechRecognizer(c);
             r.triggerModelDownload(intent(lang));
             new Handler(Looper.getMainLooper()).postDelayed(r::destroy, 10000);
             return true;
