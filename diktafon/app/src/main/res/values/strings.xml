@@ -2,8 +2,6 @@
 <resources>
     <string name="app_name">Diktafon</string>
     <string name="share_label">Přepsat v Diktafonu</string>
-    <string name="a11y_label">Diktafon – nahrávání hovorů</string>
-    <string name="a11y_desc">Umožní Diktafonu používat mikrofon během telefonního hovoru, pozná začátek a konec hovoru a ukáže malý ukazatel ● REC. Obsah obrazovky ani psaní nečte.</string>
     <string name="widget_label">Diktafon</string>
     <string name="widget_desc">Nahrávání jedním klepnutím, stopky a poslední přepis</string>
 

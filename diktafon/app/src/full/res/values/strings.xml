@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_label">Diktafon – nahrávání hovorů</string>
+    <string name="a11y_desc">Umožní Diktafonu používat mikrofon během telefonního hovoru, pozná začátek a konec hovoru a ukáže malý ukazatel ● REC. Obsah obrazovky ani psaní nečte.</string>
+</resources>

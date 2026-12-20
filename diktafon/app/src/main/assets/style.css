@@ -176,3 +176,7 @@ select { background: var(--card2); color: var(--text); border: 0; border-radius:
 .dialog input { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 12px; padding: 12px; font: inherit; outline: none; margin-bottom: 16px; }
 .dialog .row-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #2E3440; color: var(--text); padding: 11px 18px; border-radius: 12px; font-size: 14px; z-index: 30; max-width: 88%; text-align: center; animation: fade .15s; }
+
+/* standardní verze bez služby přístupnosti */
+.lite .full-only { display: none !important; }
+body:not(.lite) .lite-only { display: none !important; }

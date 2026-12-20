@@ -10,22 +10,49 @@ Android diktafon s widgetem na plochu, přepisem řeči na text a nahráváním 
 - **Automatický přepis hovorů.** Když vestavěná aplikace Telefon uloží nahrávku hovoru, Diktafon ji sám přepíše a pošle oznámení s textem.
 - **Widget na plochu.** Jedno klepnutí spustí nebo zastaví nahrávání. Ukazuje stopky, tlačítko pauzy a poslední přepis. Na výšku 1 řádek je kompaktní, od 2 řádků ukazuje i text.
 - **Přepis řeči.** Po zastavení se nahrávka sama přepíše. Používá systémové rozpoznávání řeči v telefonu (obvykle od Googlu) a pokud je stažený jazyk, přepisuje bez internetu. Text jde upravit, zkopírovat a sdílet.
-- **Hovory.** Při hovoru se objeví oznámení s tlačítkem *Nahrát hovor*. Widget i aplikace hovor poznají samy. Po skončení hovoru se nahrávání zastaví. Při nahrávání je na obrazovce malý ukazatel ● REC a klepnutím na něj nahrávání zastavíš.
+- **Hovory (plná verze).** Při hovoru se objeví oznámení s tlačítkem *Nahrát hovor*. Widget i aplikace hovor poznají samy. Po skončení hovoru se nahrávání zastaví. Při nahrávání je na obrazovce malý ukazatel ● REC a klepnutím na něj nahrávání zastavíš.
 - **Import.** Přepíše i cizí nahrávky: hlasovky z WhatsAppu, nahrávky hovorů z vestavěné aplikace Telefon, m4a, mp3, ogg/opus, amr, wav i zvuk z videa. Stačí *Sdílet → Přepsat v Diktafonu*, nebo tlačítko *Importovat*.
 - **Soukromí.** Aplikace nemá oprávnění k internetu a nic nezálohuje. Nahrávky zůstávají v telefonu.
 
 ## Instalace
 
-1. Stáhni `Diktafon-1.1.apk` do telefonu a otevři ho. Povol instalaci z tohoto zdroje.
-2. Při prvním nahrávání povol mikrofon a oznámení.
-3. Widget přidáš takto: podrž prst na volném místě plochy → *Widgety* → *Diktafon*.
-4. Dlaždici přidáš tlačítkem *Přidat dlaždici* v aplikaci (Android 13+). Na starších verzích: stáhni lištu dvakrát → tužka (*Upravit*) → přetáhni *Diktafon* mezi dlaždice.
+Jsou dvě verze. Obě mají stejný podpis i data, takže jde kdykoli přejít z jedné na druhou.
 
-Novější verzi nainstaluješ přes starou, nahrávky zůstanou. Musí být podepsaná stejným klíčem.
+| | `Diktafon-1.2.apk` | `Diktafon-1.2-plna.apk` |
+|---|---|---|
+| Diktát, přepis, widget, dlaždice, import | ano | ano |
+| Automatický přepis nahrávek z aplikace Telefon | ano | ano |
+| Nahrávání hovoru mikrofonem (služba přístupnosti, ● REC) | ne | ano |
+| Instalace ze souboru v telefonu | ano | **zablokuje Play Protect** |
+
+### Základní verze (doporučená)
+
+1. Stáhni `Diktafon-1.2.apk` do telefonu a otevři ho. Povol instalaci z tohoto zdroje.
+2. Když se Play Protect zeptá, zvol *Instalovat i tak* (případně *Další podrobnosti → Instalovat i tak*).
+3. Při prvním nahrávání povol mikrofon a oznámení.
+4. Widget přidáš takto: podrž prst na volném místě plochy → *Widgety* → *Diktafon*.
+5. Dlaždici přidáš tlačítkem *Přidat dlaždici* v aplikaci (Android 13+). Na starších verzích: stáhni lištu dvakrát → tužka (*Upravit*) → přetáhni *Diktafon* mezi dlaždice.
+
+### Plná verze (jen přes počítač)
+
+Google Play Protect blokuje instalaci ze souboru u aplikací se službou přístupnosti, které nejsou z Obchodu Play. Ukáže hlášku *„Aplikace byla za účelem ochrany zařízení zablokována“* a instalaci nejde povolit. Instalace z počítače přes `adb` tímto blokem neprochází:
+
+1. V telefonu zapni *Možnosti pro vývojáře*: *Nastavení → Informace o telefonu → 7× klepni na Číslo sestavení*.
+2. V *Možnostech pro vývojáře* zapni *Ladění přes USB*.
+3. Do počítače nainstaluj [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) a telefon připoj kabelem. Na telefonu potvrď *Povolit ladění USB*.
+4. V příkazové řádce ve složce s APK spusť:
+   ```
+   adb install -r Diktafon-1.2-plna.apk
+   ```
+5. *Ladění přes USB* pak můžeš zase vypnout.
 
 Potřebuje Android 8 nebo novější. **Přepis nahrávek potřebuje Android 13 nebo novější.** Nahrávat a sdílet jde i na starších verzích.
 
-## Nahrávání hovorů
+Novější verzi nainstaluješ přes starou a nahrávky zůstanou. Musí být podepsaná stejným klíčem.
+
+## Nahrávání hovorů mikrofonem (plná verze)
+
+V základní verzi nahraj hovor vestavěným nahráváním v aplikaci Telefon a zapni automatický přepis (níže).
 
 Od Androidu 10 telefon aplikacím během hovoru mikrofon obvykle ztlumí. Diktafon to obchází službou přístupnosti, stejně jako jiné nahrávače hovorů:
 
@@ -81,12 +108,14 @@ Nahrávky se ukládají jako WAV 16 kHz mono: minuta zabere asi 1,9 MB, hodina a
 ## Sestavení
 
 ```
-ANDROID_HOME=/cesta/k/android-sdk ./gradlew assembleRelease
+ANDROID_HOME=/cesta/k/android-sdk ./gradlew assembleStandardRelease assembleFullRelease
 ```
+
+Verze `standard` nemá službu přístupnosti ani oprávnění ke stavu telefonu. Verze `full` je přidává ze `src/full/AndroidManifest.xml`. Kód je společný, rozdíl se pozná podle `BuildConfig.CALL_A11Y`.
 
 Podpis bere klíč ze souboru `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Soubor ani klíč nejsou v repozitáři. Bez nich se release podepíše ladicím klíčem.
 
-Rozhraní je ve WebView (`app/src/main/assets`) a jde vyzkoušet i v prohlížeči: otevři `index.html`. Bez Androidu se použije napodobený most a ukázková data. Parametry `?rec`, `?callrec&muted`, `?busy`, `?detail=a1`, `?detail=c1`, `?settings`, `?settings&ci`, `?empty`, `?sdk=31` přepínají stavy.
+Rozhraní je ve WebView (`app/src/main/assets`) a jde vyzkoušet i v prohlížeči: otevři `index.html`. Bez Androidu se použije napodobený most a ukázková data. Parametry `?rec`, `?callrec&muted`, `?busy`, `?detail=a1`, `?detail=c1`, `?settings`, `?settings&ci`, `?empty`, `?sdk=31`, `?lite` (základní verze) přepínají stavy.
 
 ## Struktura
 

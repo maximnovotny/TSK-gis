@@ -19,8 +19,8 @@ android {
         applicationId = "cz.diktafon"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -31,6 +31,26 @@ android {
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
             }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // standard: bez služby přístupnosti, Play Protect ho při instalaci ze souboru pustí.
+    // full: se službou přístupnosti pro nahrávání hovorů mikrofonem; instalace přes adb.
+    flavorDimensions += "edice"
+    productFlavors {
+        create("standard") {
+            dimension = "edice"
+            isDefault = true
+            buildConfigField("boolean", "CALL_A11Y", "false")
+        }
+        create("full") {
+            dimension = "edice"
+            versionNameSuffix = " plná"
+            buildConfigField("boolean", "CALL_A11Y", "true")
         }
     }
 

@@ -27,7 +27,7 @@
       <button class="round ghost" id="spacer" aria-hidden="true" tabindex="-1"></button>
     </div>
     <div class="hint" id="recHint">Klepni a mluv. Po zastavení se nahrávka sama přepíše.</div>
-    <div class="warn hidden" id="mutedWarn"><b>Nahrává se jen ticho.</b> Telefon během hovoru aplikacím mikrofon ztlumil. Zapni hlasitý odposlech a <button id="mutedHelp">službu přístupnosti</button>.</div>
+    <div class="warn hidden" id="mutedWarn"><b>Nahrává se jen ticho.</b> Telefon během hovoru aplikacím mikrofon ztlumil. <span class="full-only">Zapni hlasitý odposlech a <button id="mutedHelp">službu přístupnosti</button>.</span><span class="lite-only">Hovor nahraj v aplikaci Telefon, Diktafon ho pak přepíše sám.</span></div>
   </section>
 
   <div class="busy hidden" id="busy">
@@ -40,7 +40,7 @@
 
   <div class="tip hidden" id="tileTip">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm9 0h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm9 0h5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"/></svg>
-    <p><b>Dlaždice v rychlém nastavení:</b> stáhni lištu shora a nahrávání spustíš jedním klepnutím, i během hovoru. <span id="tileHow">Přidáš ji: stáhni lištu dvakrát → tužka (Upravit) → přetáhni Diktafon.</span> <button class="small-btn hidden" id="tileAdd">Přidat dlaždici</button></p>
+    <p><b>Dlaždice v rychlém nastavení:</b> stáhni lištu shora a nahrávání spustíš jedním klepnutím<span class="full-only">, i během hovoru</span>. <span id="tileHow">Přidáš ji: stáhni lištu dvakrát → tužka (Upravit) → přetáhni Diktafon.</span> <button class="small-btn hidden" id="tileAdd">Přidat dlaždici</button></p>
     <button class="icon-btn" id="tileTipClose" aria-label="Skrýt tip"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z"/></svg></button>
   </div>
 
@@ -129,8 +129,8 @@
     </div>
   </div>
 
-  <div class="section-title">Hovory</div>
-  <div class="group">
+  <div class="section-title full-only">Hovory</div>
+  <div class="group full-only">
     <div class="row">
       <div class="lbl"><div>Nabídnout nahrání hovoru</div><small>Při hovoru se objeví oznámení s tlačítkem Nahrát hovor.</small></div>
       <button class="switch" role="switch" data-key="callPrompt" aria-label="Nabídnout nahrání hovoru"></button>
@@ -160,7 +160,15 @@
   <div class="group" id="perms"></div>
 
   <div class="section-title">Jak nahrát hovor</div>
-  <div class="group"><div class="note">
+  <div class="group lite-only"><div class="note">
+    <ol>
+      <li>V aplikaci <b>Telefon</b> zapni nahrávání hovorů (Samsung, Xiaomi, OnePlus, Oppo, Honor…).</li>
+      <li>Výše zapni <b>Automaticky přepisovat</b>. Každou novou nahrávku hovoru Diktafon přepíše sám a pošle oznámení s textem.</li>
+      <li>Nahrávku z jiné aplikace přepíšeš přes <b>Sdílet → Přepsat v Diktafonu</b>.</li>
+    </ol>
+    <p>Mikrofonem tahle verze hovor nenahraje: Android ho aplikacím během hovoru ztlumí. Umí to plná verze se službou přístupnosti, kterou jde nainstalovat jen z počítače (viz návod u aplikace).</p>
+  </div></div>
+  <div class="group full-only"><div class="note">
     <ol>
       <li>Zapni výše <b>službu přístupnosti</b> Diktafonu. Na Androidu 13 a novějším bývá šedá: otevři <b>Informace o aplikaci → ⋮ → Povolit omezená nastavení</b> a pak ji zapni.</li>
       <li>Během hovoru zapni <b>hlasitý odposlech</b>, ať je slyšet i druhá strana.</li>

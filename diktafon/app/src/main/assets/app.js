@@ -88,6 +88,7 @@
   // ------------------------------------------------------------------ stav
   let st = {}, items = [], rev = -1, view = 'home', detailId = null, query = '';
   let settings = parse(A.settings()) || {}, perms = parse(A.perms()) || {}, ci = parse(A.callImport()) || {};
+  document.body.classList.toggle('lite', perms.a11yAvail === false);
   const BARS = 28;
   const hist = new Array(BARS).fill(0);
   const levelsEl = $('levels');
@@ -443,14 +444,16 @@
     const row = (state, title, sub, btn, act) =>
       '<div class="row"><span class="dot ' + state + '"></span><div class="lbl"><div>' + title + '</div>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
       (btn ? '<button class="small-btn" data-perm="' + act + '">' + btn + '</button>' : '') + '</div>';
+    const lite = perms.a11yAvail === false;
+    document.body.classList.toggle('lite', lite);
     let h = '';
     h += row(perms.mic ? 'ok' : 'bad', 'Mikrofon', perms.mic ? 'Povoleno' : 'Bez něj nejde nahrávat.', perms.mic ? '' : 'Povolit', 'mic');
-    h += row(perms.notif ? 'ok' : 'opt', 'Oznámení', perms.notif ? 'Povoleno' : 'Stopky, tlačítko Stop a nabídka nahrát hovor.', perms.notif ? '' : 'Povolit', 'notif');
-    h += row(perms.a11y ? 'ok' : 'opt', 'Služba přístupnosti', perms.a11y ? 'Zapnuto – nahrávání hovorů a ukazatel ● REC' : 'Potřebná pro nahrávání hovorů.', perms.a11y ? '' : 'Zapnout', 'a11y');
-    if (!perms.a11y && perms.sdk >= 33) {
+    h += row(perms.notif ? 'ok' : 'opt', 'Oznámení', perms.notif ? 'Povoleno' : lite ? 'Stopky, tlačítko Stop a hotové přepisy hovorů.' : 'Stopky, tlačítko Stop a nabídka nahrát hovor.', perms.notif ? '' : 'Povolit', 'notif');
+    if (!lite) h += row(perms.a11y ? 'ok' : 'opt', 'Služba přístupnosti', perms.a11y ? 'Zapnuto – nahrávání hovorů a ukazatel ● REC' : 'Potřebná pro nahrávání hovorů.', perms.a11y ? '' : 'Zapnout', 'a11y');
+    if (!lite && !perms.a11y && perms.sdk >= 33) {
       h += row('opt', 'Povolit omezená nastavení', 'Když je služba v nastavení šedá: Informace o aplikaci → ⋮ → Povolit omezená nastavení.', 'Otevřít', 'info');
     }
-    h += row(perms.phone ? 'ok' : 'opt', 'Stav telefonu (volitelné)', perms.phone ? 'Povoleno' : 'Spolehlivěji pozná začátek a konec hovoru. Čísla volajících nečte.', perms.phone ? '' : 'Povolit', 'phone');
+    if (!lite) h += row(perms.phone ? 'ok' : 'opt', 'Stav telefonu (volitelné)', perms.phone ? 'Povoleno' : 'Spolehlivěji pozná začátek a konec hovoru. Čísla volajících nečte.', perms.phone ? '' : 'Povolit', 'phone');
     $('perms').innerHTML = h;
     renderCallImport();
     renderTileGroup();
@@ -623,7 +626,7 @@
     let rev = 1, rec = null, busy = null, prog = 0, player = null, imports = 0;
     const ci = { perm: q.has('ci'), on: q.has('ci'), battery: false, tile: q.has('tile') };
     const set = { lang: 'cs-CZ', autoTranscribe: true, offline: true, callPrompt: true, callAutoStop: true, callSource: 'recognition' };
-    const perm = { mic: !q.has('nomic'), notif: true, phone: false, a11y: q.has('a11y'), a11yRunning: false, sdk: +(q.get('sdk') || 35), recognizer: true, onDevice: true, service: '(com.google.android.as)', device: 'Google Pixel 8' };
+    const perm = { mic: !q.has('nomic'), notif: true, phone: false, a11yAvail: !q.has('lite'), a11y: q.has('a11y'), a11yRunning: false, sdk: +(q.get('sdk') || 35), recognizer: true, onDevice: true, service: '(com.google.android.as)', device: 'Google Pixel 8' };
     const bump = () => { rev++; };
     const get = (id) => items.find((x) => x.id === id);
     if (q.has('rec') || q.has('callrec')) rec = { mode: q.has('callrec') ? 'call' : 'dict', start: t0 - 67000, paused: q.has('paused'), id: null };
@@ -698,7 +701,7 @@
       transcribeLastCall() { setTimeout(() => window.onLastCall && window.onLastCall('exists:c1'), 100); },
       openBattery() { ci.battery = true; setTimeout(() => window.onPerms && window.onPerms(), 200); },
       addTile() { setTimeout(() => window.onTileAdded && window.onTileAdded(2), 200); ci.tile = true; return perm.sdk >= 33; },
-      version: () => '1.1 (náhled)',
+      version: () => '1.2 (náhled)',
     };
   }
 })();

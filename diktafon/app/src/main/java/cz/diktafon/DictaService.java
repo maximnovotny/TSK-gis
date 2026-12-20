@@ -192,6 +192,8 @@ public class DictaService extends Service {
     }
 
     /** @return false, když nešlo zapnout mikrofon (chybí oprávnění). */
+    // Typy služby jsou v hlavním manifestu; lint u verze „full“ čte jen její manifest a hlásí chybu omylem.
+    @SuppressLint("ForegroundServiceType")
     private boolean goForeground(boolean mic) {
         Notification n = buildNotification();
         if (Build.VERSION.SDK_INT < 30) {

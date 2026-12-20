@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Jen kvůli zjištění, že začal a skončil hovor (bez čísla volajícího). -->
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Automatický přepis nahrávek hovorů, které uložila aplikace Telefon (Android 13+). -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -97,18 +96,6 @@
             android:exported="false"
             android:foregroundServiceType="microphone|dataSync|mediaProcessing" />
 
-        <service
-            android:name=".CallService"
-            android:exported="true"
-            android:label="@string/a11y_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/a11y" />
-        </service>
 
         <receiver
             android:name=".DictaWidget"

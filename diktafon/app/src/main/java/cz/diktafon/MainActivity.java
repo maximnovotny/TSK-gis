@@ -559,7 +559,8 @@ public class MainActivity extends Activity {
             Store.put(o, "mic", granted(Manifest.permission.RECORD_AUDIO));
             Store.put(o, "notif", Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS));
             Store.put(o, "phone", granted(Manifest.permission.READ_PHONE_STATE));
-            Store.put(o, "a11y", CallService.enabled(MainActivity.this));
+            Store.put(o, "a11yAvail", BuildConfig.CALL_A11Y);
+            Store.put(o, "a11y", BuildConfig.CALL_A11Y && CallService.enabled(MainActivity.this));
             Store.put(o, "a11yRunning", CallService.instance != null);
             Store.put(o, "sdk", Build.VERSION.SDK_INT);
             Store.put(o, "recognizer", SpeechRecognizer.isRecognitionAvailable(MainActivity.this));
