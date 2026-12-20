@@ -18,7 +18,7 @@ Android diktafon s widgetem na plochu, přepisem řeči na text a nahráváním 
 
 Jsou dvě verze. Obě mají stejný podpis i data, takže jde kdykoli přejít z jedné na druhou.
 
-| | `Diktafon-1.4.apk` | `Diktafon-1.4-plna.apk` |
+| | `Diktafon-1.5.apk` | `Diktafon-1.5-plna.apk` |
 |---|---|---|
 | Diktát, přepis, widget, dlaždice, import | ano | ano |
 | Automatický přepis nahrávek z aplikace Telefon | ano | ano |
@@ -27,7 +27,7 @@ Jsou dvě verze. Obě mají stejný podpis i data, takže jde kdykoli přejít z
 
 ### Základní verze (doporučená)
 
-1. Stáhni `Diktafon-1.4.apk` do telefonu a otevři ho. Povol instalaci z tohoto zdroje.
+1. Stáhni `Diktafon-1.5.apk` do telefonu a otevři ho. Povol instalaci z tohoto zdroje.
 2. Když se Play Protect zeptá, zvol *Instalovat i tak* (případně *Další podrobnosti → Instalovat i tak*).
 3. Při prvním nahrávání povol mikrofon a oznámení.
 4. Widget přidáš takto: podrž prst na volném místě plochy → *Widgety* → *Diktafon*.
@@ -42,7 +42,7 @@ Google Play Protect blokuje instalaci ze souboru u aplikací se službou příst
 3. Do počítače nainstaluj [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) a telefon připoj kabelem. Na telefonu potvrď *Povolit ladění USB*.
 4. V příkazové řádce ve složce s APK spusť:
    ```
-   adb install -r Diktafon-1.4-plna.apk
+   adb install -r Diktafon-1.5-plna.apk
    ```
 5. *Ladění přes USB* pak můžeš zase vypnout.
 
@@ -52,7 +52,7 @@ Novější verzi nainstaluješ přes starou a nahrávky zůstanou. Musí být po
 
 ## Nahrávání hovorů mikrofonem (plná verze)
 
-V základní verzi nahraj hovor vestavěným nahráváním v aplikaci Telefon a zapni automatický přepis (níže).
+V základní verzi nahraj hovor vestavěným nahráváním v aplikaci Telefon a zapni automatický přepis (níže). Když během diktování začne hovor, mikrofon si vezme telefon: nahrávání počká (*Čekám na mikrofon*, čas stojí) a po hovoru pokračuje do stejné nahrávky. Hovor samotný se nenahraje.
 
 Od Androidu 10 telefon aplikacím během hovoru mikrofon obvykle ztlumí. Diktafon to obchází službou přístupnosti, stejně jako jiné nahrávače hovorů:
 

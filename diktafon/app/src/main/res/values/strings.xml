@@ -18,11 +18,11 @@
     <string name="st_rec">Nahrávám</string>
     <string name="st_rec_call">Nahrávám hovor</string>
     <string name="st_paused">Pozastaveno</string>
-    <string name="st_muted">Mikrofon je ztlumený</string>
+    <string name="st_muted">Čekám na mikrofon</string>
     <string name="st_transcribing">Přepisuji nahrávku</string>
     <string name="st_converting">Převádím soubor</string>
 
-    <string name="muted_hint">Telefon posílá jen ticho. Zapni hlasitý odposlech a službu přístupnosti Diktafonu.</string>
+    <string name="muted_hint">Mikrofon má teď hovor. Nahrávání počká a po hovoru pokračuje.</string>
     <string name="speaker_hint">Pro zachycení obou stran zapni hlasitý odposlech.</string>
     <string name="need_mic">Diktafon nemá povolený mikrofon. Otevři aplikaci a povol ho.</string>
     <string name="mic_failed">Mikrofon se nepodařilo spustit</string>

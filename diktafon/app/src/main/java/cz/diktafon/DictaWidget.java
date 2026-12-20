@@ -88,7 +88,7 @@ public class DictaWidget extends AppWidgetProvider {
             boolean call = "call".equals(DictaService.mode);
             status = c.getString(paused ? R.string.st_paused : DictaService.micMuted ? R.string.st_muted : call ? R.string.st_rec_call : R.string.st_rec);
             v.setViewVisibility(R.id.chrono, View.VISIBLE);
-            v.setChronometer(R.id.chrono, SystemClock.elapsedRealtime() - DictaService.elapsedMs(), null, !paused);
+            v.setChronometer(R.id.chrono, SystemClock.elapsedRealtime() - DictaService.elapsedMs(), null, !paused && !DictaService.micMuted);
             v.setViewVisibility(R.id.sub, View.GONE);
             v.setViewVisibility(R.id.pause, View.VISIBLE);
             v.setImageViewResource(R.id.pause, paused ? R.drawable.ic_play : R.drawable.ic_pause);

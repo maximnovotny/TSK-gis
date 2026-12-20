@@ -89,7 +89,8 @@ public class RecTile extends TileService {
         if (rec) {
             t.setState(Tile.STATE_ACTIVE);
             t.setIcon(Icon.createWithResource(this, R.drawable.ic_stat_mic));
-            t.setLabel(getString(DictaService.paused ? R.string.st_paused : "call".equals(DictaService.mode) ? R.string.tile_rec_call : R.string.st_rec));
+            t.setLabel(getString(DictaService.paused ? R.string.st_paused : DictaService.micMuted ? R.string.st_muted
+                    : "call".equals(DictaService.mode) ? R.string.tile_rec_call : R.string.st_rec));
             sub = DictaWidget.duration(DictaService.elapsedMs());
             t.setContentDescription(getString(R.string.tile_desc_stop));
         } else {

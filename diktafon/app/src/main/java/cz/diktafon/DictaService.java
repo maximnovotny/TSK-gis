@@ -55,7 +55,7 @@ public class DictaService extends Service {
     static volatile boolean recording, paused, micMuted;
     static volatile String mode = "dict", recId, busyId;
     static volatile float level, progress;
-    static volatile long elapsedBase, pausedAt;
+    static volatile long elapsedBase, pausedAt, mutedAt;
     static final AtomicInteger imports = new AtomicInteger();
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -67,7 +67,11 @@ public class DictaService extends Service {
 
     static long elapsedMs() {
         if (!recording) return 0;
-        return (paused ? pausedAt : SystemClock.elapsedRealtime()) - elapsedBase;
+        // Čas stojí při pauze i když mikrofon drží hovor (ticho se neukládá).
+        long t = SystemClock.elapsedRealtime();
+        if (paused) t = Math.min(t, pausedAt);
+        if (micMuted) t = Math.min(t, mutedAt);
+        return t - elapsedBase;
     }
 
     /** Běží hovor (klasický i přes internet)? */
@@ -246,6 +250,7 @@ public class DictaService extends Service {
                 break;
             case A_RESUME:
                 if (recording && paused) {
+                    if (micMuted) mutedAt += SystemClock.elapsedRealtime() - pausedAt;
                     elapsedBase += SystemClock.elapsedRealtime() - pausedAt;
                     paused = false;
                 }
@@ -346,38 +351,46 @@ public class DictaService extends Service {
         try {
             int min = AudioRecord.getMinBufferSize(Pcm.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             int size = Math.max(min, Pcm.RATE * 2);
-            ar = open(src, size);
-            if (ar == null && src != MediaRecorder.AudioSource.MIC) ar = open(MediaRecorder.AudioSource.MIC, size);
+            ar = openStarted(src, size);
             if (ar == null) throw new IOException(getString(R.string.mic_failed));
-            ar.startRecording();
             out = new RandomAccessFile(f, "rw");
             out.setLength(0);
             out.write(Pcm.header(0));
             byte[] buf = new byte[3200]; // 100 ms
-            boolean sound = false;
-            long silent = 0, lastSave = SystemClock.elapsedRealtime();
+            long zeros = 0, lastSave = SystemClock.elapsedRealtime();
             while (!stopFlag) {
+                if (ar == null) {
+                    // Mikrofon si vzal hovor: čeká se, až ho systém vrátí, a nahrává se dál.
+                    SystemClock.sleep(1000);
+                    if (stopFlag) break;
+                    ar = openStarted(src, size);
+                    continue;
+                }
                 int n = ar.read(buf, 0, buf.length);
-                if (n < 0) throw new IOException(getString(R.string.mic_failed) + " (" + n + ")");
+                if (n < 0) {
+                    releaseQuietly(ar);
+                    ar = null;
+                    setMuted(true);
+                    continue;
+                }
                 if (n == 0) continue;
                 int pk = Pcm.peak(buf, n);
                 level = pk / 32768f;
                 if (paused) continue;
+                // Samé nuly = systém mikrofon ztlumil (typicky během hovoru). Po 3 s se ticho přestane
+                // ukládat, takže nahrávka po hovoru plynule pokračuje bez dlouhé díry.
+                if (pk == 0) {
+                    zeros += n;
+                    if (zeros >= 3L * Pcm.RATE * 2) {
+                        setMuted(true);
+                        continue;
+                    }
+                } else {
+                    zeros = 0;
+                    setMuted(false);
+                }
                 out.write(buf, 0, n);
                 total += n;
-                // Samé nuly = systém mikrofon ztlumil (typicky během hovoru).
-                if (!sound) {
-                    if (pk > 0) {
-                        sound = true;
-                        if (micMuted) {
-                            micMuted = false;
-                            main.post(() -> refresh(true));
-                        }
-                    } else if ((silent += n) >= 3L * Pcm.RATE * 2 && !micMuted) {
-                        micMuted = true;
-                        main.post(() -> refresh(true));
-                    }
-                }
                 long now = SystemClock.elapsedRealtime();
                 if (now - lastSave > 5000) {
                     lastSave = now;
@@ -391,13 +404,7 @@ public class DictaService extends Service {
         } catch (IOException | RuntimeException e) {
             err = e.getMessage();
         } finally {
-            if (ar != null) {
-                try {
-                    ar.stop();
-                } catch (RuntimeException ignored) {
-                }
-                ar.release();
-            }
+            if (ar != null) releaseQuietly(ar);
             if (out != null) {
                 try {
                     Pcm.writeHeader(out, total);
@@ -409,6 +416,41 @@ public class DictaService extends Service {
         final long bytes = total;
         final String error = err;
         main.post(() -> finished(id, bytes, error));
+    }
+
+    /** Otevře a spustí mikrofon; zkusí i obyčejný zdroj MIC. Null, když to nejde (např. během hovoru). */
+    private static AudioRecord openStarted(int src, int size) {
+        AudioRecord ar = open(src, size);
+        if (ar == null && src != MediaRecorder.AudioSource.MIC) ar = open(MediaRecorder.AudioSource.MIC, size);
+        if (ar == null) return null;
+        try {
+            ar.startRecording();
+            if (ar.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) return ar;
+        } catch (RuntimeException ignored) {
+        }
+        releaseQuietly(ar);
+        return null;
+    }
+
+    private static void releaseQuietly(AudioRecord ar) {
+        try {
+            ar.stop();
+        } catch (RuntimeException ignored) {
+        }
+        ar.release();
+    }
+
+    private void setMuted(boolean m) {
+        if (micMuted == m) return;
+        long now = SystemClock.elapsedRealtime();
+        if (m) {
+            mutedAt = now;
+            level = 0;
+        } else {
+            elapsedBase += now - mutedAt;
+        }
+        micMuted = m;
+        main.post(() -> refresh(true));
     }
 
     private void stopRec() {
@@ -646,14 +688,16 @@ public class DictaService extends Service {
                 .setContentIntent(openAppPi(this));
         if (recording) {
             boolean call = "call".equals(mode);
-            b.setContentTitle(getString(paused ? R.string.st_paused : call ? R.string.st_rec_call : R.string.st_rec));
+            b.setContentTitle(getString(paused ? R.string.st_paused : micMuted ? R.string.st_muted : call ? R.string.st_rec_call : R.string.st_rec));
             if (micMuted) b.setContentText(getString(R.string.muted_hint));
             else if (call) b.setContentText(getString(R.string.speaker_hint));
-            if (paused) {
+            if (paused || micMuted) {
                 b.setShowWhen(false);
+            }
+            if (paused) {
                 b.addAction(action(R.drawable.ic_mic, R.string.resume, A_RESUME, 11));
             } else {
-                b.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis() - elapsedMs());
+                if (!micMuted) b.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis() - elapsedMs());
                 b.addAction(action(R.drawable.ic_pause, R.string.pause, A_PAUSE, 12));
             }
             b.addAction(action(R.drawable.ic_stop, R.string.stop, A_STOP, 13));

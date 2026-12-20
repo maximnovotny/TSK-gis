@@ -126,7 +126,7 @@
     show($('callChip'), call);
     setText($('callChipText'), on ? 'Nahrává se hovor' : 'Probíhá hovor');
 
-    setText($('recStatus'), on ? (paused ? 'Pozastaveno' : call ? 'Nahrávám hovor' : 'Nahrávám')
+    setText($('recStatus'), on ? (paused ? 'Pozastaveno' : st.muted && perms.a11yAvail === false ? 'Čekám na mikrofon' : call ? 'Nahrávám hovor' : 'Nahrávám')
       : st.imports ? 'Převádím soubor…' : 'Připraveno');
     setText($('timer'), dur(on ? st.elapsed : 0));
     $('timer').style.opacity = on ? 1 : 0.35;
@@ -702,7 +702,7 @@
       transcribeLastCall() { setTimeout(() => window.onLastCall && window.onLastCall('exists:c1'), 100); },
       openBattery() { ci.battery = true; setTimeout(() => window.onPerms && window.onPerms(), 200); },
       addTile() { setTimeout(() => window.onTileAdded && window.onTileAdded(2), 200); ci.tile = true; return perm.sdk >= 33; },
-      version: () => '1.4 (náhled)',
+      version: () => '1.5 (náhled)',
     };
   }
 })();
