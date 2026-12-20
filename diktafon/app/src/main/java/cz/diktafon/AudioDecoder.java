@@ -1,9 +1,11 @@
 package cz.diktafon;
 
+import android.content.Context;
 import android.media.AudioFormat;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.net.Uri;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,9 +25,30 @@ final class AudioDecoder {
     /** @return délka v milisekundách */
     static long decode(File src, File dst) throws IOException {
         MediaExtractor ex = new MediaExtractor();
+        try {
+            ex.setDataSource(src.getAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            ex.release();
+            throw e;
+        }
+        return run(ex, dst);
+    }
+
+    /** Převod přímo z content:// adresy (nahrávka hovoru z aplikace Telefon). */
+    static long decode(Context c, Uri src, File dst) throws IOException {
+        MediaExtractor ex = new MediaExtractor();
+        try {
+            ex.setDataSource(c, src, null);
+        } catch (IOException | RuntimeException e) {
+            ex.release();
+            throw e;
+        }
+        return run(ex, dst);
+    }
+
+    private static long run(MediaExtractor ex, File dst) throws IOException {
         MediaCodec codec = null;
         try (RandomAccessFile out = new RandomAccessFile(dst, "rw")) {
-            ex.setDataSource(src.getAbsolutePath());
             int track = -1;
             MediaFormat fmt = null;
             for (int i = 0; i < ex.getTrackCount(); i++) {

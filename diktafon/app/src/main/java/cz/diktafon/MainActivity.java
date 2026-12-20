@@ -3,6 +3,7 @@ package cz.diktafon;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.StatusBarManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -11,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.drawable.Icon;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
@@ -47,7 +49,9 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final int BG = 0xFF0E1116;
-    private static final int REQ_MIC = 1, REQ_NOTIF = 2, REQ_PHONE = 3, REQ_PICK = 10;
+    private static final int REQ_MIC = 1, REQ_NOTIF = 2, REQ_PHONE = 3, REQ_MEDIA = 4, REQ_PICK = 10;
+    static final String A_OPEN = "cz.diktafon.OPEN";
+    private static final String A_TILE_PREFS = "android.service.quicksettings.action.QS_TILE_PREFERENCES";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private WebView web;
@@ -55,6 +59,8 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private String playId;
     private String startAfterMic;
+    private boolean pageReady;
+    private final List<String> pendingJs = new ArrayList<>();
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -86,6 +92,13 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !request.getUrl().toString().startsWith("file:///android_asset/");
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                for (String code : pendingJs) view.evaluateJavascript(code, null);
+                pendingJs.clear();
+            }
         });
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -93,6 +106,7 @@ public class MainActivity extends Activity {
         setupBack();
         web.loadUrl("file:///android_asset/index.html");
         handleIntent(getIntent());
+        CallImport.schedule(this);
     }
 
     @Override
@@ -111,6 +125,11 @@ public class MainActivity extends Activity {
         } else if (Intent.ACTION_SEND.equals(a)) {
             Uri u = streamOf(i);
             if (u != null) importUri(u);
+        } else if (A_OPEN.equals(a)) {
+            String id = i.getStringExtra(DictaService.EX_ID);
+            if (id != null) jsWhenReady("window.openItem && openItem(" + JSONObject.quote(id) + ")");
+        } else if (A_TILE_PREFS.equals(a)) {
+            jsWhenReady("window.openSettingsView && openSettingsView()");
         }
         i.setAction(null);
     }
@@ -169,6 +188,7 @@ public class MainActivity extends Activity {
         web.onResume();
         js("window.onAndroidResume && onAndroidResume()");
         DictaWidget.updateAll(this);
+        if (CallImport.enabled(this)) new Thread(() -> CallImport.scan(getApplicationContext(), true), "hovory-hledani").start();
     }
 
     @Override
@@ -183,6 +203,12 @@ public class MainActivity extends Activity {
         stopPlayer();
         web.destroy();
         super.onDestroy();
+    }
+
+    /** Spustí JS, až bude stránka načtená (záměr z oznámení nebo dlaždice přijde dřív). */
+    private void jsWhenReady(String code) {
+        if (pageReady) js(code);
+        else pendingJs.add(code);
     }
 
     private void js(String code) {
@@ -233,6 +259,12 @@ public class MainActivity extends Activity {
             }
         }
         if (requestCode == REQ_PHONE) CallService.refresh();
+        if (requestCode == REQ_MEDIA) {
+            CallImport.enable(this, CallImport.hasPerm(this));
+            if (!CallImport.hasPerm(this) && !shouldShowRequestPermissionRationale(Manifest.permission.READ_MEDIA_AUDIO)) {
+                Toast.makeText(this, R.string.media_denied, Toast.LENGTH_LONG).show();
+            }
+        }
         DictaWidget.updateAll(this);
         js("window.onPerms && onPerms()");
     }
@@ -313,7 +345,8 @@ public class MainActivity extends Activity {
         if (it == null) return;
         try {
             MediaPlayer p = new MediaPlayer();
-            p.setDataSource(Store.audio(this, it).getAbsolutePath());
+            if (Store.hasFile(it)) p.setDataSource(Store.audio(this, it).getAbsolutePath());
+            else p.setDataSource(this, Uri.parse(it.optString("src")));
             p.prepare();
             p.setOnCompletionListener(mp -> js("window.onPlayEnd && onPlayEnd()"));
             p.start();
@@ -345,13 +378,19 @@ public class MainActivity extends Activity {
     private void shareAudio(String id) {
         JSONObject it = Store.get(this, id);
         if (it == null) return;
-        Uri u = ShareProvider.uri(it.optString("file"));
-        Intent i = new Intent(Intent.ACTION_SEND).setType("audio/wav")
+        boolean own = Store.hasFile(it);
+        Uri u = own ? ShareProvider.uri(it.optString("file")) : Uri.parse(it.optString("src"));
+        String type = own ? "audio/wav" : getContentResolver().getType(u);
+        Intent i = new Intent(Intent.ACTION_SEND).setType(type != null ? type : "audio/*")
                 .putExtra(Intent.EXTRA_STREAM, u)
                 .putExtra(Intent.EXTRA_SUBJECT, it.optString("title"))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setClipData(ClipData.newRawUri(it.optString("title"), u));
-        startActivity(Intent.createChooser(i, getString(R.string.share_audio)));
+        try {
+            startActivity(Intent.createChooser(i, getString(R.string.share_audio)));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.share_failed, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void shareText(String id) {
@@ -588,6 +627,52 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public String callImport() {
+            JSONObject o = CallImport.info(MainActivity.this);
+            Store.put(o, "tile", Store.prefs(MainActivity.this).getBoolean("tileAdded", false));
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void setCallImport(boolean on) {
+            main.post(() -> {
+                if (on && CallImport.supported() && !CallImport.hasPerm(MainActivity.this)) {
+                    Store.prefs(MainActivity.this).edit().putBoolean(CallImport.KEY, true).apply();
+                    requestPermissions(new String[]{Manifest.permission.READ_MEDIA_AUDIO}, REQ_MEDIA);
+                    return;
+                }
+                CallImport.enable(MainActivity.this, on);
+                js("window.onPerms && onPerms()");
+            });
+        }
+
+        @JavascriptInterface
+        public void transcribeLastCall() {
+            new Thread(() -> {
+                String r = CallImport.latest(getApplicationContext());
+                js("window.onLastCall && onLastCall(" + JSONObject.quote(r) + ")");
+            }, "hovory-posledni").start();
+        }
+
+        @SuppressLint("BatteryLife") // jen na výslovné klepnutí v nastavení, kvůli přepisu hovorů na pozadí
+        @JavascriptInterface
+        public void openBattery() {
+            main.post(() -> openSettings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", getPackageName(), null))));
+        }
+
+        @JavascriptInterface
+        public boolean addTile() {
+            if (Build.VERSION.SDK_INT < 33) return false;
+            main.post(() -> {
+                StatusBarManager sbm = getSystemService(StatusBarManager.class);
+                sbm.requestAddTileService(new android.content.ComponentName(MainActivity.this, RecTile.class), getString(R.string.tile_label),
+                        Icon.createWithResource(MainActivity.this, R.drawable.ic_stat_mic), getMainExecutor(),
+                        r -> js("window.onTileAdded && onTileAdded(" + r + ")"));
+            });
+            return true;
         }
 
         @JavascriptInterface

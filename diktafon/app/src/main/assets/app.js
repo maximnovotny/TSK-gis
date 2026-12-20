@@ -87,7 +87,7 @@
 
   // ------------------------------------------------------------------ stav
   let st = {}, items = [], rev = -1, view = 'home', detailId = null, query = '';
-  let settings = parse(A.settings()) || {}, perms = {};
+  let settings = parse(A.settings()) || {}, perms = parse(A.perms()) || {}, ci = parse(A.callImport()) || {};
   const BARS = 28;
   const hist = new Array(BARS).fill(0);
   const levelsEl = $('levels');
@@ -202,7 +202,7 @@
     const list = q ? items.filter((x) => norm(x.title + ' ' + x.text).includes(q)) : items;
     show($('search'), items.length >= 4 || !!query);
     setText($('listTitle'), 'Nahrávky' + (items.length ? ' · ' + items.length : ''));
-    show($('widgetTip'), !localStorage.getItem('tipClosed'));
+    renderTips();
     if (!items.length) {
       $('items').innerHTML = '<div class="empty">' + IC.mic + 'Zatím žádné nahrávky.<br>Nahrávej tlačítkem nahoře, z widgetu na ploše, nebo importuj soubor.</div>';
       return;
@@ -225,7 +225,27 @@
   };
   $('search').oninput = (e) => { query = e.target.value; renderList(); };
   $('importBtn').onclick = () => A.importFile();
-  $('tipClose').onclick = () => { localStorage.setItem('tipClosed', '1'); show($('widgetTip'), false); };
+  $('tipClose').onclick = () => { localStorage.setItem('tipClosed', '1'); renderTips(); };
+  $('tileTipClose').onclick = () => { localStorage.setItem('tileTipClosed', '1'); renderTips(); };
+  $('tileAdd').onclick = () => { if (!A.addTile()) toast('Přidej ji ručně v rychlém nastavení'); };
+
+  // Nahoře je vždy nejvýš jeden tip: nejdřív dlaždice, potom widget.
+  function renderTips() {
+    const tile = !ci.tile && !localStorage.getItem('tileTipClosed');
+    show($('tileTip'), tile);
+    show($('widgetTip'), !tile && !localStorage.getItem('tipClosed'));
+    const canAdd = (perms.sdk || 0) >= 33;
+    show($('tileAdd'), canAdd);
+    show($('tileHow'), !canAdd);
+  }
+
+  window.onTileAdded = (r) => {
+    if (r === 1 || r === 2) { ci.tile = true; toast(r === 2 ? 'Dlaždice přidána' : 'Dlaždice už v rychlém nastavení je'); }
+    else if (r === 0) toast('Dlaždice nepřidána');
+    else toast('Přidej ji ručně: stáhni lištu dvakrát → Upravit → přetáhni Diktafon');
+    renderTips();
+    if (view === 'settings') renderTileGroup();
+  };
 
   // ------------------------------------------------------------------ detail
   let saveTimer = 0, dirty = false;
@@ -259,7 +279,7 @@
     const it = find(detailId);
     if (!it) { if (view === 'detail') closeSub(); return; }
     setText($('dTitle'), it.title);
-    setText($('dMeta'), when(it.created) + ' · ' + dur(it.durMs) + ' · ' + (KIND[it.kind] || 'Nahrávka'));
+    setText($('dMeta'), when(it.created) + ' · ' + dur(it.durMs) + ' · ' + (KIND[it.kind] || 'Nahrávka') + (!it.file && it.src ? ' z aplikace Telefon' : ''));
 
     const box = $('dState'), ta = $('dText');
     let html = '';
@@ -343,7 +363,10 @@
   $('aDelete').onclick = async () => {
     const it = find(detailId);
     if (!it) return;
-    if (await confirmBox('Smazat nahrávku?', '„' + it.title + '“ i s přepisem zmizí z telefonu. Vrátit to nejde.', 'Smazat', true)) {
+    const msg = !it.file && it.src
+      ? '„' + it.title + '“ zmizí ze seznamu i s přepisem. Původní nahrávka v aplikaci Telefon zůstane.'
+      : '„' + it.title + '“ i s přepisem zmizí z telefonu. Vrátit to nejde.';
+    if (await confirmBox('Smazat nahrávku?', msg, 'Smazat', true)) {
       dirty = false;
       A.remove(it.id);
       closeSub();
@@ -429,6 +452,8 @@
     }
     h += row(perms.phone ? 'ok' : 'opt', 'Stav telefonu (volitelné)', perms.phone ? 'Povoleno' : 'Spolehlivěji pozná začátek a konec hovoru. Čísla volajících nečte.', perms.phone ? '' : 'Povolit', 'phone');
     $('perms').innerHTML = h;
+    renderCallImport();
+    renderTileGroup();
 
     const v = ANDROID[perms.sdk] || '?';
     let d = 'Telefon: ' + esc(perms.device || '?') + ' · Android ' + v + ' (API ' + esc(perms.sdk) + ')<br>';
@@ -438,6 +463,59 @@
     $('diag').innerHTML = d;
     setText($('ver'), 'Diktafon ' + (A.version() || ''));
   }
+
+  function renderCallImport() {
+    ci = parse(A.callImport()) || {};
+    const row = (inner) => '<div class="row">' + inner + '</div>';
+    let h = '';
+    if (!ci.supported) {
+      h = row('<div class="lbl"><div>Automatický přepis nahrávek hovorů</div><small>Potřebuje Android 13 nebo novější. Nahrávku hovoru jde i tak poslat přes Sdílet → Přepsat v Diktafonu.</small></div>');
+    } else {
+      const on = !!(ci.on && ci.perm);
+      h += row('<div class="lbl"><div>Automaticky přepisovat</div><small>Když aplikace Telefon uloží nahrávku hovoru, Diktafon ji sám přepíše a pošle oznámení s textem. Zvuk nekopíruje, přehrává originál.</small></div>' +
+        '<button class="switch" role="switch" data-ci="toggle" aria-checked="' + on + '" aria-label="Automaticky přepisovat nahrávky hovorů"></button>');
+      if (ci.perm) {
+        const f = ci.folders || [];
+        h += row('<div class="lbl folders">' + (f.length
+          ? 'Nalezeno: ' + f.map((x) => '<b>' + esc(x.path.replace(/\/$/, '')) + '</b> (' + x.count + ')').join(', ')
+          : 'Zatím jsem nenašel žádnou nahrávku hovoru. Zapni nahrávání hovorů v aplikaci Telefon. Google Telefon (Pixel, Motorola…) je ukládá tak, že k nim jiné aplikace nemají přístup.') + '</div>');
+        h += row('<div class="lbl"><div>Přepsat poslední hovor</div><small>Vyzkoušení, nebo hovor z doby před zapnutím.</small></div>' +
+          '<button class="small-btn" data-ci="last"' + (f.length ? '' : ' disabled') + '>Přepsat</button>');
+        h += row('<span class="dot ' + (ci.battery ? 'ok' : 'opt') + '"></span><div class="lbl"><div>Přepis bez klepnutí</div><small>' +
+          (ci.battery ? 'Povoleno – přepis se spustí sám i na pozadí.' : 'Bez tohoto Android někdy chce klepnout na oznámení Přepsat. Vypne pro Diktafon optimalizaci baterie.') + '</small></div>' +
+          (ci.battery ? '' : '<button class="small-btn" data-ci="battery">Povolit</button>'));
+      }
+    }
+    $('callImport').innerHTML = h;
+  }
+
+  function renderTileGroup() {
+    const canAdd = (perms.sdk || 0) >= 33;
+    $('tileGroup').innerHTML =
+      '<div class="row"><span class="dot ' + (ci.tile ? 'ok' : 'opt') + '"></span><div class="lbl"><div>Dlaždice v rychlém nastavení</div><small>' +
+      (ci.tile ? 'Přidána. Klepnutí spustí nebo zastaví nahrávání, podržení otevře nastavení.' : 'Stáhni lištu dvakrát → tužka (Upravit) → přetáhni Diktafon.') + '</small></div>' +
+      (!ci.tile && canAdd ? '<button class="small-btn" data-ci="tile">Přidat</button>' : '') + '</div>' +
+      '<div class="row"><div class="lbl"><div>Widget na plochu</div><small>Podrž prst na volném místě plochy → Widgety → Diktafon.</small></div></div>';
+  }
+
+  $('callImport').onclick = (e) => {
+    const b = e.target.closest('[data-ci]');
+    if (!b) return;
+    const a = b.dataset.ci;
+    if (a === 'toggle') {
+      const on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on));
+      A.setCallImport(on);
+    } else if (a === 'last') A.transcribeLastCall();
+    else if (a === 'battery') A.openBattery();
+  };
+  $('tileGroup').onclick = (e) => {
+    if (e.target.closest('[data-ci="tile"]') && !A.addTile()) toast('Přidej ji ručně v rychlém nastavení');
+  };
+  window.onLastCall = (r) => {
+    if (r === 'none') toast('Nahrávka hovoru nenalezena');
+    else { toast('Přepisuji poslední hovor'); rev = -1; poll(); }
+  };
 
   $('perms').onclick = (e) => {
     const b = e.target.closest('[data-perm]');
@@ -494,11 +572,24 @@
   };
   window.onAndroidResume = () => {
     settings = parse(A.settings()) || settings;
+    perms = parse(A.perms()) || perms;
+    ci = parse(A.callImport()) || ci;
+    renderTips();
     if (view === 'settings') { renderPerms(); A.checkModel(); }
     poll();
   };
   window.onPerms = () => { if (view === 'settings') renderPerms(); poll(); };
   window.onPlayEnd = () => poll();
+  window.openItem = (id) => {
+    if (view !== 'home') closeSub();
+    rev = -1;
+    poll();
+    if (find(id)) openDetail(id);
+  };
+  window.openSettingsView = () => {
+    if (view === 'detail') closeSub();
+    if (view !== 'settings') openSettings();
+  };
   window.onImport = (k) => {
     if (k === 'copy') toast('Načítám soubor…');
     else if (k === 'ok') toast('Soubor se převede a přepíše');
@@ -527,7 +618,10 @@
       { id: 'a3', title: 'Hlasová zpráva', file: 'a3.wav', created: t0 - 50 * H, durMs: 27000, kind: 'import', status: 'error', text: '', err: 'Služba rozpoznávání odmítla přepis souboru (kód 5).' },
       { id: 'a4', title: 'Nákup', file: 'a4.wav', created: t0 - 400 * H, durMs: 9000, kind: 'dict', status: 'none', text: '' },
     ];
+    if (!q.has('empty')) items.splice(1, 0, { id: 'c1', title: 'Hovor: Jan Novák', file: '', src: 'content://media/external/audio/media/77', created: t0 - 2 * H, durMs: 254000, kind: 'call', status: 'done', auto: true, engine: 'v zařízení',
+      text: 'Ahoj, tady Jan. Volám kvůli sobotě, platí to v deset u nádraží? Jo, platí. Vezmu i kola. Super, tak v sobotu.' });
     let rev = 1, rec = null, busy = null, prog = 0, player = null, imports = 0;
+    const ci = { perm: q.has('ci'), on: q.has('ci'), battery: false, tile: q.has('tile') };
     const set = { lang: 'cs-CZ', autoTranscribe: true, offline: true, callPrompt: true, callAutoStop: true, callSource: 'recognition' };
     const perm = { mic: !q.has('nomic'), notif: true, phone: false, a11y: q.has('a11y'), a11yRunning: false, sdk: +(q.get('sdk') || 35), recognizer: true, onDevice: true, service: '(com.google.android.as)', device: 'Google Pixel 8' };
     const bump = () => { rev++; };
@@ -598,7 +692,13 @@
         imports = 1; bump();
         setTimeout(() => { imports = 0; const id = 'i' + Date.now().toString(36); items.unshift({ id, title: 'Hlasovka WhatsApp', file: id + '.wav', created: Date.now(), durMs: 41000, kind: 'import', status: 'none', text: '' }); bump(); transcribe(id); }, 1500);
       },
-      version: () => '1.0 (náhled)',
+      callImport: () => JSON.stringify({ supported: perm.sdk >= 33, perm: ci.perm, on: ci.on, battery: ci.battery, tile: ci.tile,
+        folders: q.has('nofolders') ? [] : [{ path: 'Recordings/Call/', count: 12 }] }),
+      setCallImport(on) { ci.on = on; ci.perm = ci.perm || on; setTimeout(() => window.onPerms && window.onPerms(), 100); },
+      transcribeLastCall() { setTimeout(() => window.onLastCall && window.onLastCall('exists:c1'), 100); },
+      openBattery() { ci.battery = true; setTimeout(() => window.onPerms && window.onPerms(), 200); },
+      addTile() { setTimeout(() => window.onTileAdded && window.onTileAdded(2), 200); ci.tile = true; return perm.sdk >= 33; },
+      version: () => '1.1 (náhled)',
     };
   }
 })();

@@ -81,6 +81,9 @@ svg { display: block; }
 .tip { display: flex; gap: 12px; align-items: flex-start; background: var(--blue-soft); border-radius: 16px; padding: 12px 8px 12px 14px; margin-top: 12px; font-size: 14px; color: #C9D7FF; }
 .tip svg { width: 22px; height: 22px; flex: none; margin-top: 1px; color: var(--blue); }
 .tip p { margin: 0; flex: 1; }
+.tip .small-btn { display: inline-block; margin-top: 8px; }
+.folders { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.folders b { color: #C9D1DD; font-weight: 600; }
 .tip .icon-btn { width: 32px; height: 32px; margin: -4px 0; color: #C9D7FF; }
 .tip .icon-btn svg { width: 18px; height: 18px; color: inherit; margin: 0; }
 .list-head { display: flex; align-items: center; gap: 8px; margin: 22px 0 8px; }

@@ -43,7 +43,8 @@ final class Transcriber {
         /** @param warn null, nebo upozornění, že přepis nemusí být úplný */
         void onDone(String text, String engine, String warn);
 
-        void onError(String msg, String engine);
+        /** @param code kód chyby SpeechRecognizer.ERROR_*, nebo 0 */
+        void onError(String msg, String engine, int code);
     }
 
     private static final int STALL = -100, TIMEOUT = -101;
@@ -127,7 +128,7 @@ final class Transcriber {
         if (step >= plan.size()) {
             String why = errorText(lastErr);
             if (text.length() > 0) finish("Přepis nemusí být úplný: " + why);
-            else fail(why);
+            else fail(why, lastErr);
             return;
         }
         startSession();
@@ -246,16 +247,20 @@ final class Transcriber {
         finished = true;
         closeSession();
         String out = text.toString().trim();
-        if (out.isEmpty()) cb.onError("V nahrávce nebyla rozpoznána žádná řeč.", engine);
+        if (out.isEmpty()) cb.onError("V nahrávce nebyla rozpoznána žádná řeč.", engine, SpeechRecognizer.ERROR_NO_MATCH);
         else cb.onDone(out, engine, warn);
     }
 
     private void fail(String msg) {
+        fail(msg, 0);
+    }
+
+    private void fail(String msg, int code) {
         if (finished) return;
         finished = true;
         closeSession();
         final String e = engine;
-        main.post(() -> cb.onError(msg, e));
+        main.post(() -> cb.onError(msg, e, code));
     }
 
     private final Runnable tick = new Runnable() {

@@ -83,6 +83,7 @@ public class CallService extends AccessibilityService {
         super.onServiceConnected();
         instance = this;
         register();
+        CallImport.schedule(this);
         if (DictaService.recording && "call".equals(DictaService.mode)) setPill(true);
         DictaWidget.updateAll(this);
     }
@@ -186,6 +187,12 @@ public class CallService extends AccessibilityService {
             main.postDelayed(() -> {
                 if (inCall) return;
                 DictaService.callPrompt(this, false);
+                // Telefon právě uložil nahrávku hovoru: podívá se po ní hned (úloha by ji našla i sama).
+                if (CallImport.enabled(this)) {
+                    for (long delay : new long[]{4000, 15000}) {
+                        main.postDelayed(() -> new Thread(() -> CallImport.scan(getApplicationContext(), false), "hovory-hledani").start(), delay);
+                    }
+                }
                 if (DictaService.recording && "call".equals(DictaService.mode) && Store.flag(this, "callAutoStop")) {
                     DictaService.command(this, DictaService.intent(this, DictaService.A_STOP));
                 }

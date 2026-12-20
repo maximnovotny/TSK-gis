@@ -11,4 +11,11 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">@color/rec</item>
     </style>
+
+    <!-- Neviditelná mezistanice dlaždice: bez okna a animace. -->
+    <style name="Trampoline" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoDisplay">false</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 </resources>

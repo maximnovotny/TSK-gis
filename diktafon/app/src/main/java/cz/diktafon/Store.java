@@ -20,6 +20,7 @@ import java.util.Locale;
  * Seznam nahrávek (recordings.json v soukromé složce aplikace) a nastavení.
  * Položka: id, title, file, created, durMs, kind (dict|call|import),
  * text, status (none|recording|queued|running|done|error), err, engine, progress.
+ * Nahrávka hovoru z aplikace Telefon nemá vlastní soubor: file je prázdné a src je její content:// adresa.
  */
 final class Store {
     private Store() {}
@@ -36,6 +37,11 @@ final class Store {
 
     static File audio(Context c, JSONObject it) {
         return new File(dir(c), it.optString("file"));
+    }
+
+    /** Má položka vlastní zvukový soubor (a ne jen odkaz na cizí nahrávku)? */
+    static boolean hasFile(JSONObject it) {
+        return !it.optString("file").isEmpty();
     }
 
     private static File index(Context c) {
@@ -121,6 +127,48 @@ final class Store {
         return it;
     }
 
+    /** Položka odkazující na cizí nahrávku (src = content:// adresa), bez vlastní kopie zvuku. */
+    static synchronized JSONObject addSource(Context c, String kind, String title, String src, long created, long durMs) {
+        JSONObject it = add(c, kind, title, ".wav");
+        put(it, "file", "");
+        put(it, "src", src);
+        put(it, "created", created);
+        put(it, "durMs", durMs);
+        put(it, "auto", true);
+        save(c);
+        return it;
+    }
+
+    static synchronized boolean hasSource(Context c, String src) {
+        ensure(c);
+        for (int i = 0; i < items.length(); i++) {
+            if (src.equals(items.optJSONObject(i).optString("src"))) return true;
+        }
+        return false;
+    }
+
+    /** Smazané nahrávky hovorů: automatický přepis je znovu nepřidá. */
+    private static void forget(Context c, String src) {
+        JSONArray a = forgotten(c);
+        a.put(src);
+        while (a.length() > 100) a.remove(0);
+        prefs(c).edit().putString("forgotten", a.toString()).apply();
+    }
+
+    private static JSONArray forgotten(Context c) {
+        try {
+            return new JSONArray(prefs(c).getString("forgotten", "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    static boolean isForgotten(Context c, String src) {
+        JSONArray a = forgotten(c);
+        for (int i = 0; i < a.length(); i++) if (src.equals(a.optString(i))) return true;
+        return false;
+    }
+
     static String defaultTitle(String kind, long when) {
         String d = new SimpleDateFormat("d. M. H:mm", new Locale("cs", "CZ")).format(new Date(when));
         return ("call".equals(kind) ? "Hovor " : "import".equals(kind) ? "Import " : "Diktát ") + d;
@@ -144,8 +192,10 @@ final class Store {
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.optJSONObject(i);
             if (id.equals(it.optString("id"))) {
+                // Cizí nahrávka (src) zůstává v telefonu, maže se jen vlastní soubor.
                 //noinspection ResultOfMethodCallIgnored
-                audio(c, it).delete();
+                if (hasFile(it)) audio(c, it).delete();
+                else if (!it.optString("src").isEmpty()) forget(c, it.optString("src"));
             } else {
                 n.put(it);
             }
@@ -181,6 +231,7 @@ final class Store {
         put(o, "callPrompt", flag(c, "callPrompt"));
         put(o, "callAutoStop", flag(c, "callAutoStop"));
         put(o, "callSource", callSource(c));
+        put(o, "callImport", prefs(c).getBoolean("callImport", false));
         return o;
     }
 

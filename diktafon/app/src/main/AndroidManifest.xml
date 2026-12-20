@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Jen kvůli zjištění, že začal a skončil hovor (bez čísla volajícího). -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Automatický přepis nahrávek hovorů, které uložila aplikace Telefon (Android 13+). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Jen na výslovnou žádost v nastavení: přepis hovorů na pozadí bez klepnutí na oznámení. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Viditelnost systémové služby rozpoznávání řeči (Android 11+). -->
     <queries>
@@ -48,7 +53,44 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/ogg" />
             </intent-filter>
+            <!-- Dlouhé podržení dlaždice otevře nastavení aplikace. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
+
+        <activity
+            android:name=".QuickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Trampoline" />
+
+        <service
+            android:name=".RecTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mic"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".CallScanJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".DictaService"

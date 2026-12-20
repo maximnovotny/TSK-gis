@@ -54,4 +54,16 @@
     <string name="share_text">Sdílet přepis</string>
     <string name="copied">Zkopírováno</string>
     <string name="no_picker">Výběr souborů v telefonu chybí</string>
+    <string name="share_failed">Tuto nahrávku jde sdílet jen z aplikace Telefon</string>
+
+    <string name="tile_label">Diktafon</string>
+    <string name="tile_rec_call">Nahrávám hovor</string>
+    <string name="tile_desc_start">Spustit nahrávání</string>
+    <string name="tile_desc_stop">Zastavit nahrávání</string>
+
+    <string name="ch_calls">Přepisy hovorů</string>
+    <string name="calls_pending_title">Nová nahrávka hovoru</string>
+    <string name="calls_pending_action">Přepsat</string>
+    <string name="call_src_missing">Nahrávku hovoru nejde otevřít – možná byla smazána nebo přesunuta.</string>
+    <string name="media_denied">Bez přístupu ke zvukovým souborům nejde nahrávky hovorů najít. Povol ho v Nastavení → Aplikace → Diktafon → Oprávnění → Hudba a zvuk.</string>
 </resources>

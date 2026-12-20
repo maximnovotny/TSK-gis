@@ -82,20 +82,34 @@ public class DictaService extends Service {
         return new Intent(c, DictaService.class).setAction(action);
     }
 
-    /** Pošle příkaz službě; když už běží, rovnou v procesu (z pozadí nejde služba spouštět). */
-    static void command(Context c, Intent i) {
+    /**
+     * Pošle příkaz službě; když už běží, rovnou v procesu (z pozadí nejde služba spouštět).
+     * @return false, když se příkaz nepodařilo doručit (Android nedovolil spustit službu z pozadí)
+     */
+    static boolean command(Context c, Intent i) {
         DictaService s = instance;
         String a = i.getAction();
-        boolean light = A_STOP.equals(a) || A_PAUSE.equals(a) || A_RESUME.equals(a) || A_CANCEL.equals(a);
+        boolean light = A_STOP.equals(a) || A_PAUSE.equals(a) || A_RESUME.equals(a) || A_CANCEL.equals(a)
+                || (A_TRANSCRIBE.equals(a) && s != null && s.busyOrRecording());
         if (s != null && light) {
             s.main.post(() -> s.handle(i));
-            return;
+            return true;
         }
         try {
             c.startForegroundService(i);
+            return true;
         } catch (RuntimeException e) {
-            if (s != null) s.main.post(() -> s.handle(i));
+            if (s != null) {
+                s.main.post(() -> s.handle(i));
+                return true;
+            }
+            return false;
         }
+    }
+
+    /** Služba už je v popředí kvůli nahrávání nebo přepisu (další přepis jde přidat přímo do fronty). */
+    private boolean busyOrRecording() {
+        return recording || busyId != null;
     }
 
     static PendingIntent servicePi(Context c, int req, Intent i) {
@@ -114,6 +128,10 @@ public class DictaService extends Service {
         super.onCreate();
         instance = this;
         channels(this);
+        // dočasné WAV soubory z přepisu nahrávek hovorů, které po pádu zůstaly
+        File[] old = getCacheDir().listFiles((d, n) -> n.startsWith("prepis-"));
+        if (old != null) for (File f : old) //noinspection ResultOfMethodCallIgnored
+            f.delete();
     }
 
     static void channels(Context c) {
@@ -151,7 +169,7 @@ public class DictaService extends Service {
     public void onTimeout(int startId, int fgsType) {
         // Android 15+: vypršel denní limit pro zpracování na pozadí.
         clearQueue();
-        if (transcriber != null) transcriber.cancel();
+        cancelCurrent();
         busyId = null;
         if (!recording) {
             stopForeground(STOP_FOREGROUND_REMOVE);
@@ -236,7 +254,7 @@ public class DictaService extends Service {
                 break;
             case A_CANCEL:
                 clearQueue();
-                if (transcriber != null) transcriber.cancel();
+                cancelCurrent();
                 break;
             case A_IMPORT:
                 startImport(i.getStringExtra(EX_PATH), i.getStringExtra(EX_NAME));
@@ -427,6 +445,7 @@ public class DictaService extends Service {
     // ------------------------------------------------------------------ přepis
 
     private void enqueue(String id) {
+        CallImport.cancelNotif(this, id);
         if (queue.contains(id) || id.equals(busyId)) return;
         if (!Store.update(this, id, it -> {
             Store.put(it, "status", "queued");
@@ -459,7 +478,42 @@ public class DictaService extends Service {
         progress = 0;
         goForeground(recording);
         Store.update(this, id, x -> Store.put(x, "status", "running"));
-        transcriber = new Transcriber(this, Store.audio(this, it), Store.lang(this), Store.flag(this, "offline"), new Transcriber.Callback() {
+        refresh(true);
+        if (!Store.hasFile(it)) {
+            // Nahrávka hovoru z aplikace Telefon: převede se do dočasného WAV jen na dobu přepisu.
+            final File tmp = new File(getCacheDir(), "prepis-" + id + ".wav");
+            final android.net.Uri src = android.net.Uri.parse(it.optString("src"));
+            new Thread(() -> {
+                String err = null;
+                try {
+                    AudioDecoder.decode(this, src, tmp);
+                } catch (IOException | RuntimeException e) {
+                    err = getString(R.string.call_src_missing);
+                }
+                final String error = err;
+                main.post(() -> {
+                    if (error != null || !id.equals(busyId)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                        if (id.equals(busyId)) {
+                            Store.update(this, id, x -> {
+                                Store.put(x, "status", "error");
+                                Store.put(x, "err", error);
+                            });
+                            done();
+                        }
+                        return;
+                    }
+                    startTranscriber(id, tmp, true);
+                });
+            }, "prepis-prevod").start();
+            return;
+        }
+        startTranscriber(id, Store.audio(this, it), false);
+    }
+
+    private void startTranscriber(String id, File wav, boolean temp) {
+        transcriber = new Transcriber(this, wav, Store.lang(this), Store.flag(this, "offline"), new Transcriber.Callback() {
             @Override
             public void onProgress(float p) {
                 progress = p;
@@ -475,21 +529,52 @@ public class DictaService extends Service {
                     if (warn != null) Store.put(x, "err", warn);
                     else x.remove("err");
                 });
+                cleanup();
+                if (isAuto(id)) CallImport.notifyDone(DictaService.this, id);
                 done();
             }
 
             @Override
-            public void onError(String msg, String engine) {
+            public void onError(String msg, String engine, int code) {
                 Store.update(DictaService.this, id, x -> {
                     Store.put(x, "status", "error");
                     Store.put(x, "err", msg);
                     Store.put(x, "engine", engine);
                 });
+                cleanup();
+                // Na pozadí služba rozpoznávání odmítla přístup: ťuknutí na oznámení přepis spustí znovu.
+                if (code == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && isAuto(id)) {
+                    CallImport.notifyPending(DictaService.this, id);
+                }
                 done();
+            }
+
+            private void cleanup() {
+                //noinspection ResultOfMethodCallIgnored
+                if (temp) wav.delete();
             }
         });
         refresh(true);
         transcriber.start();
+    }
+
+    /** Zruší právě běžící přepis, i když se nahrávka teprve převádí. */
+    private void cancelCurrent() {
+        if (transcriber != null) {
+            transcriber.cancel();
+        } else if (busyId != null) {
+            final String b = busyId;
+            Store.update(this, b, x -> {
+                Store.put(x, "status", "error");
+                Store.put(x, "err", "Přepis zrušen.");
+            });
+            done();
+        }
+    }
+
+    private boolean isAuto(String id) {
+        JSONObject it = Store.get(this, id);
+        return it != null && it.optBoolean("auto");
     }
 
     private void done() {
@@ -547,6 +632,7 @@ public class DictaService extends Service {
             getSystemService(NotificationManager.class).notify(NOTIF_REC, buildNotification());
         }
         DictaWidget.updateAll(this);
+        if (force) RecTile.refresh(this);
     }
 
     private Notification buildNotification() {
