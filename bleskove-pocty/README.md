@@ -70,6 +70,12 @@ malý JS most, který zároveň obsluhuje vibrace. Žádné knihovny ani oprávn
 Hru jde vyzkoušet i v prohlížeči: stačí otevřít `app/src/main/assets/index.html`
 (data se pak ukládají do localStorage).
 
+## Ikona
+
+Zdroj je `tools/logo.png`. Po jeho výměně spusť `python3 tools/make_icons.py`, vytvoří ikony
+pro všechna rozlišení i logo na úvodní obrazovku. Jednobarevná ikona pro motivy Androidu 13+
+se kreslí zvlášť v `res/drawable/ic_launcher_monochrome.xml`.
+
 ## Sestavení
 
 Potřeba je JDK 17+ a Android SDK (platforma 36).
