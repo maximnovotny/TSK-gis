@@ -419,7 +419,8 @@ private fun BottomBar(state: HomeState, actions: HomeActions) = Row(
     }
 
     val count = state.notifications ?: 0
-    val description = stringResource(R.string.notifications_count, count)
+    val description = if (state.notifications == null) stringResource(R.string.notifications)
+    else stringResource(R.string.notifications_count, count)
     Row(
         pill.weight(1.75f)
             .press { actions.openNotifications() }

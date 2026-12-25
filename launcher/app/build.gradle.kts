@@ -20,8 +20,8 @@ android {
         applicationId = "app.today.launcher"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -46,7 +46,23 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    buildFeatures { compose = true }
+    // basic: bez přístupu k oznámením, kvůli kterému Play Protect blokuje stažená APK.
+    // full: navíc název skladby a počet oznámení, instaluje se z počítače přes adb.
+    flavorDimensions += "access"
+    productFlavors {
+        create("basic") {
+            dimension = "access"
+            buildConfigField("boolean", "NOTIFICATION_ACCESS", "false")
+        }
+        create("full") {
+            dimension = "access"
+            buildConfigField("boolean", "NOTIFICATION_ACCESS", "true")
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     androidResources { localeFilters += listOf("en", "cs") }
     testOptions.unitTests.isIncludeAndroidResources = true
 }

@@ -3,7 +3,9 @@ package app.today.launcher.data
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -14,6 +16,7 @@ import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.KeyEvent
+import app.today.launcher.BuildConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -47,10 +50,25 @@ class MediaMonitor(private val context: Context) {
     private var controller: MediaController? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: Flow<Media> = NotificationListener.count
+    val state: Flow<Media> = if (!BuildConfig.NOTIFICATION_ACCESS) playback() else NotificationListener.count
         .map { it != null }
         .distinctUntilChanged()
         .flatMapLatest { if (it) sessions() else flowOf(Media()) }
+
+    /** Bez přístupu k oznámením systém prozradí jen to, jestli nějaká hudba hraje. */
+    private fun playback(): Flow<Media> = callbackFlow {
+        val audio = context.getSystemService(AudioManager::class.java)
+        fun publish(active: List<AudioPlaybackConfiguration>) {
+            val playing = active.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
+            trySend(Media(connected = true, active = true, playing = playing))
+        }
+        val callback = object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = publish(configs)
+        }
+        audio.registerAudioPlaybackCallback(callback, Handler(Looper.getMainLooper()))
+        publish(audio.activePlaybackConfigurations)
+        awaitClose { audio.unregisterAudioPlaybackCallback(callback) }
+    }
 
     private fun sessions(): Flow<Media> = callbackFlow {
         val manager = context.getSystemService(MediaSessionManager::class.java)

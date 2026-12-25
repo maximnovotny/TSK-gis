@@ -180,7 +180,8 @@ private fun MenuRow(text: String, onClick: () -> Unit) =
 
 data class SettingsState(
     val isDefault: Boolean = false,
-    val hasListener: Boolean = false,
+    /** null = varianta bez přístupu k oznámením, volba se nezobrazí. */
+    val hasListener: Boolean? = null,
     val showStatusBar: Boolean = false,
     val followLocation: Boolean = false,
     val place: Place? = null,
@@ -214,12 +215,14 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             stringResource(if (state.isDefault) R.string.default_launcher_on else R.string.default_launcher_off),
             state.isDefault, actions::chooseLauncher,
         )
-        Option(
-            stringResource(R.string.notification_access),
-            stringResource(if (state.hasListener) R.string.notification_access_on else R.string.notification_access_off),
-            state.hasListener, actions::openListenerSettings,
-        )
-        if (!state.hasListener) {
+        state.hasListener?.let { allowed ->
+            Option(
+                stringResource(R.string.notification_access),
+                stringResource(if (allowed) R.string.notification_access_on else R.string.notification_access_off),
+                allowed, actions::openListenerSettings,
+            )
+        }
+        if (state.hasListener == false) {
             Label(
                 stringResource(R.string.restricted_hint), 13.5f,
                 Modifier.press { actions.openAppInfo() }.padding(horizontal = 22.dp), color = Muted, maxLines = 4,

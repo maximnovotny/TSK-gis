@@ -14,7 +14,7 @@
     <string name="music_stopped">Music Stopped</string>
     <string name="music_none">Nothing playing</string>
     <string name="music_allow">Tap to allow access</string>
-    <string name="music_unknown">Unknown track</string>
+    <string name="music_unknown">Music Playing</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="previous">Previous track</string>

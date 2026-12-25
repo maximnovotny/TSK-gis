@@ -21,7 +21,7 @@ data class Weather(
 
 data class Battery(val level: Int, val charging: Boolean)
 
-/** [connected] = máme přístup k oznámením, a tedy i k MediaSession. */
+/** [connected] = známe stav přehrávání; ve variantě full to vyžaduje přístup k oznámením. */
 data class Media(
     val connected: Boolean = false,
     val active: Boolean = false,

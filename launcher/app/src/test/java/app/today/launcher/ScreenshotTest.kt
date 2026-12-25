@@ -71,7 +71,7 @@ class ScreenshotTest {
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.setContent(content)
-        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+        compose.onRoot().captureRoboImage("build/screenshots/${BuildConfig.FLAVOR}/$name.png")
     }
 
     private fun home(name: String, state: HomeState = home) = shot(name) { HomeScreen(state, object : HomeActions {}) }
@@ -95,13 +95,20 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "cs-rCZ-w360dp-h640dp-xhdpi") fun homeSmall() =
         home("home_small", home.copy(favorites = apps.take(6), battery = Battery(0, false)))
 
+    /** Varianta basic: bez názvu skladby a počtu oznámení. */
+    @Test fun homeBasicPlaying() = home(
+        "home_basic", home.copy(media = Media(connected = true, active = true, playing = true), notifications = null),
+    )
+
+    @Test fun settingsBasic() = shot("settings_basic") { SettingsScreen(SettingsState(place = home.place), object : SettingsActions {}) }
+
     @Test fun drawer() = shot("drawer") { DrawerScreen(apps, {}, {}, {}) }
 
     @Test fun menu() = shot("menu") { AppMenu(apps[1], false, true, {}, {}, {}, {}) }
 
     @Test fun settings() = shot("settings") {
         SettingsScreen(
-            SettingsState(isDefault = true, place = home.place, results = listOf(Place("Brno", 0.0, 0.0, "Jihomoravský kraj, Česko"))),
+            SettingsState(isDefault = true, hasListener = false, place = home.place, results = listOf(Place("Brno", 0.0, 0.0, "Jihomoravský kraj, Česko"))),
             object : SettingsActions {},
         )
     }

@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun SettingsOverlay() {
         val isDefault = remember(resumes) { isDefaultLauncher() }
-        val hasListener = remember(resumes) { hasListenerAccess() }
+        val hasListener = remember(resumes) { if (BuildConfig.NOTIFICATION_ACCESS) hasListenerAccess() else null }
         val statusBar by vm.showStatusBar.collectAsStateWithLifecycle()
         val follow by vm.followLocation.collectAsStateWithLifecycle()
         val place by vm.place.collectAsStateWithLifecycle()
@@ -192,6 +192,9 @@ class MainActivity : ComponentActivity() {
         override fun openClock() = open(Intent(AlarmClock.ACTION_SHOW_ALARMS))
         override fun openBattery() = open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
         override fun openPlayer() {
+            if (!BuildConfig.NOTIFICATION_ACCESS) {
+                return open(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+            }
             if (!hasListenerAccess()) return this@MainActivity.settingsActions.openListenerSettings()
             vm.player.playerPackage?.let(packageManager::getLaunchIntentForPackage)?.let(::open)
         }
