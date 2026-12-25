@@ -12,6 +12,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -80,6 +81,9 @@ public class HomeActivity extends Activity {
         for (int id : new int[] {R.id.hours, R.id.minutes}) {
             ((TextView) findViewById(id)).setTextSize(TypedValue.COMPLEX_UNIT_PX, digits);
         }
+        // Pull the rows together so they read as one clock.
+        View minutes = findViewById(R.id.minutes);
+        ((LinearLayout.LayoutParams) minutes.getLayoutParams()).topMargin = (int) (digits * -0.2f);
 
         View root = findViewById(R.id.root);
         int margin = root.getPaddingLeft();
