@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+android {
+    namespace 'cz.launcher.simple'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'cz.launcher.simple'
+        minSdk 31 // Honor 70 shipped with Android 12
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // Personal sideloaded app: signed with a key kept outside git (see README).
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('LAUNCHER_KEYSTORE') ?: 'launcher.keystore')
+            storePassword System.getenv('LAUNCHER_KEYSTORE_PASSWORD')
+            keyAlias 'launcher'
+            keyPassword System.getenv('LAUNCHER_KEYSTORE_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

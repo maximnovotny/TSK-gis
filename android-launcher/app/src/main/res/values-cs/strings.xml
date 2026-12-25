@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Jednoduchý launcher</string>
+    <string name="camera">Fotoaparát</string>
+    <string name="photos">Fotky</string>
+    <string name="no_camera">Aplikace fotoaparátu nenalezena</string>
+    <string name="no_photos">Aplikace s fotkami nenalezena</string>
+</resources>

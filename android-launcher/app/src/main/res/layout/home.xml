@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:id="@+id/clock"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <TextClock
+            android:id="@+id/hours"
+            style="@style/ClockDigits"
+            android:format12Hour="h"
+            android:format24Hour="HH"
+            android:textColor="@color/paper" />
+
+        <TextClock
+            android:id="@+id/minutes"
+            style="@style/ClockDigits"
+            android:format12Hour="mm"
+            android:format24Hour="mm"
+            android:textColor="@color/amber" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="200dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/camera"
+            style="@style/Tile"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/tile_camera"
+            android:drawableTop="@drawable/ic_camera"
+            android:text="@string/camera" />
+
+        <Button
+            android:id="@+id/photos"
+            style="@style/Tile"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/tile_photos"
+            android:drawableTop="@drawable/ic_photos"
+            android:text="@string/photos" />
+    </LinearLayout>
+</LinearLayout>

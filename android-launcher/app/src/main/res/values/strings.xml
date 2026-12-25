@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Simple Launcher</string>
+    <string name="camera">Camera</string>
+    <string name="photos">Photos</string>
+    <string name="no_camera">No camera app found</string>
+    <string name="no_photos">No photos app found</string>
+</resources>
