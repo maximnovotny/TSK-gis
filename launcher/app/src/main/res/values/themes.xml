@@ -1,0 +1,8 @@
+<resources>
+    <color name="surface">#ECF0F3</color>
+    <style name="Theme.Today" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:colorAccent">#F4591F</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
